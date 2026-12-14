@@ -1,0 +1,71 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Vector3 } from 'three'
+import sharp from 'sharp'
+import { terrain } from '../src/surface.ts'
+import { normal } from '../src/travel.ts'
+import { animals, earth, landmarks } from '../src/world.ts'
+
+const { data, info } = await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+const { sample, positions } = terrain(data,info.width,info.height)
+
+test('all groves and encounters are on the correct surface and within scale', () => {
+  assert.equal(earth.woods.length,48)
+  assert.equal(new Set(animals.map(a=>a.id)).size,10)
+  for (const name of ['panda','elephant','kangaroo','penguin','dolphin']) {
+    const pair = animals.filter(a=>a.name===name)
+    assert.equal(pair.length,2)
+    assert.ok(normal(pair[0].lat,pair[0].lon).angleTo(normal(pair[1].lat,pair[1].lon))*earth.radius > .8)
+  }
+  assert.equal(new Set(earth.woods.map(tree=>tree.family)).size,4)
+  for (const site of [...earth.woods,...animals,...landmarks]) {
+    const {depth} = sample(normal(site.lat,site.lon))
+    if (site.name === 'dolphin') assert.ok(depth>.76)
+    else assert.equal(depth,0,`${site.name??site.family} is offshore at ${site.lat}, ${site.lon}`)
+    if ('height' in site) {
+      assert.ok(site.height >= .25 && site.height <= (site.family ? .5 : .45))
+    }
+  }
+  assert.equal(sample(normal(90,0)).depth,0)
+  assert.equal(sample(normal(-90,0)).depth,0)
+  for (const [lat,lon] of earth.meadows) {
+    assert.equal(sample(normal(lat,lon)).depth,0,`flowers underwater at ${lat}, ${lon}`)
+  }
+})
+
+test('the Amazon and Nile are shallow channels that follow land elevation', () => {
+  for (const [lat,lon,bankLat,bankLon] of [[-3.871856,-63.653809,-1.87,-63.65],[18.58021,31.920822,18.58,29.92]]) {
+    const river = sample(normal(lat,lon))
+    assert.ok(river.river>.8 && river.depth>0 && river.elevation>0)
+    assert.equal(river.swim,0)
+    assert.equal(sample(normal(bankLat,bankLon)).river,0)
+  }
+  assert.ok(sample(normal(-.15,-51.05)).river > .8)
+})
+
+test('lakes and the North Sea shelf are wadeable, open ocean supports swimming', () => {
+  for (const [lat,lon] of [[47.7,-87],[-1,33],[55,4],[42,51]]) {
+    const {depth,swim} = sample(normal(lat,lon))
+    assert.ok(depth > 0 && depth < .46, `depth at ${lat},${lon}: ${depth}`)
+    assert.equal(swim,0)
+  }
+  for (const [lat,lon] of [[0,-145],[0,-25],[0,85]]) {
+    assert.equal(sample(normal(lat,lon)).swim,1)
+  }
+  assert.equal(sample(normal(earth.start.lat,earth.start.lon)).depth,0)
+})
+
+test('highest actual mesh vertex is one mouse above sea level in the Himalayas', () => {
+  const point = new Vector3()
+  const summit = new Vector3()
+  for (let i=0; i<positions.count; i++) {
+    point.fromBufferAttribute(positions,i)
+    if (point.lengthSq() > summit.lengthSq()) summit.copy(point)
+  }
+  assert.ok(Math.abs(summit.length()-earth.radius-1)<1e-5)
+  summit.normalize()
+  assert.ok(summit.angleTo(normal(28,87)) < .04)
+  assert.ok(Math.abs(sample(summit).elevation-1)<1e-5)
+  const alps = sample(normal(46.5,8)).elevation
+  assert.ok(alps>.35 && alps<1)
+})

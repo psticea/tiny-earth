@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 330" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="light" x2="0" y2="1">
+      <stop stop-color="#fffdf4"/>
+      <stop offset=".55" stop-color="#fff8ed"/>
+      <stop offset="1" stop-color="#ebf1ea" stop-opacity=".42"/>
+    </linearGradient>
+    <filter id="haze" x="-.1" y="-.4" width="1.2" height="1.8">
+      <feGaussianBlur stdDeviation="1.5"/>
+    </filter>
+    <g id="cloud" filter="url(#haze)" fill="url(#light)">
+      <path d="M0 34Q6 25 21 26Q29 13 45 18C51 -4 80 -3 89 14Q109 9 118 26Q140 25 155 34Q83 43 0 34Z"/>
+      <path d="M25 31Q43 20 57 26Q77 11 94 26Q112 23 122 33Q68 36 25 31Z" opacity=".52"/>
+    </g>
+  </defs>
+  <use href="#cloud" transform="translate(-31 109) scale(1.08)" opacity=".81"/>
+  <use href="#cloud" transform="translate(420 183) scale(-.94 .89)" opacity=".74"/>
+  <use href="#cloud" transform="translate(109 251) scale(.42 .35)" opacity=".53"/>
+  <use href="#cloud" transform="translate(255 72) scale(.34 .31)" opacity=".38"/>
+</svg>

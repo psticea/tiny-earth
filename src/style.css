@@ -1,0 +1,51 @@
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: #c1dee4;
+  overscroll-behavior: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+main {
+  position: relative;
+  margin: auto;
+  height: 100dvh;
+  width: min(100vw, 56.25dvh);
+  overflow: hidden;
+  background:
+    url('./sky.svg') center top / 100% 39% no-repeat,
+    linear-gradient(155deg,#ffffff52,transparent 40%),
+    linear-gradient(#72bfdf, #b9e2ed 19%, #ffebc4 42%, #fff6e0);
+}
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+button {
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  top: max(16px, env(safe-area-inset-top));
+  height: 46px;
+  width: 46px;
+  padding: 9px;
+  border-radius: 50%;
+  border: 0;
+  color: #26667a;
+  background: #fff7e4;
+  box-shadow: 0 3px 6px #2d5b682e, inset 0 -2px 1px #dfbf9255;
+  cursor: pointer;
+  touch-action: none;
+}
+button:active { transform: scale(.94); }
+button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
+#pin, #stick, #stick i {
+  position: absolute;
+  border-radius: 50%;
+  pointer-events: none;
+  translate: -50% -50%;
+  border: 2px solid #fffae8;
+}
+#pin { width: 14px; height: 14px; background: #ff7745; box-shadow: 0 2px 5px #76381780; }
+main:has(button[aria-pressed=true]) canvas { cursor: grab; }
+main:has(button[aria-pressed=true]) canvas.rotating { cursor: grabbing; }
+#stick { width: 104px; height: 104px; background: #294f4d40; }
+#stick i { top: 50%; left: 50%; width: 32px; height: 32px; background: #fff5d8b3; }
+output { position: absolute; inset: 40% 12% auto; padding: 16px; background: #fff7e4; color: #174c61; font: 1rem/1.4 system-ui; }

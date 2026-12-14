@@ -1,0 +1,98 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { Quaternion, Vector3 } from 'three'
+import { frame, jump, normal, travel } from '../src/travel.ts'
+import { animals, earth, landmarks } from '../src/world.ts'
+
+for (const fps of [24, 60, 120]) {
+  test(`equator, date line and both poles at ${fps} fps`, () => {
+    for (const heading of [0, 90]) {
+      // Use a meridian that doesn't cross the Paris landmark.
+      const pose = frame(0, 90, heading)
+      const start = pose.clone()
+      const quarter = Math.PI * 15 / 4 / 0.84
+      let seconds = 0
+      for (let i = 1; i <= 4; i++) {
+        while (seconds < i * quarter) {
+          const before = pose.clone()
+          const dt = Math.min(1 / fps, i * quarter - seconds)
+          travel(pose, 0, 1, dt)
+          assert.ok(before.angleTo(pose) <= 0.112 * dt + 1e-7)
+          seconds += dt
+        }
+        const expected = heading ? normal(0, 90 + i * 90) : normal(i * 90, 90)
+        assert.ok(new Vector3(0, 1, 0).applyQuaternion(pose).distanceTo(expected) < 1e-9)
+      }
+      assert.ok(start.angleTo(pose) < 1e-7)
+      assert.ok(Math.abs(seconds - 56.1) < 0.01)
+    }
+  })
+}
+
+test('a diagonal drag is capped, reversible and stops on release', () => {
+  const pose = frame(51, -30, 165)
+  const start = pose.clone()
+  assert.equal(travel(pose, 1, 1, 1), 0.84)
+  assert.equal(travel(pose, 0, 0, 50), 0)
+  assert.ok(Math.abs(start.angleTo(pose) - 0.112) < 1e-9)
+  travel(pose, -1, -1, 1)
+  assert.ok(start.angleTo(pose) < 1e-7)
+})
+
+const tower = normal(earth.tower.lat,earth.tower.lon)
+const location = pose => new Vector3(0,1,0).applyQuaternion(pose)
+const clearance = pose => location(pose).angleTo(tower) * earth.radius
+
+test('a long frame cannot carry her through the tower and she can back away', () => {
+  const pose = frame(earth.tower.lat-7,earth.tower.lon,0)
+  const initial = clearance(pose)
+  const moved = travel(pose,0,1,3)
+  assert.ok(Math.abs(clearance(pose)-earth.tower.clearance) < 1e-7)
+  assert.ok(Math.abs(moved - (initial-earth.tower.clearance)) < 1e-7)
+  assert.equal(travel(pose,0,1,1),0)
+  travel(pose,0,-1,.25)
+  assert.ok(clearance(pose) > earth.tower.clearance+.2)
+})
+
+test('glancing drags slide along the footprint without entering it', () => {
+  const pose = frame(earth.tower.lat-5,earth.tower.lon,0)
+  const start = pose.clone()
+  for (let i=0; i<60; i++) {
+    travel(pose,.48,1,1/60)
+    assert.ok(clearance(pose) >= earth.tower.clearance-1e-8)
+  }
+  assert.ok(location(pose).applyQuaternion(start.invert()).x * earth.radius > .42)
+})
+
+test('globe jumps reach the requested surface normal except inside a landmark', () => {
+  const pose = new Quaternion()
+  for (const destination of [normal(-20,179.9),normal(90,0),normal(32,-55)]) {
+    jump(pose,destination)
+    assert.ok(location(pose).distanceTo(destination) < 1e-8)
+  }
+  for (const site of landmarks) {
+    const anchor = normal(site.lat,site.lon)
+    jump(pose,anchor)
+    assert.ok(Math.abs(location(pose).angleTo(anchor)*earth.radius-site.clearance) < 1e-8)
+  }
+})
+
+test('walking, swimming and jumping cannot put the mouse inside either animal of a pair', () => {
+  for (const site of animals) {
+    const center = normal(site.lat,site.lon)
+    const pose = frame(site.lat,site.lon,-site.rotation)
+    const before = new Vector3(1,0,0).applyQuaternion(pose)
+    pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),.53/earth.radius))
+    const open = pose.clone()
+    jump(open,location(pose))
+    assert.ok(open.angleTo(pose)<1e-7,`approach to ${site.id} is obstructed`)
+    travel(pose,1,0,1.5)
+    assert.ok(location(pose).dot(before)<0,`crossed ${site.id}`)
+    const stop = location(pose).angleTo(center)*earth.radius
+    assert.ok(stop>.28 && stop<.53,`stopped ${stop} from ${site.id}`)
+    travel(pose,-1,0,.15)
+    assert.ok(location(pose).angleTo(center)*earth.radius > stop+.1,`stuck beside ${site.id}`)
+    jump(pose,center)
+    assert.ok(location(pose).angleTo(center)*earth.radius>.28,`landed inside ${site.id}`)
+  }
+})

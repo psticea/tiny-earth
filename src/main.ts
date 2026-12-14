@@ -1,0 +1,228 @@
+import * as T from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { FollowHeading, frame, jump, travel } from './travel.ts'
+import { animals, earth, encounterId, encounters, landmarks, type Encounter, type ModelName } from './world.ts'
+import { controls } from './input.ts'
+import { surface } from './surface.ts'
+import { rig } from './mouse.ts'
+import { populate } from './props.ts'
+
+const canvas = document.querySelector('canvas')!
+const button = document.querySelector('button')!
+const pin = document.querySelector<HTMLElement>('#pin')!
+const { radius, start } = earth
+const pose = frame(start.lat, start.lon, start.heading)
+const overview = new T.Quaternion()
+let latitude = 0
+let longitude = 0
+const up = new T.Vector3(0, 1, 0)
+const point = new T.Vector3()
+const inverse = new T.Quaternion()
+const scene = new T.Scene()
+const camera = new T.PerspectiveCamera(46, 1, 0.08, 150)
+const world = new T.Group()
+const follow = new FollowHeading()
+const facing = new T.Group()
+const sun = new T.DirectionalLight(0xffedd0, 2.25)
+sun.target.position.set(0,radius,0)
+sun.position.set(-6, radius+9, 3)
+sun.castShadow = true
+sun.shadow.mapSize.set(768,768)
+sun.shadow.radius = 3
+sun.shadow.bias = -.0006
+sun.shadow.normalBias = .006
+Object.assign(sun.shadow.camera, { left:-3,right:3,top:3,bottom:-3,near:5,far:16 })
+sun.shadow.camera.updateProjectionMatrix()
+scene.add(world, sun, sun.target, new T.HemisphereLight(0xfff9ed, 0x92b1c0, 1.8))
+let zoom = 0
+let wide = false
+const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+
+function toggle() {
+  if (zoom !== 0 && zoom !== 1) return
+  wide = !wide
+  if (wide) {
+    const p = point.copy(up).applyQuaternion(pose)
+    latitude = T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(p.y, -1, 1))) * .49
+    longitude = T.MathUtils.radToDeg(Math.atan2(p.x, p.z))
+    overview.copy(frame(latitude, longitude, 0))
+  }
+  button.setAttribute('aria-pressed', String(wide))
+}
+
+function rotate(dx: number, dy: number) {
+  // Match the surface speed near the center of the globe, keeping north up.
+  const degrees = 180 / (Math.PI * canvas.clientWidth * .44)
+  longitude = (longitude - dx * degrees) % 360
+  latitude = T.MathUtils.clamp(latitude + dy * degrees,-90,90)
+  overview.copy(frame(latitude,longitude,0))
+}
+
+function aim(dt: number, elevation: number) {
+  zoom = T.MathUtils.clamp(zoom + (wide ? 1 : -1) * dt / (reduced.matches ? .1 : .85), 0, 1)
+  const t = T.MathUtils.smootherstep(zoom, 0, 1)
+  const angle = Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * .88)
+  const far = radius / Math.sin(angle)
+  world.quaternion.copy(pose).invert().premultiply(follow.rotation)
+    .slerp(inverse.copy(overview).invert(), T.MathUtils.smoothstep(t,.32,1))
+  facing.quaternion.copy(follow.rotation)
+  const base = radius + elevation
+  camera.position.set(0, T.MathUtils.lerp(base + 4.5, far, t * t), 4.6 * (1 - t))
+  camera.rotation.x = -Math.atan2(camera.position.y - (base + .32)*(1-t), camera.position.z + .76*(1-t))
+  camera.updateMatrixWorld()
+  pin.hidden = t < .92
+  if (!pin.hidden) {
+    point.copy(up).applyQuaternion(pose).applyQuaternion(world.quaternion)
+    pin.hidden = point.dot(camera.position) <= base
+    point.multiplyScalar(base).project(camera)
+    pin.style.left = `${50 + 50 * point.x}%`
+    pin.style.top = `${50 - 50 * point.y}%`
+  }
+  return t
+}
+
+async function startGame() {
+  const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
+  renderer.shadowMap.enabled = true
+  renderer.shadowMap.type = T.PCFShadowMap
+  new ResizeObserver(() => {
+    const { clientWidth: w, clientHeight: h } = canvas
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 3))
+    renderer.setSize(w, h, false)
+    camera.aspect = w / h
+    camera.updateProjectionMatrix()
+  }).observe(canvas)
+  const loader = new GLTFLoader()
+  async function load(name: ModelName) {
+    const model = (await loader.loadAsync(earth.assets[name])).scene
+    model.traverse(child => {
+      if (child instanceof T.Mesh) child.castShadow = true
+    })
+    return model
+  }
+  const check = import.meta.env.DEV ? new URLSearchParams(location.search).get('check') : null
+  if (import.meta.env.DEV) {
+    const name = new URLSearchParams(location.search).get('viewer')
+    const model = Object.keys(earth.assets).find((key): key is ModelName => key !== 'surface' && key === name)
+    if (model) {
+      const { inspect } = await import('./viewer.ts')
+      button.hidden = true
+      inspect(renderer, scene, camera, await load(model))
+      return
+    }
+  }
+  const [ground, player, tower, oak] = await Promise.all([surface(),load('mouse'),load('tower'),load('oak')])
+  world.add(ground.mesh)
+  facing.add(player)
+  scene.add(facing)
+  const props = populate(world,ground,tower,oak)
+  function approach(site: Encounter) {
+    const offset = 'clearance' in site ? 1.48 : 1.02
+    pose.copy(frame(site.lat,site.lon,0))
+    const side = encounterId(site)==='panda-qinling' ? -.38 : .38
+    pose.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,side).normalize(),offset/radius))
+    jump(pose,point.copy(up).applyQuaternion(pose))
+    pose.multiply(follow.rotation)
+  }
+  if (import.meta.env.DEV && check) {
+    const destination = encounters.find(s => encounterId(s) === check)
+    if (destination) approach(destination)
+    if (check === 'amazon') pose.copy(frame(-3.871856,-63.653809,95))
+    if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
+  }
+  const animate = rig(player,world,ground)
+  const ray = new T.Raycaster()
+  function choose(x: number, y: number) {
+    // A tap can arrive before the next render after a drag.
+    world.quaternion.copy(overview).invert()
+    world.updateMatrixWorld()
+    const rect = canvas.getBoundingClientRect()
+    ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
+    const [hit] = ray.intersectObject(ground.mesh)
+    // A tiny model in overview is a destination, not a place to stand.
+    const destination = [...props.sites].find(([,entry]) => {
+      if (!entry.anchor.visible) return false
+      const intersection = ray.intersectObject(entry.model).find(item=>item.object.visible)
+      return intersection && (!hit || intersection.distance <= hit.distance)
+    })
+    if (destination) approach(destination[0])
+    else if (hit) jump(pose,world.worldToLocal(hit.point))
+    else return
+    animate.reset()
+    height = ground.sample(point.copy(up).applyQuaternion(pose)).elevation
+    toggle()
+  }
+  const canMove = () => !wide && zoom === 0
+  const { move } = follow
+  const rotateKeys = controls(canvas, button, follow, toggle, (x,y) => props.hit(camera,canvas,x,y), props.explore,
+    canMove, () => wide && zoom === 1, choose, rotate)
+  let previous = 0
+  let height = 0
+  let time = 0
+  document.addEventListener('visibilitychange', () => { previous = 0 })
+  renderer.setAnimationLoop(now => {
+    if (document.hidden) return
+    const dt = previous ? (now - previous) / 1000 : 0
+    previous = now
+    time += dt
+    rotateKeys(dt)
+    if (canMove()) follow.update(dt,reduced.matches)
+    const distance = canMove() ? travel(pose,move.x,move.y,dt) : 0
+    const here = animate(pose,move,distance,dt,time)
+    height = T.MathUtils.damp(height,here.elevation,6,dt)
+    const t = aim(dt,height)
+    player.visible = t < .32
+    props.contact.visible = player.visible && here.depth < .08
+    props.contact.position.y = radius + here.elevation + .009
+    const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
+    props.update(dt,time,camera,eye,t>.5)
+    ground.time.value = reduced.matches ? 0 : time
+    ground.cull(eye,t>.5)
+    renderer.render(scene, camera)
+    if (import.meta.env.DEV && check !== null) {
+      const bounds = new T.Box3().setFromObject(player,true)
+      const top = point.set(0,bounds.max.y,0).project(camera).y
+      const bottom = point.set(0,bounds.min.y,0).project(camera).y
+      const targets = []
+      for (const [site,{anchor,height,elapsed}] of props.sites) {
+        point.set(0,.5,0).applyMatrix4(anchor.matrixWorld).project(camera)
+        targets.push({name:encounterId(site), x:(1+point.x)*canvas.clientWidth/2, y:(1-point.y)*canvas.clientHeight/2,
+          height, active:elapsed<2})
+      }
+      canvas.dataset.frame = JSON.stringify({
+        pose: pose.toArray(), world: world.quaternion.toArray(),
+        facing: player.getWorldDirection(point).toArray(),
+        zoom, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
+        elevation: here.elevation, targets,
+      })
+    }
+  })
+
+  // Let Paris paint before starting the remaining packaged model requests.
+  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
+  await Promise.all((['conifer','palm','canopy','flowers'] as const).map(async family => {
+    props.plant(family,await load(family))
+  }))
+  const { animalReaction } = await import('./animals.ts')
+  await Promise.all([...new Set(animals.map(site=>site.name))].map(async name => {
+    const source = await load(name)
+    for (const site of animals.filter(site=>site.name===name)) {
+      const model = source.clone()
+      props.addEncounter(site,model,animalReaction(name,model))
+    }
+  }))
+  const { landmarkReaction } = await import('./landmarks.ts')
+  await Promise.all(landmarks.map(async site => {
+    if (site.name === 'tower') return
+    const model = await load(site.name)
+    props.addEncounter(site,model,landmarkReaction(site.name,model))
+  }))
+}
+startGame().catch(error => {
+  console.error(error)
+  const output = document.querySelector('output')!
+  output.hidden = false
+  output.value = canvas.getContext('webgl2')
+    ? 'Small Earth could not load its models or map. Please reload the page.'
+    : 'Small Earth needs WebGL 2. Try opening it in a recent mobile browser.'
+})

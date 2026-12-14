@@ -1,0 +1,229 @@
+import * as T from 'three'
+import { earth } from './world.ts'
+
+const { radius } = earth
+const { smoothstep, clamp } = T.MathUtils
+
+export function terrain(bytes: Uint8ClampedArray, width: number, height: number) {
+  function channel(u: number, v: number, offset: number) {
+    const x = u * width - .5, y = clamp(v * height - .5, 0, height - 1)
+    const i = Math.floor(x), j = Math.floor(y)
+    const a = ((i + width) % width + j * width) * 4 + offset
+    const b = ((i + 1) % width + j * width) * 4 + offset
+    const next = j === height - 1 ? 0 : width * 4
+    return T.MathUtils.lerp(T.MathUtils.lerp(bytes[a], bytes[b], x-i),
+      T.MathUtils.lerp(bytes[a+next], bytes[b+next], x-i), y-j) / 255
+  }
+
+  const columns = width / 3, rows = height / 3
+  const geometry = new T.SphereGeometry(1, columns, rows, -Math.PI / 2)
+  const positions = geometry.attributes.position
+  const heights = new Float32Array(positions.count)
+  const vertex = new T.Vector3()
+  let peak = 0
+  for (let j = 0; j <= rows; j++) {
+    for (let i = 0; i <= columns; i++) {
+      const u = i / columns, v = j / rows
+      const k = j * (columns + 1) + i
+      const land = smoothstep(channel(u, v, 0), 100/255, .95)
+      heights[k] = land * (.035 + channel(u, v, 1))
+      peak = Math.max(peak,heights[k])
+    }
+  }
+  if (!peak) throw new Error('Empty terrain height map')
+  for (let k = 0; k < heights.length; k++) {
+    heights[k] *= earth.summit / peak
+    vertex.fromBufferAttribute(positions, k).multiplyScalar(radius + heights[k])
+    positions.setXYZ(k, vertex.x, vertex.y, vertex.z)
+  }
+  geometry.computeVertexNormals()
+  const normals = geometry.attributes.normal
+  for (let j = 0; j <= rows; j++) {
+    const k = j * (columns + 1)
+    if (j===0 || j===rows) {
+      for (let i=0;i<=columns;i++) normals.setXYZ(k+i,0,j===0 ? 1 : -1,0)
+      continue
+    }
+    vertex.fromBufferAttribute(normals, k).add(new T.Vector3().fromBufferAttribute(normals, k + columns)).normalize()
+    for (const index of [k, k+columns]) normals.setXYZ(index,vertex.x,vertex.y,vertex.z)
+  }
+
+  // Match SphereGeometry's NW-SE diagonal, rather than sampling a different
+  // smooth surface for feet and props between the displaced vertices.
+  function sample(n: T.Vector3) {
+    const u = .5 + Math.atan2(n.x, n.z) / (2 * Math.PI)
+    const v = Math.acos(clamp(n.y, -1, 1)) / Math.PI
+    const i = Math.min(columns - 1, Math.floor(u * columns))
+    const j = Math.min(rows - 1, Math.floor(v * rows))
+    const x = u * columns - i, y = v * rows - j
+    const k = j * (columns + 1) + i
+    const elevation = (1 - Math.max(x,y)) * heights[k] + Math.min(x,y) * heights[k+columns+2]
+      + Math.abs(x-y) * heights[k + (x > y ? 1 : columns+1)]
+    const shore = channel(u, v, 0)
+    const river = smoothstep(1-channel(u,v,3), .16, .44)
+    const depth = Math.max(.15 * river, 1 - shore * 2.55)
+    return {
+      elevation,
+      depth,
+      river,
+      swim: smoothstep(depth, .46, .76),
+      soft: shore < .72 || elevation > .37 || channel(u,v,2) > .46,
+    }
+  }
+  return { geometry, sample, columns, rows, positions }
+}
+
+export async function surface() {
+  const atlas = await new T.TextureLoader().loadAsync(earth.assets.surface)
+  atlas.wrapS = T.RepeatWrapping
+  const { width, height } = atlas.image
+  const ctx = document.createElement('canvas').getContext('2d')!
+  ctx.canvas.width = width
+  ctx.canvas.height = height
+  ctx.drawImage(atlas.image, 0, 0)
+  const { geometry, sample, columns, rows, positions } = terrain(ctx.getImageData(0,0,width,height).data,width,height)
+  const vertex = new T.Vector3()
+
+  const time = { value: 0 }
+  const material = new T.ShaderMaterial({
+    lights: true,
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time },
+    vertexShader: `
+      #include <common>
+      #include <shadowmap_pars_vertex>
+      varying vec2 st;
+      varying vec3 p, n, eye;
+      void main() {
+        st = uv;
+        p = position;
+        n = mat3(modelMatrix) * normal;
+        vec3 transformedNormal = normalMatrix * normal;
+        vec4 worldPosition = modelMatrix * vec4(position, 1.);
+        eye = cameraPosition - worldPosition.xyz;
+        gl_Position = projectionMatrix * viewMatrix * worldPosition;
+        #include <shadowmap_vertex>
+      }`,
+    fragmentShader: `
+      #include <common>
+      #include <packing>
+      #include <shadowmap_pars_fragment>
+      uniform bool receiveShadow;
+      #include <shadowmask_pars_fragment>
+      varying vec2 st;
+      varying vec3 p, n, eye;
+      uniform sampler2D atlas;
+      uniform float time;
+      float hash(vec3 x) {
+        x = fract(x * .1031);
+        x += dot(x, x.yzx + 33.33);
+        return fract((x.x + x.y) * x.z);
+      }
+      float noise(vec3 x) {
+        vec3 a = floor(x), b = fract(x);
+        b = b*b*(3.-2.*b);
+        vec3 s = vec3(1,0,0);
+        return mix(mix(mix(hash(a),hash(a+s.xyy),b.x),mix(hash(a+s.yxy),hash(a+s.xxy),b.x),b.y),
+          mix(mix(hash(a+s.yyx),hash(a+s.xyx),b.x),mix(hash(a+s.yxx),hash(a+s.xxx),b.x),b.y),b.z);
+      }
+      void main() {
+        vec4 map = texture2D(atlas,st);
+        float pigment = noise(p*3.7);
+        float detail = 1.-smoothstep(.014,.065,length(fwidth(p)));
+        float tooth = (noise(p*32.)-.5)*detail;
+        float depth = max(0., 1.-map.r*2.55);
+        float coast = map.r + tooth*.024;
+        float altitude = length(p) - ${radius.toFixed(2)};
+        vec3 land = mix(vec3(.12,.42,.32),vec3(.73,.81,.44),smoothstep(.045,.29,map.b+.042*(pigment-.5)));
+        land = mix(land,vec3(.96,.78,.52),smoothstep(.32,.49,map.b));
+        land = mix(land,vec3(.87,.54,.32),smoothstep(.53,.65,map.b));
+        land = mix(land,vec3(.73,.64,.52),smoothstep(.65,.72,map.b));
+        land = mix(land,vec3(.64,.72,.60),smoothstep(.85,.93,normalize(p).y+.02*(pigment-.5)));
+        land = mix(land, vec3(.61,.57,.64),smoothstep(.205,.345,altitude));
+        float ice = max(smoothstep(.36,.445,altitude+.045*tooth), smoothstep(.91,.98,abs(normalize(p).y)));
+        ice = max(ice,1.-smoothstep(-.87,-.84,normalize(p).y));
+        ice = max(ice,smoothstep(.87,.96,map.b));
+        land = mix(land,vec3(.99,.975,.91),ice);
+        float beach = 1.-smoothstep(.44,.79,coast);
+        float sand = max(beach,smoothstep(.37,.5,map.b)*(1.-smoothstep(.65,.76,map.b)))
+          * (1.-ice) * (1.-smoothstep(.20,.33,altitude));
+        float wind = dot(p,vec3(6.,23.,-11.))+pigment*4.5;
+        float ridges = sin(wind+.52*sin(wind))+.29*sin(wind*2.+tooth);
+        float fleck = hash(floor(p*81.));
+        float fine = 1.-smoothstep(.008,.022,length(fwidth(p)));
+        vec3 sandColor = mix(vec3(.91,.70,.45),vec3(1.,.89,.66),smoothstep(.44,.66,coast));
+        land = mix(land,mix(sandColor,vec3(.77,.92,1.),ice),beach);
+        land += .055*(pigment-.5)+.032*tooth;
+        land += sand*(.060*ridges*detail+.082*(fleck-.5)*fine+.07*tooth)*vec3(.55,.87,1.);
+        land += vec3(1.,.87,.51)*.13*smoothstep(.974,1.,fleck)*fine*sand;
+        float wave = sin(dot(p,vec3(11.,18.,22.))+time*1.2+pigment*12.);
+        vec3 sea = mix(vec3(.48,.85,.83),vec3(.12,.64,.73),smoothstep(0.,.39,depth));
+        sea = mix(sea,vec3(.075,.355,.595),smoothstep(.31,1.,depth));
+        sea += .015*wave*detail + .067*(pigment-.5);
+        sea += .22*detail*smoothstep(.91,1.,wave)*smoothstep(.64,.78,pigment+tooth*.16);
+        float foam = 1.-smoothstep(.0,.045,abs(coast-.372-.012*wave));
+        sea = mix(sea,vec3(.99,1.,.96),foam*.76*detail);
+        float bank = 1.-map.a;
+        float current = sin(time*2.3+pigment*5.+dot(p,vec3(-16.,-23.,12.)));
+        vec3 stream = mix(vec3(.37,.83,.77),vec3(.055,.55,.68),smoothstep(.16,.47,bank));
+        stream += .135*smoothstep(.81,1.,current)*detail*(.5+tooth);
+        land = mix(land,vec3(.44,.68,.38),.72*smoothstep(.006,.095,bank));
+        land = mix(land,stream,smoothstep(.13,.25,bank));
+        vec3 col = mix(sea,land,smoothstep(.38,.43,coast));
+        vec3 norm = normalize(mix(n,normalize(cameraPosition-eye),smoothstep(.993,.999,abs(normalize(p).y))));
+        float light = dot(norm,normalize(vec3(-.62,.84,.25)));
+        col *= mix(vec3(.54,.62,.76),vec3(1.08,1.04,.99),smoothstep(-.35,1.,light));
+        col *= mix(vec3(.64,.72,.81),vec3(1.),getShadowMask());
+        float rim = 1.-max(0.,dot(normalize(eye),norm));
+        col = mix(col,vec3(.89,.94,.92),.58*rim*rim);
+        gl_FragColor = vec4(col,1.);
+      }`,
+  })
+  // Cull whole patches outside the phone frustum without duplicating the
+  // shared positions or introducing different normals at patch boundaries.
+  const mesh = new T.Group()
+  const patches: {piece:T.Mesh, near:T.BufferAttribute, far:T.BufferAttribute}[] = []
+  const index = geometry.getIndex()!
+  const span = 32
+  for (let row = 0; row < rows; row += span) {
+    for (let col = 0; col < columns; col += span) {
+      const indices = []
+      for (let y = row; y < row+span; y++) {
+        const count = y === 0 || y === rows-1 ? 3 : 6
+        const start = Math.max(0, (y*6-3)*columns) + col*count
+        for (let i = start; i < start+span*count; i++) indices.push(index.getX(i))
+      }
+      const tile = new T.BufferGeometry()
+      for (const key of ['position','uv','normal']) tile.setAttribute(key,geometry.attributes[key])
+      tile.setIndex(indices)
+      const center = new T.Vector3().fromBufferAttribute(positions,(row+span/2)*(columns+1)+col+span/2)
+      let size = 0
+      for (const i of indices) size = Math.max(size,vertex.fromBufferAttribute(positions,i).distanceTo(center))
+      tile.boundingSphere = new T.Sphere(center,size)
+      const piece = new T.Mesh(tile,material)
+      piece.receiveShadow = true
+      const coarse = []
+      for (let j = row; j < row+span; j+=2) {
+        for (let i = col; i < col+span; i+=2) {
+          const b = j*(columns+1)+i, c = b+2*(columns+1)
+          if (j !== 0) coarse.push(b+2,b,c+2)
+          if (j !== rows-2) coarse.push(b,c,c+2)
+        }
+      }
+      patches.push({piece,near:tile.getIndex()!,far:new T.Uint32BufferAttribute(coarse,1)})
+      mesh.add(piece)
+    }
+  }
+  function cull(eye: T.Vector3, wide: boolean) {
+    // A summit can be visible beyond the sea-level horizon.
+    const limit = Math.acos(radius/eye.length()) + Math.acos(radius/(radius+earth.summit))
+    for (const {piece,near,far} of patches) {
+      const {center,radius: extent} = piece.geometry.boundingSphere!
+      piece.visible = center.angleTo(eye) <= limit + Math.asin(extent/radius)
+      piece.geometry.setIndex(wide ? far : near)
+      piece.receiveShadow = !wide
+    }
+  }
+  return { mesh, sample, time, cull }
+}
+
+export type Surface = Awaited<ReturnType<typeof surface>>
