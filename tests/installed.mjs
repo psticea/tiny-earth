@@ -39,7 +39,7 @@ try {
     const requests=[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
     const total=entries=>entries.reduce((sum,r)=>sum+r.transferSize,0)
     return {
-      first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|oak|tower)\.glb|\/(earth|map)\.png|\/places\.json|\.woff2|icon-192|manifest/.test(r.name))),
+      first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|oak|tower|colosseum|peles)\.glb|\/(earth|map)\.png|\/places\.json|\.woff2|icon-192|manifest/.test(r.name))),
       full:total(requests),
       audioBeforeGesture:requests.filter(r=>r.name.endsWith('.mp3')).length,
     }
@@ -50,7 +50,7 @@ try {
   await page.locator('#settings').tap()
   await page.locator('#mute').tap()
   await page.locator('#explore-names').tap()
-  await page.locator('#zoom-close').tap()
+  await page.locator('#zoom-detail').tap()
   await page.getByRole('button',{name:'Română'}).tap()
   await page.context().setOffline(true)
   const response=await page.reload({waitUntil:'networkidle'})
@@ -58,8 +58,8 @@ try {
   await page.waitForSelector('main canvas:nth-of-type(2)')
   assert.deepEqual(errors,[])
   assert.equal(await page.locator('#mute').getAttribute('aria-checked'),'false')
-  assert.equal(await page.locator('#zoom-close').getAttribute('aria-pressed'),'true')
-  assert.equal(await page.locator('#place').textContent(),'Germania')
+  assert.equal(await page.locator('#zoom-detail').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('#place').textContent(),'Grecia')
   assert.equal(await page.locator('html').getAttribute('lang'),'ro')
   assert.ok(await page.evaluate(async()=> (await document.fonts.load('900 16px Nunito','Română și Franța')).length>=2))
   const banks=await page.evaluate(async()=>{

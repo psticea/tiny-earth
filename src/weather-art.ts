@@ -16,6 +16,7 @@ const tints = {
 // and washes are reused at each scale, including the small ice and wing marks.
 export class WeatherArt {
   width = 390
+  mouseX = 195
   private t = 0
   private strength = 0
   private spare = false
@@ -190,7 +191,7 @@ export class WeatherArt {
       const size = 1.1 + .62*(i%4)
       const x = wrap(i * 153 + drift * (43 + 12*size) + 16*sin(t + i)+gust*25,w)
       const y = wrap(i * 397 + t*(21 + 14*size),844)
-      if (abs(x - w/2) < 72 && y > 360 && y < this.feet+28) continue
+      if (abs(x - this.mouseX) < 72 && y > 300 && y < this.feet+28) continue
       c.globalAlpha = this.strength * (i % 3 ? .85 : .77 * gust)
       if (!c.globalAlpha) continue
       this.oval(x+.55,y+1,size+.55,size+.45,'#668eb673')
@@ -242,7 +243,7 @@ export class WeatherArt {
         const y=105+(end-105)*min(1,u/.86)
         const slant=.055+.065*this.wind
         const x=wrap(i*157+(near ? 39 : 0)+slant*y,w)
-        if (abs(x-w/2)<74 && y>350 && y<this.feet+44) continue
+        if (abs(x-this.mouseX)<74 && y>300 && y<this.feet+44) continue
         if (u<.86) {
           const length=near ? 15+i%7 : 9+i%4
           c.moveTo(x,y)
@@ -266,7 +267,7 @@ export class WeatherArt {
     if (u >= 1) return
     for (let i = 0; i < 3; i++) {
       const side = this.wind < 0 ? -1 : 1
-      const x = this.width/2 + side * (20 + u*(seed ? 56 + i*17 : 12+i*11))
+      const x = this.mouseX + side * (20 + u*(seed ? 56 + i*17 : 12+i*11))
       const y = this.feet - u*(seed ? 43 + i*24 : 22) + 4*i
       c.globalAlpha = this.strength * sin(PI*u) * (seed ? .99 : .5)
       if (!seed) {
@@ -287,7 +288,7 @@ export class WeatherArt {
 
   patch(region: Region, x: number, y: number, seed: number, strength=1) {
     const c = this.c
-    const center = x - this.width/2
+    const center = x - this.mouseX
     const canopy = region === 'japan' || region === 'amazon'
     const closeShore = region === 'islands' && abs(center)<60 && y>this.feet-8
     const clear = closeShore ? fade((y-this.feet+8)/12) : canopy ? fade((abs(center)-39)/25) : fade((abs(center)-57)/38)

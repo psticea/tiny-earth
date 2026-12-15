@@ -109,7 +109,7 @@ export const earth = {
   summit: 1,
   speed: 0.84,
   swimMultiplier: 1.3,
-  start: { lat: 51.7, lon: 8, heading: 178 },
+  start: { lat:39.67, lon:20.85, heading:0 },
   assets: {
     surface: 'earth.png',
     mexico:'mexico.glb', buenosaires:'buenosaires.glb', moscow:'moscow.glb', tehran:'tehran.glb',

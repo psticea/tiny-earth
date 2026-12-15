@@ -20,9 +20,9 @@ The coral dot marks your destination until you arrive or take over. The
 view stays steady until you stop and swipe to turn. On desktop, press
 **Space** to swing the camera behind the mouse and see the path ahead.
 This works while moving or stopped and does not turn on automatic follow.
-Tap the Eiffel
-Tower to light it. Use the globe
-button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
+You start near Ioannina in northwestern Greece, looking north. Tap Peleș
+Castle ahead on the right or walk up to it to light its windows.
+Use the globe button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
 to rotate Earth without moving the mouse character. Pinch or scroll to zoom.
 Tap or click a destination
 to jump there, or use the button again to return without moving. The mouse wades through
@@ -45,7 +45,7 @@ three seconds to see a local gesture. You can move again at any time.
 
 The world has **142 trees, 22 landmarks and 26 animals across 21 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
-Bumping into an animal while walking or swimming also makes it react.
+Bumping into an animal or landmark while walking or swimming also makes it react.
 It responds once per contact, so you can stay beside it without restarting
 the animation. Move away and come back, or tap it, to see another response. Find the
 pyramids in Egypt, the Great Wall in China, Niagara Falls in North America,
@@ -117,7 +117,8 @@ residential style, from a flat-roofed courtyard to a tiled lane house.
 Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torch.
 
 Under **Explore zoom**, choose **Wide** to see more of the journey,
-**Normal** for the default view or **Close** to see small details.
+**Normal** for the default view, **Close** to see small details or **Detail**
+for the closest view, with about one sixth of the screen left for sky.
 Look closely at the stitching on the mouse's clothes, animal expressions,
 individual petals and leaves, wood, stone, roofs and the shallows underwater.
 On a phone, spread two fingers to move one level closer or pinch together
@@ -142,8 +143,8 @@ Optional map lettering and fine borders should stay quieter than the scenery.
 Map and setting labels use the self-hosted Latin and Latin Extended subsets of
 [Nunito](https://github.com/googlefonts/nunito), distributed by Fontsource
 under the [SIL Open Font License](public/nunito/LICENSE).
-At Normal zoom, frame the mouse from behind at about 15% of portrait height. Keep the bronze
-tower clear of her ears and leave the lower third free for the player's thumb.
+At Normal zoom, frame the mouse from behind at about 15% of portrait height. Keep the
+castle clear of her ears and leave the lower third free for the player's thumb.
 One standing mouse is one unit; Earth is 20 across. Landmarks are balanced
 by visual mass: the Eiffel Tower is one unit high and the broad Colosseum
 is about 0.4 units. Its outer masonry overhangs the water so Italy keeps
@@ -213,5 +214,5 @@ illustrative; small islands, disputed areas and shorelines are simplified.
 
 The game reads the packaged data locally, with no live map requests.
 The Arctic ice cap and regional biome shading are illustrative, not seasonal data.
-The Paris start loads first; extra foliage, wildlife, then the remaining landmarks
+The opening in Greece loads first; extra foliage, wildlife, then the remaining landmarks
 load progressively. The overview draws a coarser terrain mesh.

@@ -28,7 +28,7 @@ export function regionalVisitors({world,camera,ground}: View) {
     return pixels
   }
 
-  function chooseTree(width: number) {
+  function chooseTree(width: number,mouseX=width/2) {
     if (!world.getObjectByName('conifer')?.visible) return false
     let best = 0
     for (const tree of spruces) {
@@ -36,7 +36,7 @@ export function regionalVisitors({world,camera,ground}: View) {
       const {depth,elevation} = ground.sample(tree.n)
       if (regionAt(tree.lat,tree.lon,depth,elevation) !== 'taiga') continue
       const pixels = project(root.copy(tree.n).multiplyScalar(radius + elevation),width)
-      const offset = root.x - width/2, margin = width/2 - Math.abs(offset)
+      const offset = root.x - mouseX, margin = Math.min(root.x,width-root.x)
       if (root.y < 395 || root.y > 695 || Math.abs(offset) < 70 || margin < 26) continue
       const size = tree.height * pixels
       if (size<29) continue
@@ -75,7 +75,8 @@ export function regionalVisitors({world,camera,ground}: View) {
     project(root,w)
     project(tip,w)
     project(floor,w)
-    const clear = Math.min(Math.abs(subject.x-w/2),Math.abs(root.x-w/2))
+    const center=art.mouseX ?? w/2
+    const clear = Math.min(Math.abs(subject.x-center),Math.abs(root.x-center))
     const visible = smoothstep(clear,48,74) * smoothstep(size,22,39) *
       smoothstep(floor.y,363,410) * (1-smoothstep(floor.y,678,748))
     if (!visible) return
@@ -105,7 +106,7 @@ export function regionalVisitors({world,camera,ground}: View) {
     if (time-started >= duration && opacity > .9) {
       if (forest) {
         if (state.time < nextCone) return
-        if (!chooseTree(art.width)) {
+        if (!chooseTree(art.width,art.mouseX)) {
           nextCone = state.time + .38
           return
         }

@@ -14,6 +14,7 @@ const messages = {
   wide: ['Wide','Departe'],
   normal: ['Normal','Normal'],
   close: ['Close','Aproape'],
+  detail: ['Detail','Detaliu'],
   globe: ['Globe','Glob'],
   explore: ['Explore','Explorare'],
   borders: ['Borders','Granițe'],
@@ -71,7 +72,7 @@ export function setupLanguage() {
     ] as const) document.querySelector(selector)!.setAttribute('aria-label',t(id))
     for (const [selector,id] of [
       ['#cycle','cycle'],['#globe-heading','globe'],['#explore-heading','explore'],
-      ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],
+      ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],['#zoom-detail','detail'],
       ['#borders-heading','borders'],['#names-heading','names'],['#install span','install'],
     ] as const) document.querySelector(selector)!.textContent=t(id)
     for (const update of listeners) update()

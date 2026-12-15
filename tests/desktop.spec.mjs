@@ -48,7 +48,7 @@ test('Space swings behind the mouse once and preserves her position and world he
   expect(worldDirection(after,after.facing).distanceTo(worldDirection(before,before.facing))).toBeLessThan(.001)
   expect(after.lens).toBe(before.lens)
   await capture(page,'behind')
-  // The tower is on the left after the turn; test the unobstructed side.
+  // Test the unobstructed side after the turn.
   await page.keyboard.down('ArrowRight')
   await tick(500)
   await page.keyboard.up('ArrowRight')
@@ -122,7 +122,7 @@ test('PC arrows steer relative to the screen, release, and stop in overview', as
   const frame = async () => JSON.parse(await canvas.getAttribute('data-frame'))
   const tick = ms => page.clock.fastForward(ms)
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
-  await page.goto('/?check')
+  await page.goto('/?check=meadows')
   await expect(canvas).toHaveAttribute('data-frame',/pose/)
   await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
   const initial = await frame()

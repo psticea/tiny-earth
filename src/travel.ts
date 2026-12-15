@@ -1,7 +1,7 @@
 // Wander toward a silhouette, tap to bring it to life, then follow the coast or
 // cross the horizon. Recognizing coastlines helps with navigation; no end state.
 import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
-import { homes, earth, encounters, footprints, type animals } from './world.ts'
+import { homes, earth, encounters, footprints, type Encounter } from './world.ts'
 
 export function normal(lat: number, lon: number) {
   return new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - lat), MathUtils.degToRad(lon))
@@ -166,8 +166,8 @@ function route(pose: Quaternion, goal: Vector3) {
 
 export class Journey {
   readonly move = new Vector2()
-  private contact?: typeof animals[number]
-  bump?: typeof animals[number]
+  private contact?: Encounter
+  bump?: Encounter
   private path: Vector3[] = []
   private inverse = new Quaternion()
   get moving() { return this.move.lengthSq()>0 || this.path.length>0 }
@@ -178,11 +178,11 @@ export class Journey {
   }
 
   private checkContact(point:Vector3) {
-    // Only actual travel can greet an animal. Allow a little separation before
+    // Only actual travel can trigger an encounter. Allow a little separation before
     // rearming so a glancing slide or a trembling thumb cannot repeat it.
     if (this.contact && obstacleAt(point,.04)?.site===this.contact) return
     const site=obstacleAt(point,1e-6)?.site
-    this.contact=site && 'height' in site ? site : undefined
+    this.contact=site && !('city' in site) ? site : undefined
     if (this.contact) this.bump=this.contact
   }
 

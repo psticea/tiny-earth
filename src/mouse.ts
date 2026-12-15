@@ -111,7 +111,7 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   const cue=pawCue(model)
   const marks = tracks(world)
   const foot = new T.Vector3(), normal = new T.Vector3()
-  let yaw = 2.28, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
+  let yaw = Math.PI, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
   let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
   const gestures=new Gestures()
   const mist=breath()

@@ -101,7 +101,7 @@ export function momentArt(c:CanvasRenderingContext2D,view:View,clearance:(x:numb
     c.restore()
   }
 
-  return (moment:QuietMoments,state:WeatherState,width:number,feet:number)=>{
+  return (moment:QuietMoments,state:WeatherState,width:number,feet:number,mouseX:number)=>{
     const {current,age}=moment
     if (current!=='plankton') previous=Infinity
     if (!current) return
@@ -174,7 +174,7 @@ export function momentArt(c:CanvasRenderingContext2D,view:View,clearance:(x:numb
         const side=i%2 ? 1 : -1
         const x=width*(.5+.5*p.x)+side*(69+26*cos(i*2.4)+23*sin(6*t+i))
         const y=422*(1-p.y)+47*cos(t*7+i*4.3)
-        const clear=y>feet-180 && y<feet+15 ? smoothstep(Math.abs(x-width/2),46,68) : 1
+        const clear=y>feet-230 && y<feet+15 ? smoothstep(Math.abs(x-mouseX),46,68) : 1
         c.globalAlpha=strength*(.64+.36*cos(t*17+i))*clearance(x,y)*clear
         glow(x,y,11+3*sin(i),gold)
       }
@@ -199,7 +199,7 @@ export function momentArt(c:CanvasRenderingContext2D,view:View,clearance:(x:numb
         const spread=(i%2 ? 1 : -1)*(.14+.19*life)
         p.copy(mark.p).addScaledVector(mark.across,spread).applyQuaternion(view.world.quaternion).project(view.camera)
         const x=width*(.5+.5*p.x), y=422*(1-p.y)
-        if (Math.abs(x-width/2)<31 && y<feet+4 && y>feet-90) continue
+        if (Math.abs(x-mouseX)<31 && y<feet+4 && y>feet-120) continue
         c.globalAlpha=strength*(1-life/1.05)*clearance(x,y)
         glow(x,y,state.reduced ? 10 : 16+5*cos(i),pearl)
         if (!state.lowPower && !state.reduced) glow(x+18*sin(i*4),y+11*cos(i),6,pearl)

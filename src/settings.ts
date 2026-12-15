@@ -1,3 +1,5 @@
+export const zooms={wide:.76,normal:1,close:1.4,detail:1.8}
+
 export function settings() {
   const button = document.querySelector<HTMLButtonElement>('#settings')!
   const panel = document.querySelector<HTMLElement>('#options')!
@@ -26,10 +28,9 @@ export function settings() {
 
   const zoomKey='tiny-earth:explore-zoom'
   const levels=[...panel.querySelectorAll<HTMLButtonElement>('#explore-zoom button')]
-  const zooms={wide:.76,normal:1,close:1.4}
   let level:keyof typeof zooms='normal'
   function selectZoom(value:string | null) {
-    level=value==='wide' || value==='close' ? value : 'normal'
+    level=value==='wide' || value==='close' || value==='detail' ? value : 'normal'
     for (const choice of levels) choice.setAttribute('aria-pressed',String(choice.value===level))
   }
   try { selectZoom(localStorage.getItem(zoomKey)) } catch { /* Private browsing. */ }

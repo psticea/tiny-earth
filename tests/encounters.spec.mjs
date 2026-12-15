@@ -97,6 +97,20 @@ for (const site of encounters) {
     if ('clearance' in site) expect(await gesture()).toBe('cheer')
     expect(await active()).toEqual([name])
     await capture(page,'variation')
+    if (name==='tower') {
+      await page.clock.fastForward(2000)
+      const stick=await page.locator('.stick.left').boundingBox()
+      const cdp=await page.context().newCDPSession(page)
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+        {x:stick.x+stick.width/2+13,y:stick.y+stick.height/2-34},
+      ]})
+      await page.clock.fastForward(1100)
+      const tower=async()=> (await targets()).find(t=>t.name===name)
+      expect(await tower()).toMatchObject({active:true,variant:3})
+      await page.clock.fastForward(2300)
+      expect(await tower()).toMatchObject({active:false,variant:3})
+      await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+    }
     expect(errors).toEqual([])
   })
 }

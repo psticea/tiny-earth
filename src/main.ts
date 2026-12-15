@@ -9,12 +9,14 @@ import { rig } from './mouse.ts'
 import { populate } from './props.ts'
 import { sound } from './sound.ts'
 import { regionAt } from './regions.ts'
-import { settings } from './settings.ts'
+import { settings, zooms } from './settings.ts'
 import { geography } from './geography.ts'
 import { daylight } from './daylight.ts'
 import { appActions } from './app-actions.ts'
 import { setupLanguage, t } from './language.ts'
 import { closeDetail } from './close-detail.ts'
+import { discoveryReaction, santaReaction } from './discoveries.ts'
+import { placeReaction } from './places.ts'
 
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
@@ -72,21 +74,36 @@ function rotate(dx: number, dy: number) {
   overview.copy(frame(latitude,longitude,0))
 }
 
+function project(lens:number) {
+  camera.zoom=lens
+  // Frame the mouse to the left on narrow screens so the destination still fits.
+  const detail=T.MathUtils.smoothstep(lens,zooms.close,zooms.detail)
+  const shift=detail*T.MathUtils.clamp(.3-camera.aspect*.35,0,.16)
+  if (shift) camera.setViewOffset(camera.aspect,1,shift*camera.aspect,0,camera.aspect,1)
+  else camera.clearViewOffset()
+}
+
 function aim(dt: number, elevation: number) {
   zoom = T.MathUtils.clamp(zoom + (wide ? 1 : -1) * dt / (reduced.matches ? .1 : .85), 0, 1)
   const t = T.MathUtils.smootherstep(zoom, 0, 1)
   const lens = T.MathUtils.lerp(exploreZoom,1,t)
-  if (camera.zoom!==lens) {
-    camera.zoom=lens
-    camera.updateProjectionMatrix()
-  }
-  const angle = Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * Math.min(1,camera.aspect) * .88 * magnification)
+  const detail=T.MathUtils.smoothstep(exploreZoom,zooms.close,zooms.detail)*(1-t)
+  if (camera.zoom!==lens) project(lens)
+  const halfHeight=Math.tan(T.MathUtils.degToRad(camera.fov/2))
+  const angle = Math.atan(halfHeight * Math.min(1,camera.aspect) * .88 * magnification)
   const far = radius / Math.sin(angle)
   world.quaternion.copy(pose).invert()
     .slerp(inverse.copy(overview).invert(), T.MathUtils.smoothstep(t,.32,1))
   const base = radius + elevation
   camera.position.set(0, T.MathUtils.lerp(base + 4.5, far, t * t), 4.6 * (1 - t))
   camera.rotation.x = -Math.atan2(camera.position.y - (base + .32)*(1-t), camera.position.z + .76*(1-t))
+  if (detail>0) {
+    // Put the lowland tangent one sixth down the frame. Let hills break
+    // the skyline naturally instead of tracking individual peaks.
+    const horizon=Math.atan2(base+4.5,4.6)-Math.asin((radius+.07)/Math.hypot(base+4.5,4.6))
+    const pitch=horizon+Math.atan(2/3*halfHeight/zooms.detail)
+    camera.rotation.x-=detail*(pitch-Math.atan2(4.5-.32,4.6+.76))
+  }
   camera.updateMatrixWorld()
   pin.hidden = t < .92
   if (!pin.hidden) {
@@ -109,7 +126,7 @@ async function startGame() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 2.25, Math.sqrt(1900000/(w*h))))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    camera.updateProjectionMatrix()
+    project(camera.zoom)
   }
   new ResizeObserver(resize).observe(canvas)
   const loader = new GLTFLoader()
@@ -142,8 +159,9 @@ async function startGame() {
       return
     }
   }
-  const [ground, player, tower, oak, names] = await Promise.all([
+  const [ground, player, tower, oak, names, castle, arena] = await Promise.all([
     surface(close.strength),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
+    load('peles'),load('colosseum'),
   ])
   const audio=sound(mute)
   const options=settings()
@@ -154,6 +172,13 @@ async function startGame() {
   scene.add(player)
   close.apply('oak',oak)
   const props = populate(world,ground,tower,oak)
+  for (const site of landmarks) {
+    if (site.name!=='peles' && site.name!=='colosseum') continue
+    const model=site.name==='peles' ? castle : arena
+    const react=site.name==='peles' ? discoveryReaction(site.name,model) : placeReaction(site.name,model)
+    close.apply(site.name,model)
+    props.addEncounter(site,model,react)
+  }
   let detail: ReturnType<typeof import('./understory.ts').addUnderstory> | undefined
   function approach(site: Encounter) {
     const offset = 'clearance' in site ? Math.max(1.12,site.clearance+.58) : Math.max(1.02,site.height*2.15)
@@ -198,6 +223,7 @@ async function startGame() {
     }
     if (check === 'amazon') pose.copy(frame(-3.871856,-63.653809,95))
     if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
+    if (check === 'meadows') pose.copy(frame(51.7,8,178))
     const regions:Record<string,[number,number]> = {
       arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-8,34],
       himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[36,138.5],
@@ -325,7 +351,7 @@ async function startGame() {
     const lens=options.exploreZoom()
     exploreZoom=reduced.matches || Math.abs(lens-exploreZoom)<.001 ? lens : T.MathUtils.damp(exploreZoom,lens,10,dt)
     const t = aim(dt,height)
-    close.update(T.MathUtils.smoothstep(camera.zoom,1,1.4))
+    close.update(T.MathUtils.smoothstep(camera.zoom,zooms.normal,zooms.close))
     if (following && journey.bump) explore(journey.bump)
     const night=illuminate(options.cycle(),dt,position,t)
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
@@ -374,7 +400,7 @@ async function startGame() {
     }
   })
 
-  // Let Paris paint before starting the remaining packaged model requests.
+  // Let the Greek opening paint before loading distant encounters.
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   const {atmosphere}=await import('./atmosphere.ts')
   weather=atmosphere(document.querySelector('main')!,{world,camera,ground,sites:props.sites})
@@ -383,19 +409,18 @@ async function startGame() {
     close.apply(family,tree)
     props.addScenery(family,tree)
   }))
-  const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed,
-    {forestReaction},{oceanReaction},{discoveryReaction,santaReaction},{kiwiReaction},
+  const [{animalReaction},{wildlifeReaction},{landmarkReaction},{addUnderstory},bed,
+    {forestReaction},{oceanReaction},{kiwiReaction},
     {northernReaction},{plainsSeaReaction}] = await Promise.all([
-    import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./places.ts'),import('./understory.ts'),load('understory'),
-    import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./discoveries.ts'),import('./kiwi.ts'),
+    import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./understory.ts'),load('understory'),
+    import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./kiwi.ts'),
     import('./northern-animals.ts'),import('./giraffe-otter.ts'),
   ])
   detail=addUnderstory(world,ground,bed)
   // Limit simultaneous decodes and reuse the same mesh data for each pair.
-  const queue=[...new Set(animals.map(site=>site.name)),...landmarks.map(site=>site.name),...homes.map(site=>site.name)]
+  const queue=[...new Set(animals.map(site=>site.name)),...landmarks.filter(site=>!props.sites.has(site)).map(site=>site.name),...homes.map(site=>site.name)]
   async function populateNext() {
     for (let name=queue.shift();name;name=queue.shift()) {
-      if (name==='tower') continue
       const source=await load(name)
       const home=homes.find(site=>site.name===name)
       if (home) {

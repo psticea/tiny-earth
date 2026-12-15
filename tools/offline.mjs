@@ -4,7 +4,7 @@ import { join, sep } from 'node:path'
 import { deflateSync } from 'node:zlib'
 
 // Keep the source GLBs editable. Pack each model separately so the offline
-// release fits the size budget without making Paris wait for distant sites.
+// release fits the size budget without making Greece wait for distant sites.
 for (const name of await readdir('dist')) {
   if (!name.endsWith('.glb')) continue
   const path=join('dist',name)

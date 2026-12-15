@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Quaternion, Vector3 } from 'three'
 import { frame, Journey, jump, normal, travel } from '../src/travel.ts'
-import { animals, earth, encounters, encounterId, footprints, landmarks } from '../src/world.ts'
+import { animals, earth, encounters, encounterId, footprints, homes, landmarks } from '../src/world.ts'
 
 for (const fps of [24, 60, 120]) {
   test(`equator, date line and both poles at ${fps} fps`, () => {
@@ -118,66 +118,69 @@ test('walking, swimming and jumping cannot put the mouse inside an animal', () =
   }
 })
 
-test('contact greets each animal once until the mouse moves away',()=>{
-  for (const site of animals) {
-    const journey=new Journey()
+function openApproach(site) {
+  const radius=site.clearance ?? .2+footprints[site.name].halfWidth*site.height
+  for (const sign of [1,-1]) {
     const pose=frame(site.lat,site.lon,-site.rotation)
-    const margin=.2+footprints[site.name].halfWidth*site.height
-    pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),(margin+.1)/earth.radius))
+    pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),sign*(radius+.12)/earth.radius))
+    const safe=pose.clone()
+    jump(safe,location(pose))
+    if (safe.angleTo(pose)<1e-7) return {sign,pose,radius}
+  }
+  assert.fail(`no safe approach to ${encounterId(site)}`)
+}
+
+test('contact triggers each animal and landmark once until the mouse moves away',()=>{
+  for (const site of encounters) {
+    const journey=new Journey()
+    const {sign,pose}=openApproach(site)
     const step=dt=>journey.step(pose,dt,()=>({swim:Number('immersion' in site)}))
-    journey.steer(1,0)
+    journey.steer(sign,0)
     step(.05)
     assert.equal(journey.bump,undefined)
     step(.2)
-    assert.equal(journey.bump,site,site.id)
+    assert.equal(journey.bump,site,encounterId(site))
     step(3)
     assert.equal(journey.bump,undefined)
     journey.steer(0,0)
     step(.2)
-    journey.steer(1,0)
+    journey.steer(sign,0)
     step(.1)
     assert.equal(journey.bump,undefined)
-    journey.steer(-1,0)
+    journey.steer(-sign,0)
     step(.1)
-    journey.steer(1,0)
+    journey.steer(sign,0)
     step(.25)
     assert.equal(journey.bump,site)
   }
 })
 
-test('route planning, globe jumps and contact with buildings do not greet animals',()=>{
+test('city homes stay quiet; jumps and planning do not trigger a landmark until actual travel',()=>{
   const journey=new Journey()
-  const pose=frame(earth.tower.lat-5,earth.tower.lon,0)
-  journey.steer(0,1)
-  journey.step(pose,1,()=>({swim:0}))
-  assert.equal(journey.bump,undefined)
-  const animal=animals[0]
-  const point=normal(animal.lat,animal.lon)
-  const start=frame(animal.lat-6,animal.lon,0)
+  const land=()=>({swim:0})
+  for (const home of homes) {
+    const pose=frame(home.lat-4,home.lon,0)
+    journey.steer(0,1)
+    journey.step(pose,1,land)
+    assert.equal(journey.bump,undefined)
+    assert.ok(Math.abs(location(pose).angleTo(normal(home.lat,home.lon))*earth.radius-home.clearance)<1e-6)
+  }
+  const point=normal(earth.tower.lat,earth.tower.lon)
+  const start=frame(earth.tower.lat-6,earth.tower.lon,0)
   journey.walkTo(start,point)
   assert.equal(journey.bump,undefined)
-  journey.steer(0,0)
-  jump(start,point)
-  journey.step(start,.2,()=>({swim:0}))
+  journey.step(start,1,land)
+  assert.equal(journey.bump,earth.tower)
+  journey.resetContact()
+  jump(start,normal(landmarks[1].lat,landmarks[1].lon))
+  journey.step(start,.2,land)
   assert.equal(journey.bump,undefined)
 })
 
 test('each encounter has an open approach and lets the mouse slide around its edge', () => {
   for (const site of encounters) {
-    const radius=site.clearance ?? .2+footprints[site.name].halfWidth*site.height
+    const {sign,pose,radius}=openApproach(site)
     const center=normal(site.lat,site.lon)
-    const directions=[1,-1].map(sign=>{
-      const pose=frame(site.lat,site.lon,-site.rotation)
-      pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),sign*(radius+.12)/earth.radius))
-      return {sign,pose}
-    })
-    const start=directions.find(({pose})=>{
-      const safe=pose.clone()
-      jump(safe,location(pose))
-      return safe.angleTo(pose)<1e-7
-    })
-    assert.ok(start,`no safe approach to ${encounterId(site)}`)
-    const {sign,pose}=start
     const before=pose.clone()
     let closest=Infinity
     for(let i=0;i<40;i++){

@@ -101,7 +101,8 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   padding: 10px 0 3px;
   border-top: 1px solid #d6cdb6;
 }
-#explore-zoom { font-size: .9375rem; margin-bottom: 12px; }
+#explore-zoom { font-size: .875rem; margin-bottom: 12px; gap: 2px; }
+#options #explore-zoom button { width: auto; flex: 1 0 auto; min-width: 44px; }
 .choices {
   display: flex;
   gap: 4px;
