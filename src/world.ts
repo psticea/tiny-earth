@@ -85,7 +85,8 @@ export type Encounter = typeof landmarks[number] | typeof animals[number]
 export const encounters = [...landmarks,...animals]
 export const encounterId = (site: Encounter) => 'id' in site ? site.id : site.name
 export type Tree = typeof newTrees[number]['family']
-export type ModelName = Tree | Encounter['name'] | Home['name'] | 'mouse' | 'flowers' | 'understory'
+export type Mouse = 'mouse' | 'stripes'
+export type ModelName = Tree | Encounter['name'] | Home['name'] | Mouse | 'flowers' | 'understory'
 
 // Keep urban miniatures clear of landmarks and on the dry side of the toy coastline.
 export const homes = [
@@ -115,6 +116,7 @@ export const earth = {
     mexico:'mexico.glb', buenosaires:'buenosaires.glb', moscow:'moscow.glb', tehran:'tehran.glb',
     lagos:'lagos.glb', kinshasa:'kinshasa.glb', dhaka:'dhaka.glb', shanghai:'shanghai.glb',
     mouse: 'mouse.glb',
+    stripes: 'stripes.glb',
     tower: 'tower.glb',
     oak: 'oak.glb',
     conifer: 'conifer.glb',

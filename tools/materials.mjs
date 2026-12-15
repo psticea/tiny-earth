@@ -178,3 +178,20 @@ pack(3, pool)
 
 await sharp(pixels, { raw: { width: size, height: size, channels: 4 } })
   .webp({ lossless: true, effort: 6 }).toFile('public/materials.webp')
+
+// One tile, three fabrics: plain weave, diagonal denim twill and soft felt.
+const loom=192
+const threads=Buffer.alloc(loom*loom*3)
+const yarn=Array.from({length:48},()=>range(-16,16))
+for(let y=0;y<loom;y++) for(let x=0;x<loom;x++) {
+  const i=3*(x+loom*y)
+  const u=tau*x/loom, v=tau*y/loom
+  const warp=48*u+.36*sin(5*v+u), weft=48*v+.28*cos(3*u-2*v)
+  const over=sin(warp/2)*sin(weft/2)
+  const dye=8*cos(7*u+3*v)+5*sin(4*v-5*u)+range(-32,32)
+  const slub=yarn[x>>2]+yarn[y>>2]
+  threads[i]=128+dye+slub*.6-21*(cos(warp)+cos(weft))+18*over
+  threads[i+1]=128+dye+slub+17*cos((warp-weft)/3)-21*cos(warp)
+  threads[i+2]=128+dye+range(-42,42)+12*cos(19*u+13*v)
+}
+await sharp(threads,{raw:{width:loom,height:loom,channels:3}}).png().toFile('src/cloth.png')

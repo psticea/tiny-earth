@@ -33,8 +33,11 @@ wildflower patches on the grass and wind ripples in the sand.
 At Niagara and Victoria Falls the river runs over the lip, through spray
 and into a shallow channel. Walk through the outflow to see the ripples.
 
-Tap the mouse for a wave, then peekaboo and a happy twirl, even while
-she's on her way somewhere. If you
+Choose **Bow** or **Stripes** in **Settings**. Both mice are the same height.
+Switching preserves the journey, and the game remembers your choice offline.
+Tap Bow for a wave, peekaboo and a happy twirl. Stripes blows a heart kiss,
+checks her whiskers in a gold mirror and banks like an airplane. Each remembers
+her own next greeting, even when you switch. If you
 pause she may warm her paws in the cold, stretch after a long rest, or pat
 the surface of the ocean to make little ripples.
 
@@ -119,7 +122,9 @@ Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torc
 
 Under **Explore zoom**, choose **Wide** to see more of the journey,
 **Normal** for the default view, **Close** to see small details or **Detail**
-for the closest view, with about one sixth of the screen left for sky.
+for the closest view. The mouse stays centered horizontally, about 60% down
+the screen, leaving more of the path ahead in view. On level ground the sky
+takes up roughly 30%, 25%, 20% and 15% of the screen height, respectively.
 Look closely at the stitching on the mouse's clothes, animal expressions,
 individual petals and leaves, wood, stone, roofs and the shallows underwater.
 On a phone, spread two fingers to move one level closer or pinch together
@@ -136,8 +141,10 @@ saved on this device when browser storage is available.
 
 ## Art guide: B, soft sculpted storybook
 
-Keep the mouse's linen weave, stitched smile, coral scarf, dusty rose pack
-and blue denim in focus against quieter, rounded shapes. Warm light from
+Keep each mouse's linen weave and stitched smile in focus against quieter,
+rounded shapes. Bow wears a peach floral headscarf, coral gingham and a
+topstitched denim pinafore. Gold straps hold a rolled rose quilt on her back.
+Stripes has folded ears, a striped knit top, floral skirt and sage satchel. Warm light from
 the upper left, sea-glass shallows, pear meadows, pine shadows, lavender
 rock and ivory snow. Avoid angular facets and outlines on the models.
 Optional map lettering and fine borders should stay quieter than the scenery.
@@ -166,9 +173,9 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm test` runs the fast simulation, asset and audio tests.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
-- `npm run test:mobile` is the default browser regression: 36 representative
+- `npm run test:mobile` is the default browser regression: 37 representative
   cases covering touch, desktop, settings, three phone widths and 18 encounters.
-- `npm run test:full` runs all 72 browser cases, including the `@extended`
+- `npm run test:full` runs all 73 browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
   passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.
@@ -179,7 +186,7 @@ then publishes only the contents of `dist/` to GitHub Pages.
 The production bundle uses relative URLs so it can live under `/tiny-earth/`
 or at the root of a custom domain. No application server is needed.
 
-`npm run materials` rebuilds the seamless painted terrain detail map.
+`npm run materials` rebuilds the terrain detail map and Bow's woven fabric tile.
 `npm run models` rebuilds the individual GLBs in `public/`. The production
 build losslessly compresses each one to `.glb.zlib` in `dist/` before creating
 the offline cache. Use `npm run homes` for the

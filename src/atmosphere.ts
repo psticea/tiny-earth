@@ -1,4 +1,4 @@
-import { Vector3, type Camera, type Object3D } from 'three'
+import { Vector3, type PerspectiveCamera, type Object3D } from 'three'
 import { earth, encounters } from './world.ts'
 import type { Surface } from './surface.ts'
 import { regionAt, type Region } from './regions.ts'
@@ -14,7 +14,7 @@ export type WeatherState = {
 }
 
 export type View = {
-  camera: Camera, world: Object3D, ground: Pick<Surface, 'sample'>
+  camera: PerspectiveCamera, world: Object3D, ground: Pick<Surface, 'sample'>
   sites?: ReadonlyMap<unknown, {anchor:Object3D,height:number}>
 }
 const radians = Math.PI / 180

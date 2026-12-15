@@ -97,10 +97,13 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   touch-action: manipulation;
 }
 #options button:disabled { opacity: .6; cursor: default; }
-#zoom-heading {
+#zoom-heading, #mouse-heading {
   padding: 10px 0 3px;
   border-top: 1px solid #d6cdb6;
 }
+#mice { margin-bottom: 6px; }
+#options #mice button { min-height: 56px; gap: 6px; font-size: .9375rem; }
+#mice img { background: #fff6de; border-radius: 50%; object-fit: contain; }
 #explore-zoom { font-size: .875rem; margin-bottom: 12px; gap: 2px; }
 #options #explore-zoom button { width: auto; flex: 1 0 auto; min-width: 44px; }
 .choices {

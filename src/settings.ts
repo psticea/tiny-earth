@@ -1,6 +1,8 @@
+import type { Mouse } from './world.ts'
+
 export const zooms={wide:.76,normal:1,close:1.4,detail:1.8}
 
-export function settings() {
+export function settings(selectMouse:(mouse:Mouse)=>void) {
   const button = document.querySelector<HTMLButtonElement>('#settings')!
   const panel = document.querySelector<HTMLElement>('#options')!
   function show(open: boolean) {
@@ -25,6 +27,22 @@ export function settings() {
     // Dismissing the panel must not also select a destination.
     if (target instanceof HTMLCanvasElement) event.stopPropagation()
   }, true)
+
+  const mouseKey='tiny-earth:mouse'
+  const mice=panel.querySelectorAll<HTMLButtonElement>('#mice button')
+  let mouse:Mouse='mouse'
+  function choose(value:string | null) {
+    mouse=value==='stripes' ? 'stripes' : 'mouse'
+    for (const choice of mice) choice.setAttribute('aria-pressed',String(choice.value===mouse))
+    selectMouse(mouse)
+  }
+  let saved:string|null=null
+  try { saved=localStorage.getItem(mouseKey) } catch { /* Private browsing. */ }
+  choose(saved)
+  for (const choice of mice) choice.addEventListener('click',()=>{
+    choose(choice.value)
+    try { localStorage.setItem(mouseKey,mouse) } catch { /* Keep the session choice. */ }
+  })
 
   const zoomKey='tiny-earth:explore-zoom'
   const levels=[...panel.querySelectorAll<HTMLButtonElement>('#explore-zoom button')]
@@ -57,6 +75,7 @@ export function settings() {
     return () => enabled
   }
   return {
+    mouse:()=>mouse,
     exploreZoom: () => zooms[level],
     stepZoom(direction: -1 | 1) {
       const index=levels.findIndex(choice=>choice.value===level)

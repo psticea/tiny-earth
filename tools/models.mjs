@@ -82,148 +82,169 @@ function sewn(parent, rows, count, point, color) {
     : color,0,0,0)
 }
 
-const linen = '#ead2b9', thread = '#4d302b', gold = '#ce8838', coral = '#ff9969'
-const denim = '#507fa7', piping = '#8ab4cc', stitch = '#e8b579'
+const linen = '#e5d0bb', thread = '#55382a', gold = '#c68537', peach = '#ffdfc1'
+const denim = '#608db1', piping = '#85a9bf', stitch = '#d7a26c'
+
+function feltEar(head,s) {
+  const ear=joint(head,`Ear${s}`,s*.078,.16,-.046)
+  ear.rotation.y=s*.16
+  // A shallow pinch where the two layers of felt are caught in the head seam.
+  const layers=[[0,-.021],[.52,-.02],[.82,-.017],[.95,-.012],[1,-.004],
+    [1,.004],[.96,.011],[.81,.017],[.61,.018],[.4,.017],[.21,.016],[0,.016]]
+  function gather(u,v) {
+    return Math.exp(-(((u+.65)/.39)**2+((v-.24*u+.025)/.23)**2))
+  }
+  sewn(ear,layers,48,([r,z],a)=>{
+    const u=s*r*sin(a), v=-r*cos(a)
+    return [s*(.073+.082*u-.009*v*v),.023+.077*v+.009*u-.005*u*v,
+      z+.012*v*v+.008*u*v-.019*gather(u,v)]
+  },([r,z],a)=>blend('#ecd6c6','#a37561',.09+.2*(1-r)+
+    (z>0 ? .42 : .22)*gather(s*r*sin(a),-r*cos(a))))
+}
 
 function face(head) {
   // One continuous cheek-to-snout surface. Sections run from the nape to the nose.
   const muzzle = [
-    [-.118,.09,0,0],[-.113,.09,.039,.05],[-.09,.09,.077,.093],
-    [-.05,.087,.107,.126],[0,.082,.117,.139],[.05,.076,.112,.136],
-    [.09,.068,.102,.117],[.112,.062,.094,.1],[.14,.056,.082,.08],
-    [.166,.052,.068,.063],[.19,.05,.053,.049],[.21,.051,.04,.036],
-    [.225,.055,.027,.025],[.236,.057,.012,.013],[.239,.057,.001,.001],
+    [-.125,.09,0,0],[-.117,.09,.043,.054],[-.096,.09,.077,.096],
+    [-.064,.088,.099,.122],[-.024,.084,.111,.138],[.016,.08,.114,.142],
+    [.054,.076,.11,.133],[.078,.072,.104,.12],[.108,.066,.092,.099],
+    [.14,.06,.078,.078],[.17,.055,.065,.061],[.197,.055,.054,.049],
+    [.218,.056,.044,.039],[.234,.058,.03,.028],[.244,.06,.016,.016],[.247,.061,0,0],
   ]
-  sewn(head,muzzle,32,([z,y,w,h],a)=>[w*sin(a),y-h*cos(a),z],
-    ([z],a) => blend(linen,'#c29879',.23*(1+cos(a)) + (z<.09 ? .15 : 0)))
+  sewn(head,muzzle,48,([z,y,w,h],a)=>[w*sin(a),y-h*cos(a),z],
+    ([z],a) => blend(linen,'#bd8c72',.12*(1+cos(a))+.17*Math.exp(-(((z-.106)/.044)**2))))
   for (const a of [0,PI]) {
-    cord(head,'#c09a7f',.0016,muzzle.slice(5,14).map(([z,y,w,h])=>[0,y-h*cos(a),z]),16)
+    const seam=muzzle.slice(1,-1).map(([z,y,,h])=>[0,y-h*cos(a),z])
+    cord(head,'#bc9c84',.0014,seam,28)
+    for (let i=1;i<seam.length;i++) {
+      const [,y,z]=seam[i-1], [,v,w]=seam[i]
+      const dash=oval(head,'#f5e1cb',0,(y+v)/2,(z+w)/2,.0018,.0018,.005,6)
+      dash.rotation.x=-Math.atan2(v-y,w-z)
+    }
   }
-  oval(head,thread,0,.061,.236,.021,.02,.017,16)
-  cord(head,thread,.0026,[[0,.054,.25],[0,.037,.231],[0,.019,.214]])
+  sewn(head,[[.23,.012],[.235,.019],[.244,.02],[.253,.017],[.259,.01],[.26,0]],28,
+    ([z,r],a)=>[r*sin(a),.067-r*cos(a),z],
+    (_,a)=>blend('#442b21','#906346',.37+.23*cos(11*a)-.19*cos(a)))
+  cord(head,thread,.0015,[[0,.054,.25],[0,.039,.235],[0,.021,.222]])
   for (const s of [-1,1]) {
-    const ear = joint(head,`Ear${s}`,s*.096,.183,-.01)
-    ear.rotation.y = s*.38
-    const layers = [
-      [0,-.039,linen],[.04,-.035,linen],[.07,-.021,linen],[.083,-.005,'#dfb99e'],
-      [.084,.006,linen],[.077,.021,linen],[.065,.028,'#f2d1b8'],
-      [.054,.024,'#e7b1a0'],[.045,.015,'#d99686'],[.026,.007,'#dd9c8b'],[0,.006,'#eab4a0'],
-    ]
-    sewn(ear,layers,24,([r,z],a)=>[s*.059+r*sin(a),.009-r*1.03*cos(a),z],row=>row[2])
-    oval(head,thread,s*.082,.114,.11,.0095,.013,.009,12)
-    oval(head,'#fff4da',s*.086,.119,.116,.0028,.003,.003,6)
-    cord(head,thread,.0033,[[0,.019,.214],[s*.018,.02,.211],[s*.036,.024,.205],[s*.053,.037,.19]])
+    feltEar(head,s)
+    const eye=oval(head,thread,s*.102,.104,.078,.007,.0105,.0045,14)
+    eye.rotation.y=s*1.22
+    oval(head,'#a77954',s*.105,.108,.08,.0017,.003,.0017,6)
+    cord(head,thread,.0025,[[0,.021,.222],[s*.015,.022,.221],[s*.028,.026,.218],[s*.04,.034,.212]])
+    oval(head,thread,s*.04,.034,.212,.0025,.0026,.0025,6)
   }
-}
-
-// Small flat embroidered flowers follow the cloth rather than floating beads.
-function flower(parent,x,y,z,angle,r) {
-  const shape = new T.CircleGeometry(r,20)
-  const p = shape.attributes.position
-  for (let i=1;i<p.count;i++) {
-    const petal = 1-.38*(i%4===1 ? 1 : 0)
-    p.setXY(i,p.getX(i)*petal,p.getY(i)*petal)
-  }
-  const motif = part(parent,shape,i=>i ? '#fff0c9' : '#d25f39',x,y,z)
-  motif.rotation.y=angle
-  return motif
 }
 
 function headband(head) {
-  const band = joint(head,'Scarf',0,.133,-.005)
-  band.rotation.x = -.56
+  const band = joint(head,'Scarf',0,.131,-.01)
+  band.rotation.x = -.59
   const wrap = [
-    [-.029,.102,coral],[-.036,.123,'#d76748'],[-.032,.132,'#ffd39f'],
-    [-.022,.134,coral],[0,.135,'#ffa273'],[.019,.134,coral],[.025,.132,'#ea764e'],
-    [.03,.134,'#ffcb9d'],[.036,.127,coral],[.031,.103,coral],
+    [-.03,.096,peach],[-.039,.115,'#bc6945'],[-.035,.123,'#fff1d8'],
+    [-.024,.125,peach],[-.012,.123,'#eba273'],[-.009,.127,'#fff3dc'],
+    [.005,.126,peach],[.023,.12,'#ffd8bb'],[.028,.121,'#fff3dc'],
+    [.034,.116,'#e99a68'],[.036,.094,peach],
   ]
-  sewn(band,wrap,40,([y,r],a)=>[r*sin(a),y,r*cos(a)*1.08],row=>row[2])
-  for(let i=0;i<20;i++) {
-    const a=i*PI/10
-    flower(band,.136*sin(a),.008*(i%2?1:-1),.147*cos(a),a,.014)
-  }
-  const knot = joint(head,'Knot',-.024,.225,.061)
-  oval(knot,'#ffae7d',0,0,0,.037,.034,.038,16)
-  cord(knot,'#ffe0ad',.003,[[-.021,-.022,.014],[-.011,.008,.037],[.011,.031,.009]])
+  sewn(band,wrap,64,([y,r],a)=>{
+    const crease=.005*sin(3*a+24*y)+.002*sin(7*a-.7)
+    const radius=r+.003*sin(5*a+18*y)
+    return [radius*sin(a),y+crease,radius*cos(a)*1.08]
+  },row=>row[2])
+  const knot = joint(head,'Knot',-.022,.217,.077)
+  oval(knot,'#eaa478',0,-.016,-.009,.041,.023,.03,16)
+  oval(knot,'#ffdbb3',0,0,0,.037,.03,.036,20)
+  cord(knot,'#fff0d8',.005,[[-.024,-.02,.018],[-.018,.004,.031],[.005,.026,.014],[.019,.022,-.009]])
   // Gather the fabric at the knot, then open out the ends with a sewn, wavy edge.
-  for (const [angle,length,tilt] of [[-.34,.112,-.46],[1.31,.114,-.16]]) {
-    const rows = [[0,.012,.009],[.3,.025,.014],[.65,.034,.015],[.95,.039,.012],[1,.038,.011],[1.01,.033,0]]
-    const ribbon = sewn(knot,rows,20,([t,w,d],a)=>[
-      w*sin(a),t*length+.009*t*t*sin(a),d*soft(cos(a),.48)+.006*t*cos(6*sin(a))],
-    ([t],a)=>t>=1 || Math.abs(sin(a))>.98 ? '#ffd6a4' : coral)
+  for (const [angle,length,tilt] of [[-.32,.119,-.43],[2.17,.144,-.27]]) {
+    const rows = [[0,.012,.009],[.21,.024,.014],[.43,.032,.014],[.67,.036,.012],
+      [.9,.037,.009],[.98,.037,.008],[1,.036,.007],[1.01,.035,0]]
+    const ribbon = sewn(knot,rows,28,([t,w,d],a)=>[
+      w*sin(a),t*length+.008*t*t*sin(a),d*soft(cos(a),.48)+.008*t*cos(6*sin(a)+3*t)+.013*sin(PI*t)],
+    ([t],a)=>t>=1 || Math.abs(sin(a))>.98 ? '#fff4d8' : peach)
     ribbon.rotation.set(tilt,0,angle,'ZXY')
-    for (const side of [-1,1]) for (const [x,t] of [[.006,.47],[-.015,.79],[.013,.85]]) {
-      const point = new T.Vector3(x,t*length,side*.015+.006*t*cos(6*x/.034)).applyEuler(ribbon.rotation)
-      const motif=flower(knot,point.x,point.y,point.z,0,.01)
-      motif.quaternion.copy(ribbon.quaternion)
-      if (side<0) motif.rotateY(PI)
-    }
   }
 }
 
-function backpack(body) {
-  const pack = joint(body,'Pack',0,.215,-.127)
-  // Rounded gussets with diamond tufting baked into the surface and its shading.
-  function quilt(y,z,w,h,d,shade,light,flap) {
-    // Redistribute samples over the front and back instead of crowding the edges.
-    const spread = a => Math.atan2(soft(sin(a),1.9),soft(cos(a),1.9))
-    const rows = Array.from({length:25},(_,i)=>spread(i*PI/24-PI/2))
-    function panel(t,a) {
-      a=spread(a)
-      const x=w*soft(sin(a)*cos(t),.45), v=h*soft(sin(t),.45)
-      const fold = Math.abs(sin((v+x)*41)*sin((v-x)*41))
-      return [x,v+(flap ? .02*(x/w)**2 : 0),soft(cos(a)*cos(t),.45)*(d+.012*fold),fold]
-    }
-    sewn(pack,rows,48,(t,a)=>panel(t,a).slice(0,3),
-      (t,a)=>blend(shade,light,.22+.78*panel(t,a)[3]**.6)).position.set(0,y,z)
+function bedroll(body) {
+  const pack = joint(body,'Pack',0,.294,-.168)
+  const quilt=(x,a)=>Math.abs(sin(PI*x/.098+3*a)*sin(PI*x/.098-3*a))
+  const rows=Array.from({length:49},(_,i)=>(i-24)*.196/24)
+  function roll(x,a) {
+    const cinch=Math.exp(-(((Math.abs(x)-.126)/.016)**2))
+    const r=.091+.009*quilt(x,a)-.009*cinch+.002*sin(a*5+13*x)
+    return [x,r*sin(a),-r*cos(a)]
   }
-  quilt(0,0,.126,.125,.057,'#b35959','#ffad9f',false)
-  quilt(.064,-.032,.13,.069,.047,'#c66a67','#ffc4b0',true)
-  cord(pack,'#ffc1ac',.0035,[[-.129,.041,-.054],[-.113,.023,-.066],[-.07,.014,-.074],[0,.007,-.077],
-    [.07,.014,-.074],[.113,.023,-.066],[.129,.041,-.054]],24)
-  cord(pack,'#bd6b61',.009,[[-.039,.118,0],[-.03,.157,0],[.03,.157,0],[.039,.118,0]],12)
-  oval(pack,'#c27050',0,-.01,-.077,.018,.05,.008)
-  oval(pack,'#ffce72',0,-.034,-.085,.014,.014,.006)
-  oval(pack,'#ae6033',0,-.034,-.091,.006,.006,.002,8)
+  sewn(pack,rows,72,roll,(x,a)=>blend('#bd7173','#f4b1a7',.21+.79*quilt(x,a)**.38))
+  cord(pack,'#f8c5b6',.004,rows.map(x=>roll(x,-.58)),48)
   for (const s of [-1,1]) {
-    cord(pack,'#f5a096',.004,[[s*.095,-.1,-.029],[s*.116,-.065,-.042],[s*.116,-.01,-.043],[s*.105,.052,-.039]],12)
-    const strap = [[s*.113,.151,-.109],[s*.12,.299,-.114],[s*.102,.376,-.074],
-      [s*.096,.381,.012],[s*.114,.331,.042],[s*.123,.276,.013],[s*.116,.24,-.095]]
-    cord(body,gold,.014,strap,18)
-    cord(body,'#f8c568',.004,strap.map(([x,y,z])=>[x+s*.012,y,z]),18)
+    for(let i=0;i<32;i++) {
+      const x=(i-15.5)*.196/16
+      for(let j=-1;j<=2;j++) {
+        const a=PI*(j+s*x/.098)/3
+        if(a<-.53 || a>1.85) continue
+        const dash=oval(pack,'#f9bcb0',...roll(x,a),.0047,.0018,.0018,6)
+        dash.rotation.set(a,0,s*.76)
+      }
+    }
+    // The lining winds into the centre, visible past either shoulder in profile.
+    oval(pack,'#ad6468',s*.19,0,0,.012,.096,.096,24)
+    const spiral=Array.from({length:81},(_,i)=>{
+      const a=(i-80)*PI/16-.58, r=.009+.001*i+.003*sin(a*3)
+      return [s*(.195+.003*sin(3*a)),r*sin(a),-r*cos(a)]
+    })
+    cord(pack,'#e79994',.013,spiral,80)
+    cord(pack,'#ffc4af',.0025,spiral.map(([x,y,z])=>[x+s*.012,y,z]),80)
+    const belt=Array.from({length:49},(_,i)=>[s*.126,.094*sin(i*PI/24),-.094*cos(i*PI/24)])
+    cord(pack,gold,.009,belt,48)
+    const strap = [[s*.115,.364,-.134],[s*.091,.374,-.056],[s*.082,.377,.016],
+      [s*.09,.343,.05],[s*.102,.284,.043],[s*.111,.244,-.051],[s*.115,.238,-.125]]
+    cord(body,gold,.012,strap,22)
+    for (const edge of [-1,1]) {
+      cord(pack,'#f3bb63',.0025,belt.map(([x,y,z])=>[x+.007*edge,y,z]),48)
+      cord(body,'#f4b958',.0027,strap.map(([x,y,z])=>[x+.008*edge,y,z]),22)
+    }
   }
 }
 
 function pinafore(body) {
   const rows = [
-    [-.022,0,denim],[-.022,.18,'#345678'],[-.021,.188,'#38709b'],[-.014,.189,piping],
-    [.005,.183,'#6796b7'],[.011,.1815,'#3b6686'],[.016,.18,denim],[.046,.169,'#5485ac'],
-    [.09,.151,denim],[.15,.131,denim],[.215,.115,'#4a789e'],[.28,.103,denim],
-    [.312,.099,denim],[.317,.097,piping],[.315,.089,denim],[.3,.001,denim],
+    [-.033,0,denim],[-.033,.176,'#345678'],[-.032,.183,'#426888'],[-.029,.184,piping],
+    [-.013,.18,denim],[-.004,.177,'#486e92'],[.001,.177,denim],[.039,.167,'#6994b5'],
+    [.068,.155,'#5682a4'],[.104,.147,denim],[.173,.124,'#6993b4'],[.236,.106,denim],
+    [.287,.101,'#5885a6'],[.313,.099,denim],[.316,.097,piping],[.314,.089,denim],[.3,.001,denim],
   ]
   function skirt([y,w],a) {
     const flare = Math.max(0,(w-.098)/.091)
-    const r=w+flare*(.008*sin(6*a+.45)+.003*cos(9*a))
-    return [r*sin(a),y+.006*flare*sin(3*a)-.013*Math.max(0,y/.317)**4*cos(a)**6,r*.81*cos(a)]
+    const r=w+flare*(.007*sin(6*a+5*y)+.003*cos(9*a))+.002*cos(2*a+22*y)
+    return [r*sin(a),y+.005*flare*sin(3*a)-.011*Math.max(0,y/.316)**4*cos(a)**6,r*.81*cos(a)]
   }
-  sewn(body,rows,48,skirt,([y,w,shade],a)=>blend(shade,'#304f76',.12*(1-sin(6*a+.45))))
+  sewn(body,rows,72,skirt,([y,w,shade],a)=>blend(shade,'#304f76',.14*(1-sin(6*a+5*y))))
   for (const a of [0,PI]) {
-    cord(body,'#345474',.0023,rows.slice(2,14).map(row=>skirt(row,a)),20)
-    cord(body,'#94b3c6',.0017,rows.slice(2,14).map(row=>skirt(row,a+.037)),20)
+    const seam=rows.slice(2,15).map(row=>skirt(row,a+.022*sin(18*row[0])))
+    cord(body,'#395b76',.0025,seam,28)
+    const curve=new T.CatmullRomCurve3(seam.map(p=>new T.Vector3(...p)))
+    for (let i=0;i<23;i++) {
+      const points=[0,.4,.78].map(t=>curve.getPointAt((i+t)/23).toArray())
+      cord(body,stitch,.0015,points.map(([x,y,z])=>[x+.002,y,z+.0018*cos(a)]),2)
+    }
   }
-  for (let i=0;i<48;i++) {
-    cord(body,stitch,.0019,[0,.37,.74].map(t=>skirt([.011,.1825],(i+t)*PI/24)),2)
+  for (let i=0;i<72;i++) {
+    cord(body,stitch,.0017,[0,.4,.8].map(t=>skirt([-.004,.1785],(i+t)*PI/36)),2)
   }
   for (const s of [-1,1]) {
-    cord(body,denim,.012,[[s*.057,.296,.062],[s*.076,.363,.053],[s*.083,.38,.003],[s*.07,.357,-.07]],12)
-    oval(body,stitch,s*.057,.3,.074,.007,.007,.004,8)
+    cord(body,denim,.011,[[s*.055,.299,.062],[s*.07,.336,.052],[s*.079,.366,.003],[s*.063,.292,-.063]],16)
   }
 }
 
-function check(parent,rows,count) {
-  const colors=['#fff0d9','#ffb598','#de7b70']
-  sewn(parent,rows,count,([y,r],a)=>[r*sin(a),y,r*cos(a)],
-    (row,a,j)=>colors[Number(Math.cos(a*count/4)>.5)+Number(j%4===1)])
+function check(parent,bottom,top,bands,around,radius) {
+  const colors=['#fff0de','#f4b49b','#e3816e']
+  const rows=[]
+  for(let i=0;i<bands;i++) for(const f of [0,.32,.43,.89]) rows.push((i+f)/bands)
+  rows.push(1)
+  sewn(parent,rows,around*8,(t,a)=>{
+    const r=radius(t)
+    return [r*sin(a),bottom+t*(top-bottom)+.001*sin(a*3),r*cos(a)]
+  },(_,a,j)=>colors[Number(cos(a*around)>.1)+Number(j%4<2)])
 }
 
 function mouse() {
@@ -232,22 +253,37 @@ function mouse() {
   const head = joint(body,'Head',0,.445,.01)
   face(head)
   headband(head)
-  backpack(body)
+  bedroll(body)
   pinafore(body)
-  check(body,[[.29,.076],[.302,.085],[.312,.085],[.322,.085],[.332,.081],[.342,.076],
-    [.352,.074],[.362,.072],[.372,.071],[.382,.071],[.392,.071],[.402,.071],[.412,.071],[.422,.07],[.432,.06]],48)
+  check(body,.282,.437,6,16,t=>.072-.012*t**8)
   for (const s of [-1,1]) {
     const arm=joint(body,`Arm${s}`,s*.116,.345,0)
     arm.rotation.z=s*.45
-    oval(arm,linen,0,-.199,0,.033,.069,.034,16)
-    const sleeve=Array.from({length:21},(_,i)=>[-.171+.009*i,.035+.004*sin(i*PI/20)])
-    check(arm,[[-.175,.029],...sleeve,[.019,.031],[.027,.02],[.03,.001]],24)
+    sewn(arm,[[-.269,0],[-.265,.017],[-.255,.029],[-.241,.033],[-.202,.034],[-.148,.032]],
+      20,([y,r],a)=>[r*sin(a),y,r*cos(a)],linen)
+    check(arm,-.178,.034,7,8,t=>.037+.003*sin(t*PI)-.036*t**19)
+    oval(arm,'#f0aa93',0,-.177,0,.0375,.003,.0375,20)
+  }
+  walkingParts(root)
+  for(const s of [-1,1]) {
+    cord(root.getObjectByName(`Leg${s}`),'#cfb39c',.0018,[[0,-.252,.059],[0,-.242,.078],
+      [0,-.223,.087],[0,-.208,.082],[0,-.194,.061],[0,-.179,.046],[0,-.155,.038],[0,-.04,.04]],22)
+  }
+  const tail=root.getObjectByName('Tail')
+  tail.rotation.x=-.41
+  tail.scale.setScalar(.78)
+  for(let i=1;i<6;i++) root.getObjectByName(`Tail${i}`).rotation.x=-.14
+  return root
+}
+
+export function walkingParts(root,fabric=linen) {
+  for (const s of [-1,1]) {
     const leg=joint(root,`Leg${s}`,s*.046,.257,0)
     const foot=[[-.257,0,0,.03],[-.253,.017,.03,.029],[-.242,.029,.053,.025],[-.223,.036,.064,.023],
       [-.208,.037,.061,.021],[-.194,.036,.049,.012],[-.179,.035,.041,.005],[-.155,.035,.038,0],
       [-.101,.036,.039,0],[-.03,.037,.04,0],[.01,.033,.036,0],[.025,.001,.001,0]]
     sewn(leg,foot,16,([y,w,d,z],a)=>[w*sin(a),y,z+d*cos(a)],
-      ([y])=>blend(linen,'#b48a71',Math.max(0,1+y*7)))
+      ([y])=>blend(fabric,'#b48a71',Math.max(0,1+y*7)))
     cord(leg,'#cda88d',.0018,foot.slice(1,-1).map(([y,w,d,z])=>[0,y,z-d]),16)
   }
   let tail = joint(root,'Tail',0,.255,-.093)
@@ -258,7 +294,6 @@ function mouse() {
       return [r*sin(a),-r*cos(a),z]
     },'#e2aa98')
   }
-  return root
 }
 
 function tower() {

@@ -78,3 +78,41 @@ export function pawCue(model:T.Group) {
     else cue.scale.setScalar(.13)
   }
 }
+
+export function kissCue(model:T.Group) {
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=96
+  const c=canvas.getContext('2d')!
+  c.fillStyle='#e74c58'
+  c.strokeStyle='#ffefc6'
+  c.lineWidth=6
+  c.beginPath()
+  c.moveTo(48,86)
+  c.bezierCurveTo(-36,30,31,-13,48,25)
+  c.bezierCurveTo(65,-13,132,30,48,86)
+  c.stroke()
+  c.fill()
+  c.strokeStyle='#ffaf99'
+  c.lineCap='round'
+  c.beginPath()
+  c.arc(29,34,10,3.44,4.86)
+  c.stroke()
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const heart=new T.Sprite(new T.SpriteMaterial({map,depthWrite:false}))
+  heart.visible=false
+  heart.raycast=()=>{}
+  model.add(heart)
+  return (head:T.Object3D,t:number,side:number,reduced:boolean)=>{
+    heart.visible=t>.33 && t<.98
+    if (!heart.visible) return
+    const u=smoothstep(t,.33,.98)
+    head.localToWorld(heart.position.set(0,.046,.282))
+    heart.position.y+=.042+(reduced?.11:.43)*u
+    heart.position.x+=side*(reduced?.085:.26*u)
+    model.worldToLocal(heart.position)
+    heart.material.opacity=1-smoothstep(t,.71,.98)
+    heart.material.rotation=side*(.16-.27*u)
+    heart.scale.setScalar(.18*smoothstep(t,.33,.48))
+  }
+}

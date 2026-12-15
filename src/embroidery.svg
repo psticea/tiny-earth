@@ -1,20 +1,19 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="128" viewBox="0 0 256 128">
   <defs>
-    <g id="bloom">
-      <path d="M-53 30Q-27 39 0 14Q28 39 54 31" fill="none" stroke="#fee0a3" stroke-width="5" stroke-dasharray="8 4" stroke-linecap="round"/>
-      <path fill="#a9dbab" d="M-18 26Q-25 1-46 10Q-39 26-18 26M18 26Q32 4 45 12Q39 27 18 26"/>
-      <path fill="#67b9a6" d="M-28 32Q-53 30-52 46Q-31 47-28 32M29 32Q34 50 53 44Q49 29 29 32"/>
-      <g stroke="#efac79" stroke-width="2">
-        <ellipse cy="-16" ry="14" rx="8"/>
-        <ellipse cy="-16" ry="13" rx="8" transform="rotate(69)"/>
-        <ellipse cy="-16" ry="15" rx="8" transform="rotate(142)"/>
-        <ellipse cy="-16" ry="14" rx="8" transform="rotate(216)"/>
-        <ellipse cy="-16" ry="15" rx="8" transform="rotate(288)"/>
-      </g>
-      <circle r="10" fill="#ed893c"/><circle cx="-2" cy="-2" r="7" fill="#ffdb67"/>
+    <g id="sprig" stroke="#f19150" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="none" d="M-42 19Q-16 22 5-5Q22-25 38-14Q47-5 35 3Q26 8 22-1Q20-7 28-7"/>
+      <path fill="#ffb878" d="M-25 17Q-30 1-43-1Q-39 13-25 17M-9 7Q-5 22 10 18Q2 7-9 7M3-4Q-7-21-19-18Q-14-6 3-4"/>
+    </g>
+    <g id="rose" fill="none" stroke="#eb8647" stroke-width="4">
+      <path d="M0-9C-24-29-24 2-10 2C-28 18-1 25 1 11C12 30 28 5 12 1C34-10 10-25 0-9Z"/>
+      <circle r="4" fill="#eb8647"/>
     </g>
   </defs>
-  <use href="#bloom" x="64" y="53" fill="#fff8d9"/>
-  <use href="#bloom" x="192" y="53" fill="#ffb9ac"/>
-  <path stroke="#ffe7ad" stroke-width="5" stroke-linecap="round" stroke-dasharray="10 6" d="M3 114H253"/>
+  <use href="#sprig" transform="translate(55 43) rotate(12)"/>
+  <use href="#sprig" transform="translate(183 89) rotate(183)"/>
+  <use href="#rose" transform="translate(129 31) rotate(-19)"/>
+  <use href="#rose" transform="translate(65 97) rotate(30) scale(.87)"/>
+  <use href="#rose" transform="translate(235 40) rotate(44) scale(.81)"/>
+  <path fill="none" stroke="#f6a568" stroke-width="5" stroke-linecap="round" stroke-dasharray="2 11"
+        d="M0 9H256M0 120H256M15 75Q31 89 21 103M172 33Q190 18 207 42M91 73Q97 98 119 99"/>
 </svg>

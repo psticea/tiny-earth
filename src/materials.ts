@@ -2,13 +2,15 @@ export const materialShader = /* glsl */ `
   uniform sampler2D brushMap;
   uniform sampler2D tidePool;
   uniform float closeStrength;
+  uniform float pullback;
 
   vec3 paintedSurface(vec3 col, vec3 p, vec4 atlasData, float altitude,
                       float detail, float sand, float ice, float time, float river) {
     // Skip the three filtered reads together as the camera pulls out to the globe.
-    float reach = 1.-smoothstep(16.,22.,length(cameraPosition));
+    float reach = 1.-smoothstep(16.,22.,length(cameraPosition)-pullback);
     if (reach <= 0.) return col;
-    reach *= detail * (1.-smoothstep(7.2,10.8,length(eye)));
+    float range = length(eye)-pullback;
+    reach *= detail * (1.-smoothstep(7.2,10.8,range));
     float coast = atlasData.r;
     float aa = fwidth(coast);
     float stream = smoothstep(.13,.25,river);
@@ -74,7 +76,7 @@ export const materialShader = /* glsl */ `
       vec4 shells = texture2D(tidePool,bed.zy+.18)*w.x
                   + texture2D(tidePool,bed.xz+.39)*w.y
                   + texture2D(tidePool,bed.xy)*w.z;
-      float nearness = 1.-smoothstep(6.9,8.65,length(eye));
+      float nearness = 1.-smoothstep(6.9,8.65,range);
       ground += (shells.rgb-ground*shells.a)*closeStrength*nearness*clear*(.54+.05*lap);
     }
     float shelf = smoothstep(.13,.31,coast)*(1.-.38*stream);

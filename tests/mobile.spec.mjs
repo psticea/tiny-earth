@@ -235,7 +235,8 @@ for (const [region,gesture,delay] of [
     expect((await frame()).gesture).toBeNull()
     await page.keyboard.up('ArrowRight')
     const start=await frame()
-    const tap=()=>region==='ocean' ? page.touchscreen.tap(224,501) : page.touchscreen.tap(196,450)
+    const y=region==='ocean' ? 536 : 504
+    const tap=()=>page.touchscreen.tap(196,y)
     await tap()
     await tick(690)
     expect((await frame()).gesture).toBe('hello')
@@ -255,8 +256,7 @@ for (const [region,gesture,delay] of [
     await page.keyboard.down('ArrowUp')
     await tick(1750)
     await page.keyboard.up('ArrowUp')
-    const y=region==='ocean'?512:454
-    await page.touchscreen.tap(196,y)
+    await tap()
     await tick(730)
     expect((await frame()).gesture).toBe('twirl')
     await shot('twirl')
@@ -270,6 +270,59 @@ for (const [region,gesture,delay] of [
     expect((await frame()).moving).toBe(false)
   })
 }
+
+test('switching mice keeps the journey and enables a separate set of greetings',async ({page})=>{
+  await page.setViewportSize({width:393,height:852})
+  const errors=[]
+  page.on('pageerror',err=>errors.push(err.message))
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check')
+  const frame=async()=>JSON.parse(await page.locator('canvas').first().getAttribute('data-frame'))
+  const tick=ms=>page.clock.fastForward(ms)
+  const menu=page.locator('#settings')
+  const select=async name=>{
+    await menu.tap()
+    const choice=page.getByRole('button',{name,exact:true})
+    await choice.tap()
+    await expect(choice).toHaveAttribute('aria-pressed','true')
+    if (name==='Stripes') await capture(page,'chooser')
+    await menu.tap()
+    await tick(70)
+  }
+  await expect(menu).toBeVisible()
+  await tick(100)
+  const start=await frame()
+  expect(start.mouse).toBe('mouse')
+  await select('Stripes')
+  const other=await frame()
+  expect(other).toMatchObject({mouse:'stripes',pose:start.pose,facing:start.facing,lens:start.lens})
+  expect(other.height).toBeCloseTo(start.height,2)
+  await capture(page,'stripes')
+  for (const [name,delay] of [['kiss',1170],['mirror',1150],['glide',805]]) {
+    await page.touchscreen.tap(196,504)
+    await tick(delay)
+    expect((await frame()).gesture).toBe(name)
+    await capture(page,name)
+    await tick(2500-delay)
+  }
+  await page.touchscreen.tap(130,689)
+  await tick(120)
+  const during=await frame()
+  expect(during.moving).toBe(true)
+  await select('Bow')
+  expect(await frame()).toMatchObject({mouse:'mouse',moving:true})
+  await expect(page.locator('#destination')).toBeVisible()
+  await page.locator('#globe').tap()
+  await tick(1000)
+  const globe=await frame()
+  await select('Stripes')
+  expect(await frame()).toMatchObject({mouse:'stripes',zoom:1,world:globe.world})
+  await page.locator('#globe').tap()
+  await tick(1000)
+  expect((await frame()).pose).toEqual(globe.pose)
+  expect(errors).toEqual([])
+})
 
 test('Explore zoom changes framing without moving the player, interfering with taps or changing the globe',{tag:'@smoke'},async ({page})=>{
   await page.setViewportSize({width:393,height:852})
@@ -500,7 +553,7 @@ test('settings separate the two map views and night follows the world, not the c
   }
   await toggle('explore-names')
   await toggle('explore-borders')
-  await page.touchscreen.tap(190,530)
+  await page.touchscreen.tap(340,530)
   await tick(100)
   await expect(page.locator('#options')).toBeHidden()
   expect((await frame()).moving).toBe(false)

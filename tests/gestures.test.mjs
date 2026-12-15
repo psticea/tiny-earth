@@ -61,6 +61,32 @@ test('each completed tap gets a different greeting, even while travelling',()=>{
   }
 })
 
+test('switching mice interrupts the pose but preserves each greeting cycle and shared responses',()=>{
+  const gestures=new Gestures()
+  gestures.hello()
+  gestures.select('stripes')
+  assert.equal(gestures.current,undefined)
+  gestures.update(5.1,true,false,false,0)
+  assert.equal(gestures.current,'listen')
+  for(const name of ['kiss','mirror','glide','kiss']) {
+    gestures.hello()
+    assert.equal(gestures.current,name)
+    assert.equal(gestures.hello(),undefined)
+    gestures.update(.5,true,true,false,1)
+    assert.equal(gestures.current,name)
+    gestures.update(2,true,true,false,1)
+    assert.equal(gestures.current,undefined)
+  }
+  gestures.respond('santa',0)
+  assert.equal(gestures.current,'waveBack')
+  gestures.select('mouse')
+  gestures.hello()
+  assert.equal(gestures.current,'peek')
+  gestures.select('stripes')
+  gestures.hello()
+  assert.equal(gestures.current,'mirror')
+})
+
 test('only the actual mitten, waddle and spray actions get an answer, independent of greetings',()=>{
   const gestures=new Gestures()
   gestures.update(5,true,false,false,0)

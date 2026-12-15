@@ -5,6 +5,7 @@ import { regionAt } from '../src/regions.ts'
 import { regionalVisitors } from '../src/regional-visitors.ts'
 import { frame } from '../src/travel.ts'
 import { earth } from '../src/world.ts'
+import { frameCamera } from '../src/camera.ts'
 import { QuietMoments } from '../src/quiet-moments.ts'
 
 test('taiga stays inland below the Arctic, and the Southern Ocean needs open water', () => {
@@ -78,11 +79,7 @@ function scene(lat,lon,depth,zoom=1) {
   const world = new Group()
   world.quaternion.copy(frame(lat,lon,0)).invert()
   const camera = new PerspectiveCamera(46,393/852,.08,150)
-  camera.zoom=zoom
-  camera.updateProjectionMatrix()
-  camera.position.set(0,earth.radius+4.5,4.6)
-  camera.lookAt(0,earth.radius+.32,-.76)
-  camera.updateMatrixWorld()
+  frameCamera(camera,earth.radius,zoom,0,1)
   const ground = {sample:()=>({depth,elevation:0})}
   return {world, ...regionalVisitors({world,camera,ground})}
 }

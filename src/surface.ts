@@ -81,7 +81,7 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
   return { geometry, sample, columns, rows, positions }
 }
 
-export async function surface(closeStrength={value:0}) {
+export async function surface(closeStrength={value:0},pullback={value:0}) {
   const loader = new T.TextureLoader()
   const [atlas, ink] = await Promise.all([loader.loadAsync(earth.assets.surface),loader.loadAsync('map.png')])
   ink.wrapS = T.RepeatWrapping
@@ -122,7 +122,7 @@ export async function surface(closeStrength={value:0}) {
   const material = new T.ShaderMaterial({
     lights: true,
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap,
-      ink: { value: ink }, borders, solar, closeStrength, tidePool, linework },
+      ink: { value: ink }, borders, solar, closeStrength, pullback, tidePool, linework },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>

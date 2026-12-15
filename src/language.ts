@@ -1,5 +1,8 @@
 const messages = {
   language: ['Language','Limbă'],
+  mice: ['Choose a mouse','Alege o șoricică'],
+  bow: ['Bow','Fundiță'],
+  stripes: ['Stripes','Dungi'],
   settings: ['Settings','Setări'],
   options: ['World settings','Setări pentru glob și explorare'],
   overview: ['Globe overview','Vezi globul'],
@@ -72,6 +75,7 @@ export function setupLanguage() {
     ] as const) document.querySelector(selector)!.setAttribute('aria-label',t(id))
     for (const [selector,id] of [
       ['#cycle','cycle'],['#globe-heading','globe'],['#explore-heading','explore'],
+      ['#mouse-heading','mice'],['#mice [value=mouse] span','bow'],['#mice [value=stripes] span','stripes'],
       ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],['#zoom-detail','detail'],
       ['#borders-heading','borders'],['#names-heading','names'],['#install span','install'],
     ] as const) document.querySelector(selector)!.textContent=t(id)

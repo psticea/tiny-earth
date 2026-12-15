@@ -3,6 +3,7 @@ import type { View, WeatherState } from './atmosphere.ts'
 import type { Region } from './regions.ts'
 import { normal } from './travel.ts'
 import { earth } from './world.ts'
+import { skyHeight } from './camera.ts'
 
 const { clamp, smoothstep }=MathUtils
 const { sin, cos, PI }=Math
@@ -110,9 +111,10 @@ export function momentArt(c:CanvasRenderingContext2D,view:View,clearance:(x:numb
     const strength=smoothstep(u,0,.17)*(1-smoothstep(u,.72,1))
     c.save()
     c.globalAlpha=strength
+    const sky=844*skyHeight(view.camera)
     if (current==='rainbow') {
-      const radius=Math.min(width*.31,145)
-      c.translate(width*.48,264)
+      const radius=Math.min(width*.31,145,sky*.71)
+      c.translate(width*.48,sky)
       c.rotate(-.11)
       c.lineWidth=radius*.042
       for(const [i,color] of ['#f77e76','#ffb361','#ffee88','#75ebb9','#69bfff','#a699ff'].entries()) {
@@ -129,7 +131,7 @@ export function momentArt(c:CanvasRenderingContext2D,view:View,clearance:(x:numb
       }
     } else if (current==='star') {
       const x=width*.5+Math.min(width,580)*(.66*t-.33)
-      c.translate(x,103+t*96)
+      c.translate(x,sky*(.38+t*.38))
       c.rotate(.4)
       const streak=c.createLinearGradient(-87,0,0,0)
       streak.addColorStop(0,'#a4def800')
@@ -156,7 +158,7 @@ export function momentArt(c:CanvasRenderingContext2D,view:View,clearance:(x:numb
       for(let i=0;i<(state.lowPower ? 5 : 7);i++) {
         const row=Math.ceil(i/2), side=i%2 ? -1 : 1
         const x=width*.5+Math.min(width,640)*(.77*t-.24)-row*28
-        const y=188-48*t+side*row*13+6*sin(7*t+i)
+        const y=sky*(.7-.18*t)+side*row*Math.min(13,sky*.073)+6*sin(7*t+i)
         const beat=sin(36*t+1.32*i)
         const span=9+2*cos(i*3)
         c.lineWidth=1.9-.16*row

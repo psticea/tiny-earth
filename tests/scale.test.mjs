@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Group, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals, earth, footprints, homes, landmarks } from '../src/world.ts'
@@ -10,6 +10,33 @@ import { wildlifeReaction } from '../src/wildlife.ts'
 import { frame, normal } from '../src/travel.ts'
 import { terrain } from '../src/surface.ts'
 import { santaReaction } from '../src/discoveries.ts'
+import { frameCamera, skyHeight } from '../src/camera.ts'
+import { zooms } from '../src/settings.ts'
+
+test('Explore keeps the mouse centered below the horizon without enlarging her, including after Globe',()=>{
+  const base=earth.radius+.07
+  const ray=new Raycaster()
+  for (const aspect of [393/852,16/9]) {
+    const camera=new PerspectiveCamera(46,aspect,.08,150)
+    for (const [level,sky,maxHeight] of [['wide',.30,.115],['normal',.25,.15],['close',.20,.21],['detail',.15,.27]]) {
+      frameCamera(camera,base,zooms[level],0,1)
+      const middle=new Vector3(0,base+.5,0).project(camera)
+      assert.ok(Math.abs(middle.x)<.001 && Math.abs(middle.y+.2)<.01,level)
+      const feet=new Vector3(0,base,0).project(camera)
+      const top=new Vector3(0,base+1,0).project(camera)
+      assert.ok((feet.y-top.y)/-2<=maxHeight,level)
+      // Rays just above and below the target must straddle the lowland sphere.
+      for(const delta of [-.01,.01]) {
+        ray.setFromCamera(new Vector2(0,1-2*(sky+delta)),camera)
+        assert.equal(ray.ray.distanceToPoint(new Vector3())<base,delta>0,level)
+      }
+      assert.ok(Math.abs(skyHeight(camera)-sky)<.02,level)
+      frameCamera(camera,base,zooms[level],1,1)
+      const globe=new Vector3().project(camera)
+      assert.ok(Math.hypot(globe.x,globe.y)<.001)
+    }
+  }
+})
 
 async function loadModel(asset) {
   const bytes=await readFile(`public/${earth.assets[asset]}`)
@@ -18,7 +45,7 @@ async function loadModel(asset) {
 }
 
 test('all exported encounters are grounded and sized relative to the standing mouse', async () => {
-  for (const asset of ['mouse',...landmarks.map(s=>s.name),...animals.map(s=>s.name)]) {
+  for (const asset of ['mouse','stripes',...landmarks.map(s=>s.name),...animals.map(s=>s.name)]) {
     const scene=await loadModel(asset)
     const bounds = new Box3().setFromObject(scene,true)
     assert.ok(Math.abs(bounds.min.y) < 1e-5, `${asset} must stand on the ground`)

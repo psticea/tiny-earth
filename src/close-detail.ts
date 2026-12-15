@@ -1,22 +1,9 @@
 import * as T from 'three'
+import { followDistance } from './camera.ts'
 import { earth, homes, type ModelName } from './world.ts'
 
 // The GLBs bake colour but not UVs. Work in each joint's own coordinates so
 // the paint moves with the cloth, blinking eyes and instanced branches.
-const thread = /* glsl */ `
-  vec2 uv;
-  float cloth;
-  if (onPack) {
-    uv = vec2(.5+p.x*4., (p.y-.018-.95*p.x*p.x)*9.8);
-    cloth = 1.-smoothstep(-.065,-.046,p.z);
-  } else {
-    uv = vec2(.5+atan(p.x,p.z/.81)*.795775, (p.y-.008)*10.5);
-    cloth = smoothstep(.05,.17,col.b-col.r);
-  }
-  vec4 stitch = texture2D(paintMap,uv);
-  col = mix(col,stitch.rgb,cloth*stitch.a);
-`
-
 const flowers = /* glsl */ `
   // A warm throat and a pale rolled lip on each of the five cupped petals.
   float tip = smoothstep(-.08,.78,n.y+.3*n.z);
@@ -114,25 +101,21 @@ const face = /* glsl */ `
   }
 `
 
-const brushes = { thread, flowers, grove, architecture, face }
+const brushes = { flowers, grove, architecture, face }
 const trees = new Set<ModelName>(earth.woods.map(tree=>tree.family))
 const buildings = new Set(['Giza','Wall','Machu','Colosseum','Treasury','Castillo','Borobudur',
   'Taj','UlughBeg','TilyaKori','SherDor','Peles','Cottage'])
 
 export function closeDetail() {
   const strength = {value:0}
-  const maps = new Map<string,T.Texture>()
-  function texture(kind:'grove'|'thread') {
-    let map = maps.get(kind)
-    if (!map) {
-      const url = kind==='grove' ? new URL('./leaves.svg',import.meta.url) : new URL('./embroidery.svg',import.meta.url)
-      map = new T.TextureLoader().load(url.href)
-      map.wrapS = T.RepeatWrapping
-      if (kind==='grove') map.wrapT = T.RepeatWrapping
-      else map.colorSpace = T.SRGBColorSpace
-      maps.set(kind,map)
+  const pullback = {value:0}
+  let leaves:T.Texture
+  function texture() {
+    if (!leaves) {
+      leaves = new T.TextureLoader().load(new URL('./leaves.svg',import.meta.url).href)
+      leaves.wrapS = leaves.wrapT = T.RepeatWrapping
     }
-    return map
+    return leaves
   }
 
   function apply(name:ModelName, model:T.Group) {
@@ -143,23 +126,22 @@ export function closeDetail() {
       const part = node.parent!.name
       const single = part==='Eye1' || part==='Eye-1'
       let kind:keyof typeof brushes
-      if (name==='mouse' && (part==='Body' || part==='Pack')) kind='thread'
-      else if (name==='flowers') kind='flowers'
+      if (name==='flowers') kind='flowers'
       else if (trees.has(name)) kind='grove'
       else if (single || eyes[part]) kind='face'
       else if (buildings.has(part) || house && part!=='Windows') kind='architecture'
       else return
 
       // Isolate painted joints from siblings sharing the original material.
-      // Preserve the rig's weave and any existing landmark reaction uniforms.
+      // Preserve existing landmark reaction uniforms.
       const source = node.material
       const material = node.material = source.clone()
       material.customProgramCacheKey = ()=>`${source.customProgramCacheKey()}:close:${kind}`
       material.onBeforeCompile = (shader,renderer)=>{
         source.onBeforeCompile(shader,renderer)
         shader.uniforms.closeStrength=strength
-        if (kind==='grove' || kind==='thread') shader.uniforms.paintMap={value:texture(kind)}
-        if (kind==='thread') shader.uniforms.onPack={value:part==='Pack'}
+        shader.uniforms.pullback=pullback
+        if (kind==='grove') shader.uniforms.paintMap={value:texture()}
         if (kind==='face') {
           const [x,y,z,r,yaw]=single ? [0,0,0,node.geometry.boundingBox.max.x*.85,0] : eyes[part]
           shader.uniforms.eye={value:new T.Vector4(x,y,z,r)}
@@ -177,15 +159,14 @@ export function closeDetail() {
           brushPoint=position;
           brushNormal=normal;`)
         shader.fragmentShader = varying+`
-          uniform float closeStrength, roof, timberLimit;
-          uniform bool onPack;
+          uniform float closeStrength, pullback, roof, timberLimit;
           uniform sampler2D paintMap;
           uniform vec4 eye;
           uniform vec2 across;
         `+shader.fragmentShader.replace('#include <color_fragment>',`
           #include <color_fragment>
           if (closeStrength>0.) {
-            float amount = closeStrength*(1.-smoothstep(6.9,8.65,length(vViewPosition)));
+            float amount = closeStrength*(1.-smoothstep(6.9,8.65,length(vViewPosition)-pullback));
             vec3 p = brushPoint, n = brushNormal, col = diffuseColor.rgb;
             ${brushes[kind]}
             diffuseColor.rgb = mix(diffuseColor.rgb,col,amount);
@@ -193,5 +174,9 @@ export function closeDetail() {
       }
     })
   }
-  return {apply, strength, update(amount:number) { strength.value=amount }}
+  return {apply, strength, pullback, update(amount:number,overview:number) {
+    strength.value=amount
+    // Paint falloffs were calibrated at 6.1 units. Globe keeps its original lens.
+    pullback.value=(followDistance-6.1)*(1-overview)
+  }}
 }

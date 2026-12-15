@@ -10,6 +10,7 @@ import { populate } from './props.ts'
 import { sound } from './sound.ts'
 import { regionAt } from './regions.ts'
 import { settings, zooms } from './settings.ts'
+import { frameCamera } from './camera.ts'
 import { geography } from './geography.ts'
 import { daylight } from './daylight.ts'
 import { appActions } from './app-actions.ts'
@@ -74,37 +75,13 @@ function rotate(dx: number, dy: number) {
   overview.copy(frame(latitude,longitude,0))
 }
 
-function project(lens:number) {
-  camera.zoom=lens
-  // Frame the mouse to the left on narrow screens so the destination still fits.
-  const detail=T.MathUtils.smoothstep(lens,zooms.close,zooms.detail)
-  const shift=detail*T.MathUtils.clamp(.3-camera.aspect*.35,0,.16)
-  if (shift) camera.setViewOffset(camera.aspect,1,shift*camera.aspect,0,camera.aspect,1)
-  else camera.clearViewOffset()
-}
-
 function aim(dt: number, elevation: number) {
   zoom = T.MathUtils.clamp(zoom + (wide ? 1 : -1) * dt / (reduced.matches ? .1 : .85), 0, 1)
   const t = T.MathUtils.smootherstep(zoom, 0, 1)
-  const lens = T.MathUtils.lerp(exploreZoom,1,t)
-  const detail=T.MathUtils.smoothstep(exploreZoom,zooms.close,zooms.detail)*(1-t)
-  if (camera.zoom!==lens) project(lens)
-  const halfHeight=Math.tan(T.MathUtils.degToRad(camera.fov/2))
-  const angle = Math.atan(halfHeight * Math.min(1,camera.aspect) * .88 * magnification)
-  const far = radius / Math.sin(angle)
   world.quaternion.copy(pose).invert()
     .slerp(inverse.copy(overview).invert(), T.MathUtils.smoothstep(t,.32,1))
   const base = radius + elevation
-  camera.position.set(0, T.MathUtils.lerp(base + 4.5, far, t * t), 4.6 * (1 - t))
-  camera.rotation.x = -Math.atan2(camera.position.y - (base + .32)*(1-t), camera.position.z + .76*(1-t))
-  if (detail>0) {
-    // Put the lowland tangent one sixth down the frame. Let hills break
-    // the skyline naturally instead of tracking individual peaks.
-    const horizon=Math.atan2(base+4.5,4.6)-Math.asin((radius+.07)/Math.hypot(base+4.5,4.6))
-    const pitch=horizon+Math.atan(2/3*halfHeight/zooms.detail)
-    camera.rotation.x-=detail*(pitch-Math.atan2(4.5-.32,4.6+.76))
-  }
-  camera.updateMatrixWorld()
+  frameCamera(camera,base,exploreZoom,t,magnification)
   pin.hidden = t < .92
   if (!pin.hidden) {
     point.copy(up).applyQuaternion(pose).applyQuaternion(world.quaternion)
@@ -126,7 +103,7 @@ async function startGame() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 2.25, Math.sqrt(1900000/(w*h))))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
-    project(camera.zoom)
+    camera.updateProjectionMatrix()
   }
   new ResizeObserver(resize).observe(canvas)
   const loader = new GLTFLoader()
@@ -155,16 +132,23 @@ async function startGame() {
     if (name && /^[a-z]+$/.test(name)) {
       const { inspect } = await import('./viewer.ts')
       button.hidden = true
-      inspect(renderer, scene, camera, (await loader.loadAsync(`${name}.glb`)).scene)
+      const model=(await loader.loadAsync(`${name}.glb`)).scene
+      if (name==='mouse' || name==='stripes') {
+        const { dressMouse }=await import('./fabric.ts')
+        dressMouse(model,name)
+      }
+      inspect(renderer, scene, camera, model)
       return
     }
   }
-  const [ground, player, tower, oak, names, castle, arena] = await Promise.all([
-    surface(close.strength),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
-    load('peles'),load('colosseum'),
+  const [ground, mouse, tower, oak, names, castle, arena, stripes] = await Promise.all([
+    surface(close.strength,close.pullback),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
+    load('peles'),load('colosseum'),load('stripes'),
   ])
+  const player=new T.Group()
+  const animate=rig(player,{mouse,stripes},world,ground)
   const audio=sound(mute)
-  const options=settings()
+  const options=settings(animate.select)
   exploreZoom=options.exploreZoom()
   const illuminate=daylight(ground.solar.value,sun,sky)
   let weather: ReturnType<typeof import('./atmosphere.ts').atmosphere> | undefined
@@ -232,8 +216,6 @@ async function startGame() {
     }
     if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
   }
-  const animate = rig(player,world,ground)
-  close.apply('mouse',player)
   const position = new T.Vector3()
   let reactionAge=Infinity
   const ray = new T.Raycaster()
@@ -285,7 +267,7 @@ async function startGame() {
     if (site==='mouse') {
       const greeting=animate.hello()
       if (greeting!==undefined) {
-        audio.react('mouse',greeting)
+        audio.react(options.mouse(),greeting)
         reactionAge=0
       }
       return
@@ -351,7 +333,7 @@ async function startGame() {
     const lens=options.exploreZoom()
     exploreZoom=reduced.matches || Math.abs(lens-exploreZoom)<.001 ? lens : T.MathUtils.damp(exploreZoom,lens,10,dt)
     const t = aim(dt,height)
-    close.update(T.MathUtils.smoothstep(camera.zoom,zooms.normal,zooms.close))
+    close.update(T.MathUtils.smoothstep(camera.zoom,zooms.normal,zooms.close),t)
     if (following && journey.bump) explore(journey.bump)
     const night=illuminate(options.cycle(),dt,position,t)
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
@@ -393,7 +375,7 @@ async function startGame() {
       }
       canvas.dataset.frame = JSON.stringify({
         pose: pose.toArray(), world: world.quaternion.toArray(),
-        facing: player.getWorldDirection(point).toArray(), gesture:animate.gestures.current ?? null,
+        facing: player.getWorldDirection(point).toArray(), mouse:options.mouse(), gesture:animate.gestures.current ?? null,
         zoom, magnification, lens:camera.zoom, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
         elevation:here.elevation, targets,region,night,moment,lowPower,
       })

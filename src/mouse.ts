@@ -1,9 +1,10 @@
 import * as T from 'three'
-import { earth, type Encounter } from './world.ts'
+import { earth, type Encounter, type Mouse } from './world.ts'
 import type { Surface } from './surface.ts'
 import type { Region } from './regions.ts'
 import { Gestures } from './gestures.ts'
-import { pawCue } from './mouse-cues.ts'
+import { kissCue, pawCue } from './mouse-cues.ts'
+import { dressMouse } from './fabric.ts'
 
 const { lerp, damp, smoothstep } = T.MathUtils
 const up = new T.Vector3(0,1,0)
@@ -86,47 +87,47 @@ function tracks(world: T.Group) {
   }
 }
 
-export function rig(model: T.Group, world: T.Group, ground: Surface) {
-  const fabric = new T.MeshStandardMaterial({ vertexColors:true, roughness:.96 })
-  fabric.onBeforeCompile = shader => {
-    shader.vertexShader = 'varying vec3 weave;\n' + shader.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\nweave = position * 390.;')
-    shader.fragmentShader = 'varying vec3 weave;\n' + shader.fragmentShader.replace(
-      '#include <color_fragment>', `#include <color_fragment>
-      vec3 fiber = sin(weave) * (1. - smoothstep(2., 4., fwidth(weave)));
-      diffuseColor.rgb *= 1. + .09 * dot(fiber, vec3(1.));`)
-  }
-  model.traverse(child => { if (child instanceof T.Mesh) child.material = fabric })
-  function joint(name: string) {
-    const group = model.getObjectByName(name)
-    if (!group) throw new Error(`Missing mouse joint: ${name}`)
-    return group
+function bind(model:T.Group,name:Mouse) {
+  dressMouse(model,name)
+  function joint(id: string) {
+    const node=model.getObjectByName(id)
+    if (!node) throw new Error(`Missing ${name} joint: ${id}`)
+    return node
   }
   const limbs = [-1,1].map(side => ({
     side, arm: joint(`Arm${side}`), leg: joint(`Leg${side}`), ear: joint(`Ear${side}`),
   }))
-  const body = joint('Body'), head = joint('Head'), pack = joint('Pack'), knot = joint('Knot')
-  const tailBase=joint('Tail')
-  const tail = Array.from({length:6},(_,i)=>joint(`Tail${i}`))
+  const tail=Array.from({length:6},(_,i)=>joint(`Tail${i}`))
+  const pack=joint('Pack')
+  return {
+    model,limbs,tail,body:joint('Body'),head:joint('Head'),pack,packY:pack.position.y,tailBase:joint('Tail'),
+    knot:name==='mouse' ? joint('Knot') : undefined,
+    mirror:name==='stripes' ? joint('Mirror') : undefined,
+  }
+}
+
+export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, ground:Surface) {
+  const outfits={mouse:bind(mice.mouse,'mouse'),stripes:bind(mice.stripes,'stripes')}
+  let active=outfits.mouse
   const cue=pawCue(model)
+  const kissHeart=kissCue(model)
   const marks = tracks(world)
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = Math.PI, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
   let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
   const gestures=new Gestures()
   const mist=breath()
-  head.add(mist)
   const yawn=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:0x783c38}))
   yawn.position.set(0,.018,.217)
   yawn.rotation.x=.54
   yawn.visible=false
-  head.add(yawn)
   let waveSide=1, patRings=0
   const tapPoint=new T.Vector3()
   function hit(camera:T.Camera,canvas:HTMLCanvasElement,x:number,y:number) {
+    const {head,body,pack,limbs}=active
     const rect=canvas.getBoundingClientRect()
-    function near(joint:T.Object3D, lift:number, radius:number) {
-      tapPoint.set(0,lift,0).applyMatrix4(joint.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    function near(joint:T.Object3D, lift:number, radius:number, xOffset=0) {
+      tapPoint.set(xOffset,lift,0).applyMatrix4(joint.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
       const pixels=rect.height*camera.projectionMatrix.elements[5]/(-2*tapPoint.z)
       tapPoint.applyMatrix4(camera.projectionMatrix)
       const dx=x-rect.left-(1+tapPoint.x)*rect.width/2
@@ -134,7 +135,8 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       return Math.hypot(dx,dy)<=Math.max(22,pixels*radius)
     }
     return near(head,.1,.20) || near(body,.28,.18) || near(body,.12,.19) ||
-      near(pack,0,.15) || limbs.some(({ear})=>near(ear,0,.09))
+      near(pack,0,.15) || limbs.some(({ear,side})=>near(ear,.02,.085,side*.07) ||
+        (active===outfits.mouse && near(pack,0,.098,side*.114)))
   }
   function hello() {
     const variant=gestures.hello()
@@ -147,8 +149,19 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   powder.count=0
   powder.frustumCulled=false
   const flake = new T.Matrix4()
-  body.add(powder)
   powder.raycast=()=>{}
+  // Share the journey, gait and tracks. Only the skeleton and its outfit change.
+  function select(name:Mouse) {
+    if (active===outfits[name] && active.model.parent===model) return
+    model.remove(active.model)
+    active=outfits[name]
+    model.add(active.model)
+    active.head.add(mist,yawn)
+    active.body.add(powder)
+    gestures.select(name)
+    gazeTime=0
+    patRings=0
+  }
   function reset() {
     wet = wake = stride = step = snow = gazeTime = shake = floating = 0
     gestures.interrupt()
@@ -162,6 +175,8 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   }
   function animate(pose: T.Quaternion, move: T.Vector2, distance: number, dt: number, time: number,
     wind:number,reduced:boolean,following:boolean,region:Region,here:ReturnType<Surface['sample']>) {
+    const {body,head,pack,knot,tail,tailBase,limbs,mirror}=active
+    const striped=active===outfits.stripes
     normal.copy(up).applyQuaternion(pose)
     const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
     snow=damp(snow,cold?1:0,cold?.46:1.1,dt)
@@ -173,7 +188,7 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
         const a=i*2.4
         flake.makeScale(r*1.6,r*.8,r)
         if (i<8) flake.setPosition(.068*Math.sin(a),.664+.012*Math.cos(a),.05*Math.cos(a))
-        else flake.setPosition(.088*Math.sin(a),.355,-.153+.023*Math.cos(a))
+        else flake.setPosition(.088*Math.sin(a),active.packY+(striped ? .15 : .094),pack.position.z+.023*Math.cos(a))
         powder.setMatrixAt(i,flake)
       }
       powder.instanceMatrix.needsUpdate=true
@@ -198,6 +213,13 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const warmAge=gestures.progress('warm'), warm=pulse(warmAge)
     const patAge=gestures.progress('pat'), pat=pulse(patAge)
     const amplitude=reduced ? .3 : 1
+    const kissAge=gestures.progress('kiss'), kiss=pulse(kissAge)
+    const press=kiss*(1-smoothstep(kissAge,.32,.52))
+    const mirrorAge=gestures.progress('mirror'), admire=pulse(mirrorAge)
+    const glideAge=gestures.progress('glide'), glide=pulse(glideAge)
+    const bank=glide*(reduced ? .12 : Math.sin(glideAge*4*Math.PI))*(1-.52*floating)
+    const listen=pulse(gestures.progress('listen'))
+    const mirrorSide=reduced ? waveSide : -waveSide
     const reply=pulse(gestures.progress('waveBack'))
     const point=pulse(gestures.progress('point'))
     const clapAge=gestures.progress('clap'), clap=pulse(clapAge)
@@ -228,14 +250,16 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const previous = step
     step += distance * 2 * Math.PI / .36
     const walk = stride*(1-floating)
-    const bob = Math.sin(time*3)
+    const bob = Math.sin(time*(striped ? 3.6 : 3))
     const bounce = Math.abs(Math.cos(step))*walk
     const y = earth.radius + here.elevation
     const wading = Math.min(.39,here.depth*.82)
     model.position.y = y - lerp(wading,.47 - .025*bob,floating) +
       (.125*hop+.035*reveal*amplitude+(reduced ? 0 : .085*cheer))*(1-.8*floating)
-    const peekTurn=waveSide*Math.acos(Math.cos(yaw))*peek
+    const turnToFriend=waveSide*Math.acos(Math.cos(yaw))
+    const peekTurn=turnToFriend*peek
     model.rotation.y = yaw + waveSide*spin*2*Math.PI + peekTurn*(reduced ? .28 : .76)
+      +turnToFriend*(.81*kiss+.73*admire)*(reduced ? .31 : 1)
     const glance=waveSide*Math.min(2.72,Math.acos(Math.cos(yaw)))
     const twist=wave*glance*(reduced ? .2 : .54) + peekTurn*.24
     body.position.y = .22 + bounce*.018 + .006*bob + .041*stretch*amplitude - .18*sit
@@ -257,6 +281,15 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     head.rotation.y=lerp(head.rotation.y,pawSide*1.02,reach)+.24*shiver
     head.rotation.y=lerp(head.rotation.y,.27*windSide,shield)
     head.rotation.z+=.1*rock-.16*windSide*shield+.12*pawSide*reach
+    if (striped) {
+      const reflection=.21*Math.sin(11*mirrorAge)*amplitude
+      body.rotation.z+=.19*bank+.17*nearSide*listen+.047*Math.sin(step)*walk*amplitude
+      body.rotation.x+=.16*glide+.075*press
+      head.rotation.y=lerp(head.rotation.y,0,kiss)
+      head.rotation.y=lerp(head.rotation.y,mirrorSide*(reduced ? .92 : .49+reflection),admire)
+      head.rotation.x+=-.38*kiss+.12*press-.3*glide-.15*listen-.26*admire
+      head.rotation.z+=-.15*bank+.16*waveSide*admire+.33*nearSide*listen
+    }
     const open=smoothstep(stretchAge,.12,.4)*(1-smoothstep(stretchAge,.57,.84))
     yawn.visible=open>0
     if (yawn.visible) yawn.scale.set(.019,.024*open,.01)
@@ -267,13 +300,14 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       mist.scale.setScalar(.13+.36*warmAge)
       mist.material.opacity=.88*puff
     }
-    pack.position.y = .215 + .014*bounce + .022*adjust
-    knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob + .27*wind - waveSide*.3*hop
+    pack.position.y = active.packY + .014*bounce + .022*adjust
+    if (knot) knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob + .27*wind - waveSide*.3*hop
     foot.set(0,earth.radius,.12).applyAxisAngle(up,yaw).normalize().applyQuaternion(pose)
     balance=damp(balance,T.MathUtils.smoothstep(Math.abs(ground.sample(foot).elevation-here.elevation),.03,.13),8,dt)
     tailBase.position.y=.255-.18*sit
+    tailBase.rotation.x=(striped ? -.47 : .18)*(1-floating)+.36*sit
     tail.forEach((link,i) => {
-      link.rotation.x = i===0 ? -.59+floating*.7+.42*sit : .088-.06*sit
+      link.rotation.x = i===0 ? -.59+floating*.7+.42*sit : lerp(striped ? .088 : -.14,.088,floating)-.06*sit
       link.rotation.y = .095*Math.sin(step-i*.75)*stride + .06*Math.cos(time*2-i*.4) - .075*turn + waveSide*.24*hop
     })
     if (here.depth > .025) wet = 1
@@ -290,6 +324,31 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       arm.rotation.x = swing*.51*walk + floating*(.55+.65*Math.sin(step+time*2)*side) - (side===1?adjust*2.3:0)
       arm.rotation.z = side*(.45+.72*floating+.85*walk*balance+.15*dry)
       arm.scale.y=1+.37*hide
+      if (striped) {
+        arm.rotation.z+=side*(.14+.13*walk)
+        if (kiss) {
+          arm.rotation.x=lerp(arm.rotation.x,-1.48,kiss)
+          arm.rotation.z=lerp(arm.rotation.z,side*1.09,kiss)
+          arm.rotation.x=lerp(arm.rotation.x,-2.33,press)
+          arm.rotation.z=lerp(arm.rotation.z,-side*.34,press)
+          arm.scale.y+=.24*press
+        }
+        if (admire) {
+          const holding=side===mirrorSide
+          arm.rotation.x=lerp(arm.rotation.x,holding ? -1.74 : -2.41,admire)
+          const spread=reduced ? 1.34 : .68
+          arm.rotation.z=lerp(arm.rotation.z,side*(holding ? spread : -.39+.13*Math.sin(16*mirrorAge)*amplitude),admire)
+        }
+        if (glide) {
+          arm.rotation.z=lerp(arm.rotation.z,side*1.59+.27*bank,glide)
+          arm.rotation.x=lerp(arm.rotation.x,-.2,glide)
+        }
+        if (listen && side===nearSide) {
+          arm.rotation.z=lerp(arm.rotation.z,side*2.71,listen)
+          arm.rotation.x=lerp(arm.rotation.x,.34,listen)
+          arm.scale.y+=.27*listen
+        }
+      }
       if (peek) {
         // Bring the paws up in front of her muzzle, then open to either side.
         arm.rotation.x=lerp(arm.rotation.x,-1.14,peek)
@@ -360,6 +419,10 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       }
       ear.rotation.x = .08*bob + side*.12*bounce + .15*wind + side*.16*look + .34*warm-.18*stretch +
         amplitude*(.38*hide-.26*reveal+.28*hop+.28*spray+.35*side*shiver-.21*reach+.26*shield)
+      if (striped) {
+        ear.rotation.x*=.68
+        ear.rotation.z=side*(.17*listen+.055*Math.sin(3*time+side)*amplitude+.09*kiss)
+      }
       const advance = Math.asin(swing) * (.18 / Math.PI) * walk
       foot.set(side*.046,earth.radius,advance).applyAxisAngle(up,yaw)
       const contact = ground.sample(normal.copy(foot).normalize().applyQuaternion(pose))
@@ -376,11 +439,22 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
         marks.leave(pose,foot,yaw,false,wet>0)
       }
     }
+    if (mirror) {
+      mirror.visible=admire>0
+      if (mirror.visible) {
+        const hand=limbs[mirrorSide===1 ? 1 : 0].arm
+        hand.updateMatrix()
+        mirror.position.set(0,-.244,0).applyMatrix4(hand.matrix)
+        mirror.rotation.set(-.19,waveSide*(reduced ? .39 : .68+.19*Math.sin(11*mirrorAge)),-mirrorSide*.21)
+        mirror.scale.setScalar(admire)
+      }
+    }
+    kissHeart(head,kissAge,-waveSide,reduced)
     cue(limbs[pawSide===1 ? 1 : 0].arm,blossom,butterfly,-nearSide,reduced)
     return here
   }
   return Object.assign(animate,{
-    reset,lookAt,hit,hello,gestures,
+    select,reset,lookAt,hit,hello,gestures,
     faceForward(){gestures.interrupt(); gazeTime=0; target=Math.PI},
     heading:()=>target,
     rotateView(angle:number) {
