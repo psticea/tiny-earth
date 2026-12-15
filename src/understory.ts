@@ -3,6 +3,7 @@ import { earth, encounters, homes } from './world.ts'
 import { normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { regionAt } from './regions.ts'
+import { sceneryScale } from './camera.ts'
 
 const { radius } = earth
 const up = new T.Vector3(0,1,0)
@@ -114,7 +115,8 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
       for (const {n,matrix:base,color} of patches) {
         const distance = n.dot(last)
         if (distance<=far) continue
-        matrix.copy(base).scale(scale.setScalar(T.MathUtils.smoothstep(distance,far,near)))
+        const perspective=sceneryScale(radius*Math.acos(Math.min(1,distance)))
+        matrix.copy(base).scale(scale.setScalar(perspective*T.MathUtils.smoothstep(distance,far,near)))
         if (bed===grass && !reduced) {
           const sway = .24+.1*Math.sin(time*2.4 - radius*(n.x*3+n.z))
           const bend = sway*scale.x*point.setFromMatrixColumn(base,1).length()

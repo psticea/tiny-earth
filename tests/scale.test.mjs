@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Group, PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals, earth, footprints, homes, landmarks } from '../src/world.ts'
@@ -12,6 +12,7 @@ import { terrain } from '../src/surface.ts'
 import { santaReaction } from '../src/discoveries.ts'
 import { frameCamera, skyHeight } from '../src/camera.ts'
 import { zooms } from '../src/settings.ts'
+import { populate } from '../src/props.ts'
 
 test('Explore keeps the mouse centered below the horizon without enlarging her, including after Globe',()=>{
   const base=earth.radius+.07
@@ -43,6 +44,45 @@ async function loadModel(asset) {
   const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
   return scene
 }
+
+test('distant models share a 30% limit, stay grounded and regain full size nearby and in Globe',async()=>{
+  const world=new Group()
+  new Group().add(world)
+  const oak=new Mesh()
+  oak.position.y=.5
+  const ground={sample:()=>({elevation:0}),solar:{value:new Vector3()}}
+  const props=populate(world,ground,await loadModel('tower'),oak)
+  const tree=earth.woods.find(t=>t.family==='oak')
+  const {lat,lon}=tree
+  const whale={...animals.find(a=>a.name==='whale'),lat,lon}
+  const castle={...landmarks.find(l=>l.name==='peles'),lat,lon}
+  const home={...homes[0],lat,lon}
+  const house=await loadModel(home.name)
+  props.addHome(home,house)
+  for(const site of [whale,castle]) props.addEncounter(site,new Group(),()=>{})
+  const camera=new PerspectiveCamera(46,1,.08,150)
+  const root=normal(lat,lon).multiplyScalar(earth.radius)
+  camera.position.copy(root).multiplyScalar(3)
+  camera.lookAt(0,0,0)
+  camera.updateMatrixWorld()
+  const batch=world.getObjectByName('oak')
+  const matrix=new Matrix4()
+  const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,`${a} != ${b}`)
+  for(const [distance,overview,scale] of [[1,0,1],[3.475,0,.85],[6,0,.7],[8,0,.7],[8,.5,.85],[8,1,1],[1,0,1]]) {
+    const player=normal(lat+distance/earth.radius*180/Math.PI,lon)
+    props.update(0,0,camera,camera.position,overview,player,0,true)
+    const animal=props.sites.get(whale)
+    near(animal.height,whale.height*scale)
+    near(animal.anchor.position.length()+animal.height*whale.immersion,earth.radius)
+    const building=props.sites.get(castle).anchor
+    near(building.scale.x,castle.width*scale)
+    near(building.scale.y,castle.rise*scale)
+    near(house.parent.scale.x,home.scale*scale)
+    batch.getMatrixAt(0,matrix)
+    near(matrix.getMaxScaleOnAxis(),tree.height*scale)
+    near(new Vector3(0,-.5,0).applyMatrix4(matrix).distanceTo(root),0)
+  }
+})
 
 test('all exported encounters are grounded and sized relative to the standing mouse', async () => {
   for (const asset of ['mouse','stripes',...landmarks.map(s=>s.name),...animals.map(s=>s.name)]) {

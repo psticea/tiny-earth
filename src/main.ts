@@ -350,7 +350,7 @@ async function startGame() {
     props.contact.visible = player.visible && here.depth < .08
     props.contact.position.y = radius + here.elevation + .009
     const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
-    props.update(dt,time,camera,eye,t>.5,position,wind,reduced.matches)
+    props.update(dt,time,camera,eye,t,position,wind,reduced.matches)
     detail?.(position,time,t>.35,reduced.matches||lowPower)
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5,lowPower)

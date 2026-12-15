@@ -6,6 +6,12 @@ export const followDistance=12
 const globeFov=46
 const {degToRad,lerp,inverseLerp}=MathUtils
 
+// Restore depth lost to the long Explore lens. Use surface distance so turning
+// or changing zoom never changes the proportions of neighbouring objects.
+export function sceneryScale(distance:number,overview=0) {
+  return 1-.3*(1-overview)*MathUtils.smoothstep(distance,1.6,5.35)
+}
+
 export function skyHeight(camera:PerspectiveCamera) {
   const eye=camera.position
   const horizon=Math.atan2(eye.y,eye.z)-Math.asin(earth.radius/eye.length())
