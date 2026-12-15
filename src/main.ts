@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
+import { unzlibSync } from 'fflate'
 import { Journey, frame, jump, normal } from './travel.ts'
 import { animals, earth, encounterId, encounters, homes, landmarks, type Encounter, type ModelName } from './world.ts'
 import { controls } from './input.ts'
@@ -111,8 +112,14 @@ async function startGame() {
   }
   new ResizeObserver(resize).observe(canvas)
   const loader = new GLTFLoader()
+  async function packedModel(file:string) {
+    const response=await fetch(`${file}.zlib`)
+    if (!response.ok) throw new Error(`Could not load ${file}: ${response.status}`)
+    return loader.parseAsync(unzlibSync(new Uint8Array(await response.arrayBuffer())).buffer,'')
+  }
   async function load(name: ModelName) {
-    const model = (await loader.loadAsync(earth.assets[name])).scene
+    const file=earth.assets[name]
+    const {scene:model}=await (import.meta.env.PROD ? packedModel(file) : loader.loadAsync(file))
     model.traverse(child => {
       if (child instanceof T.Mesh) child.castShadow = true
     })
@@ -362,7 +369,7 @@ async function startGame() {
     props.addScenery(family,await load(family))
   }))
   const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed,
-    {forestReaction},{oceanReaction},{discoveryReaction},{kiwiReaction}] = await Promise.all([
+    {forestReaction},{oceanReaction},{discoveryReaction,santaReaction},{kiwiReaction}] = await Promise.all([
     import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./places.ts'),import('./understory.ts'),load('understory'),
     import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./discoveries.ts'),import('./kiwi.ts'),
   ])
@@ -383,16 +390,18 @@ async function startGame() {
           const model = source.clone()
           const species=site.name
           const react=species==='kiwi' ? kiwiReaction(model)
-            : species==='bear'||species==='lemur' ? forestReaction(species,model)
+            : species==='bear'||species==='lemur'||species==='beaver' ? forestReaction(species,model)
             : species==='manta'||species==='whale' ? oceanReaction(species,model)
             : species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
             ? animalReaction(species,model) : wildlifeReaction(species,model)
           props.addEncounter(site,model,react)
         } else if (site.name!=='tower') {
           const id=site.name
-          const react=id==='castillo'||id==='registan'||id==='borobudur'||id==='torres' ? discoveryReaction(id,source)
+          const react=id==='santa' ? santaReaction(source,camera)
             : id==='giza'||id==='wall'||id==='sydney'||id==='machu'||id==='niagara'
-            ? landmarkReaction(id,source) : placeReaction(id,source)
+            ? landmarkReaction(id,source)
+            : id==='castillo'||id==='registan'||id==='borobudur'||id==='torres'||id==='gastown'||id==='peles'
+            ? discoveryReaction(id,source) : placeReaction(id,source)
           props.addEncounter(site,source,react)
         }
       }

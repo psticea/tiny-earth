@@ -37,7 +37,7 @@ she's on her way somewhere. If you
 pause she may warm her paws in the cold, stretch after a long rest, or pat
 the surface of the ocean to make little ripples.
 
-The world has **142 trees, 19 landmarks and 21 animals across 16 species**. Walk or swim
+The world has **142 trees, 22 landmarks and 22 animals across 17 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
 Bumping into an animal while walking or swimming also makes it react.
 It responds once per contact, so you can stay beside it without restarting
@@ -53,6 +53,13 @@ Sugarloaf Mountain, New York Harbor and the Golden Gate. Look for a sloth
 in the Amazon canopy, a llama in the Andes, a bison on the Great Plains,
 a reindeer in Scandinavia, a fennec in the Sahara and a Hawaiian sea turtle.
 Tap animals again for a different response.
+
+Tap Vancouver's Gastown Steam Clock to hear four soft chimes and watch a puff
+of steam curl up with each note. In Sinaia, Romania, tap Peleș Castle to light
+its windows and unfurl the Romanian flag to a music-box tune.
+In Québec, look for a beaver nibbling a leafy twig or patting its broad tail.
+Head north from Canada onto the Arctic ice near the North Pole. Tap the snowy
+cottage to see Santa pop up through the chimney and wave.
 
 Follow a shadow down the steps of El Castillo in Mexico, light the turquoise
 tiles of Samarkand's Registan, startle a little flock at Borobudur in Java
@@ -129,7 +136,9 @@ The production bundle uses relative URLs so it can live under `/tiny-earth/`
 or at the root of a custom domain. No application server is needed.
 
 `npm run materials` rebuilds the seamless painted terrain detail map.
-`npm run models` rebuilds the packaged GLBs. Use `npm run homes` for the
+`npm run models` rebuilds the individual GLBs in `public/`. The production
+build losslessly compresses each one to `.glb.zlib` in `dist/` before creating
+the offline cache. Use `npm run homes` for the
 eight city homes alone. In development use `?check=shanghai` to start beside
 a house or `?viewer=mouse`
 to inspect a model and `?check=dolphin` to start beside an encounter. Replace

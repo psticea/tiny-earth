@@ -21,6 +21,9 @@ export const landmarks = [
   { name:'registan', lat:39.65, lon:66.97, rotation:0, clearance:.81, width:.39, rise:.46, depth:.38 },
   { name:'borobudur', lat:-7.46, lon:110.9, rotation:-5, approach:75, distance:.84, clearance:.425, width:.208, rise:.245, depth:.114 },
   { name:'torres', lat:-50.82, lon:-72.74, rotation:110, approach:-165, clearance:.61, width:.55, rise:.65, depth:.46 },
+  { name:'gastown', lat:49.82, lon:-122.35, rotation:108, approach:235, sideView:.68, distance:.92, clearance:.35, width:.69, rise:.73, depth:.69 },
+  { name:'peles', lat:45.36, lon:25.54, rotation:-70, approach:45, sideView:1.65, distance:.56, clearance:.53, width:.49, rise:.55, depth:.49 },
+  { name:'santa', lat:86, lon:-105, rotation:-19, sideView:.62, distance:1.24, clearance:.59, width:.77, rise:.88, depth:.75 },
 ] as const
 
 // Half-width and rear/front reach in model heights. Include the trunk,
@@ -42,6 +45,7 @@ export const footprints = {
   manta: {halfWidth:1.59,rear:1.59,front:1.59},
   whale: {halfWidth:1.37,rear:2.34,front:1.90},
   kiwi: {halfWidth:.48,rear:.65,front:1.14},
+  beaver: {halfWidth:.53,rear:1.17,front:.98},
 }
 
 export const animals = [
@@ -66,6 +70,7 @@ export const animals = [
   { id:'manta', name:'manta', lat:-8, lon:72, rotation:-23, height:.29, immersion:.398 },
   { id:'whale', name:'whale', lat:-18, lon:-150, rotation:34, height:.34, immersion:.504 },
   { id:'kiwi', name:'kiwi', lat:-38.46, lon:175.7, rotation:-49, approach:100, sideView:1.45, distance:.56, height:.29 },
+  { id:'beaver', name:'beaver', lat:52.7, lon:-75, rotation:150, approach:150, sideView:.7, distance:.99, height:.39 },
 ] as const
 
 export type Encounter = typeof landmarks[number] | typeof animals[number]
@@ -125,6 +130,7 @@ export const earth = {
     bear:'bear.glb', lemur:'lemur.glb', manta:'manta.glb', whale:'whale.glb',
     fern:'fern.glb', kiwi:'kiwi.glb',
     castillo:'castillo.glb', registan:'registan.glb', borobudur:'borobudur.glb', torres:'torres.glb',
+    gastown:'gastown.glb', peles:'peles.glb', santa:'santa.glb', beaver:'beaver.glb',
     birch:'birch.glb', acacia:'acacia.glb', baobab:'baobab.glb', eucalyptus:'eucalyptus.glb',
     cherry:'cherry.glb', understory:'understory.glb',
   },

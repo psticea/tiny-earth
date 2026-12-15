@@ -27,7 +27,7 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
   // Ease the soil under buildings and animal clearings without extending the coast.
   for (const site of [...animals,...homes]) {
     const house='city' in site
-    if (!house && site.name!=='elephant' && site.name!=='bison' && site.name!=='bear' && site.name!=='kiwi') continue
+    if (!house && site.name!=='elephant' && site.name!=='bison' && site.name!=='bear' && site.name!=='kiwi' && site.name!=='beaver') continue
     const size=house ? site.clearance-.15 : site.height
     const u=Math.round((site.lon+180)/360*columns), v=Math.round((90-site.lat)/180*rows)
     const base=heights[v*stride+u]
@@ -47,11 +47,12 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
   }
   for (const site of landmarks) {
     const {lat,lon,name,clearance} = site
-    if (name==='tower') continue
+    // The cottage sits directly on the flat sea ice. Don't paint a land bank across the pole.
+    if (name==='tower'||name==='santa') continue
     const fall=name==='niagara'||name==='victoria'
     const coastal=name==='liberty'||name==='sugarloaf'||name==='bridge'||name==='sydney'
     const volcanic=name==='fuji'||name==='uluru'||name==='machu'||name==='torres'
-    const narrow=name==='torres'||name==='borobudur'||name==='castillo'||name==='colosseum'
+    const narrow=name==='torres'||name==='borobudur'||name==='castillo'||name==='colosseum'||name==='gastown'
     const inverse=frame(lat,lon,-site.rotation).invert()
     const u=(lon+180)/360*columns, v=(90-lat)/180*rows
     const center=Math.round(v)*stride+Math.round(u)

@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-type Species = 'bear' | 'lemur'
+type Species = 'bear' | 'lemur' | 'beaver'
 type Pose = (elapsed: number, time: number, variant: number, reduced: boolean, attention: number) => void
 const { sin, cos, PI } = Math
 const { smoothstep, clamp } = T.MathUtils
@@ -44,9 +44,7 @@ export function forestReaction(name: Species, model: T.Group): Pose {
     return node
   }
   const pair=(id: string)=>[joint(id+'-1'),joint(id+'1')]
-  const head=joint(name==='bear' ? 'BearHead' : 'LemurHead')
-  const ears=pair(name==='bear' ? 'BearEar' : 'LemurEar')
-  const arms=pair(name==='bear' ? 'BearArm' : 'LemurArm')
+  const head=joint(name==='bear' ? 'BearHead' : name==='beaver' ? 'BeaverHead' : 'LemurHead')
   const eyes=pair('Eye')
   function blink(time: number, rest: number) {
     const idle=hold(time%5.73,3.1,3.19,3.226,3.348)
@@ -54,7 +52,30 @@ export function forestReaction(name: Species, model: T.Group): Pose {
   }
   const bends: {values: number[], from: number}[]=[]
   let pose: Pose
-  if (name==='bear') {
+  if (name==='beaver') {
+    const back=joint('BeaverBack'), arms=joint('BeaverArms'), tail=joint('Paddle')
+    pose=(t,time,variant,reduced,attention)=>{
+      const nibble=variant%2===0, motion=reduced ? .27 : 1
+      const perk=hold(t,0,.14,.16,.34)*motion
+      const lift=nibble ? hold(t,.09,.49,1.14,1.61) : 0
+      const bite=nibble ? hold(t,.44,.62,.66,.84)+hold(t,.85,1.02,1.06,1.28) : 0
+      const pat=nibble ? 0 : hold(t,.03,.47,.53,.75)+.18*hold(t,.75,.87,.88,.99)
+      const thump=nibble ? 0 : hold(t,.6,.75,.77,1.01)
+      const look=nibble ? hold(t,1.22,1.53,1.61,2) : hold(t,.81,1.18,1.52,2)
+      const breath=reduced ? 0 : .011*sin(time*2.27)
+      blink(time,reduced ? 0 : Math.max(.6*bite,thump))
+      back.scale.y=1+breath+motion*(.047*look-.074*thump+.024*pat)
+      tail.rotation.x=motion*(.79*pat-.029*thump)
+      // Bring the paws and twig up together; centre the teeth over the bark.
+      arms.position.z=.095+motion*(.029*lift-.012*bite)
+      arms.rotation.x=motion*(-.269*lift-.027*bite+.081*thump-.076*perk)
+      head.rotation.set(
+        motion*(.028*sin(1.7*time)*(1-lift)-.13*perk-.146*lift+.214*bite-.39*look+.16*thump),
+        (.39*attention+.078*sin(.94*time)*motion)*(1-lift),
+        motion*(.15*look-.083*pat+.026*bite),'YXZ')
+    }
+  } else if (name==='bear') {
+    const ears=pair('BearEar'), arms=pair('BearArm')
     const body=joint('BearBack'), nose=joint('Snuffle')
     const elbows=pair('BearElbow'), paws=pair('BearPaw')
     pose=(t,time,variant,reduced,attention)=>{
@@ -86,6 +107,7 @@ export function forestReaction(name: Species, model: T.Group): Pose {
       }
     }
   } else {
+    const ears=pair('LemurEar'), arms=pair('LemurArm')
     const hip=joint('Spring'), spine=joint('LemurSpine'), tail=joint('Rings')
     const feet=pair('LemurFoot'), hands=pair('LemurHand')
     for (const leg of pair('LemurLeg')) {

@@ -1,6 +1,16 @@
 import { createHash } from 'node:crypto'
-import { readFile, readdir, writeFile } from 'node:fs/promises'
+import { readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
+import { deflateSync } from 'node:zlib'
+
+// Keep the source GLBs editable. Pack each model separately so the offline
+// release fits the size budget without making Paris wait for distant sites.
+for (const name of await readdir('dist')) {
+  if (!name.endsWith('.glb')) continue
+  const path=join('dist',name)
+  await writeFile(`${path}.zlib`,deflateSync(await readFile(path)))
+  await unlink(path)
+}
 
 // A complete release gets a new cache; a partially downloaded update never
 // replaces an installed copy, even when only a GLB changed.

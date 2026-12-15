@@ -192,6 +192,39 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
         bubbles(1.35,4,.013)
       }
       break
+    case 'gastown':
+      for (const [i,n] of [5,3,4,1].entries()) {
+        const hz=scale[n]
+        air(i*.32,1180,.034,.32,.054,620)
+        note(i*.32,hz*.985,.032,.54,'flute',.06,hz,hz)
+        note(i*.32,hz*2,.008,.43,'glass',.035)
+      }
+      break
+    case 'peles':
+      chimes([0,2,3,5,4,3,5],.165,'glass',.024)
+      note(0,scale[0]/2,.018,1.3)
+      note(.99,scale[3]/2,.017,.9)
+      break
+    case 'santa':
+      for(const [i,t] of [0,.21,.59,.97,1.35].entries()) {
+        const hz=scale[[3,5,6,7,5][i]]
+        note(t,hz,.024,.62,'glass',.021)
+        note(t+.015,hz*2.47,.007,.24,'flute')
+        air(t,3450,.023,.17,.02,1900)
+      }
+      break
+    case 'beaver':
+      if (variant%2) {
+        air(.75,420,.061,.35,.02,186)
+        note(.75,152,.034,.24,'wood',.014,96)
+        note(1.22,557,.014,.22,'flute',.035,766)
+      } else {
+        for(const t of [.6,1]) {
+          air(t,2130,.057,.14,.016,670)
+          note(t,364,.023,.12,'wood',.008,230)
+        }
+      }
+      break
     case 'castillo':
       for (let i=0;i<5;i++) note(.11+i*.24,scale[5-i],.028,.28,'wood',.018)
       air(.14,1740,.043,1.56,.23,330)

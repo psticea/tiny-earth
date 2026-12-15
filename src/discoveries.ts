@@ -1,6 +1,6 @@
 import * as T from 'three'
 
-type Discovery = 'castillo'|'registan'|'borobudur'|'torres'
+type Discovery = 'castillo'|'registan'|'borobudur'|'torres'|'gastown'|'peles'
 type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number,night:number)=>void
 type Gesture = (age:number,power:number,phase:number,reduced:boolean,night:number,restart:boolean)=>void
 const {sin,cos,PI}=Math
@@ -107,10 +107,7 @@ function flight(model:T.Group):Gesture {
   }
 }
 
-function pass(model:T.Group):Gesture {
-  const tips=paint(model.getObjectByName('Torres')!,'torres',`
-    totalEmissiveRadiance+=power*vec3(.48,.28,.126)*smoothstep(.68,.93,stone.y);`)
-  const cloud=model.getObjectByName('Wisp')!
+function softMist() {
   const mist=new T.MeshBasicMaterial({color:'#fff9ec',transparent:true,depthWrite:false})
   mist.onBeforeCompile=shader=>{
     shader.vertexShader='varying float veil;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
@@ -120,6 +117,14 @@ function pass(model:T.Group):Gesture {
       #include <color_fragment>
       diffuseColor.a*=veil*veil;`)
   }
+  return mist
+}
+
+function pass(model:T.Group):Gesture {
+  const tips=paint(model.getObjectByName('Torres')!,'torres',`
+    totalEmissiveRadiance+=power*vec3(.48,.28,.126)*smoothstep(.68,.93,stone.y);`)
+  const cloud=model.getObjectByName('Wisp')!
+  const mist=softMist()
   for(const child of cloud.children) if(child instanceof T.Mesh) {
     child.material=mist
     child.castShadow=false
@@ -135,8 +140,106 @@ function pass(model:T.Group):Gesture {
   }
 }
 
+function steam(model:T.Group):Gesture {
+  const clock=model.getObjectByName('Gastown')!
+  const pipes=clock.userData.whistles as number[][]
+  const light=paint(model.getObjectByName('Dials')!,'gastown',`
+    totalEmissiveRadiance+=vec3(.96,.57,.17)*(.36*night+power);`)
+  const mist=softMist()
+  const puffs=new T.InstancedMesh(new T.SphereGeometry(1,12,8),mist,pipes.length*5)
+  puffs.instanceMatrix.setUsage(T.DynamicDrawUsage)
+  puffs.frustumCulled=false
+  puffs.raycast=()=>{}
+  clock.add(puffs)
+  const matrix=new T.Matrix4()
+  return (age,power,_,reduced,night)=>{
+    light.set(power,0,night)
+    puffs.visible=power>0
+    if (!puffs.visible) return
+    mist.opacity=power*(reduced ? .64 : .94)
+    for(const [i,[x,z,y]] of pipes.entries()) {
+      for(let j=0;j<5;j++) {
+        const t=reduced ? .39 : T.MathUtils.clamp((age-i*.32-j*.045)/.84,0,1)
+        const r=(.107-.015*j)*sin(PI*t)**.65
+        const curl=6*t+.93*j
+        const dx=x*(1+1.48*t)+.091*sin(curl)*t
+        const dz=z*(1+1.15*t)+.082*cos(curl)*t
+        matrix.makeScale(r,r*1.09,r).setPosition(dx,y+.51*t+.036*sin(j*3),dz)
+        puffs.setMatrixAt(i*5+j,matrix)
+      }
+    }
+    puffs.instanceMatrix.needsUpdate=true
+  }
+}
+
+function welcome(model:T.Group):Gesture {
+  const light=paint(model.getObjectByName('Windows')!,'peles',`
+    float lit=power*smoothstep(stone.y-.12,stone.y+.04,phase);
+    diffuseColor.rgb=mix(diffuseColor.rgb,vec3(1.,.49,.035),lit);
+    totalEmissiveRadiance+=vec3(1.,.52,.075)*(lit+.29*night);`)
+  const mast=model.getObjectByName('Mast')!
+  const flag=model.getObjectByName('Tricolour')!
+  const cloth=flag.children[0]
+  if (!(cloth instanceof T.Mesh)) throw new Error('Missing Peleș flag')
+  cloth.material=new T.MeshBasicMaterial({vertexColors:true,side:T.DoubleSide,transparent:true})
+  cloth.raycast=()=>{}
+  cloth.castShadow=false
+  const vertices=cloth.geometry.attributes.position
+  const top=flag.position.y
+  return (age,power,phase,reduced,night)=>{
+    light.set(power,reduced ? 1 : .15+phase,night)
+    const raise=reduced ? power : smoothstep(phase,.06,.44)*power
+    const spread=reduced ? 1 : smoothstep(phase,.14,.56)*power
+    mast.scale.y=1+4.5*raise
+    flag.visible=power>0 && spread>0
+    if (!flag.visible) return
+    flag.position.y=top+.36*raise
+    flag.scale.set(spread,raise,spread)
+    cloth.material.opacity=power
+    for(let i=0;i<vertices.count;i++) {
+      const x=vertices.getX(i)
+      vertices.setZ(i,.14*x*sin(18*x-(reduced ? 0 : 7*age)))
+    }
+    vertices.needsUpdate=true
+  }
+}
+
+export function santaReaction(model:T.Group,camera:T.Camera):Reaction {
+  const cottage=model.getObjectByName('Cottage')!
+  const santa=model.getObjectByName('Santa')!
+  const mitten=model.getObjectByName('Mitten')!
+  const light=paint(model.getObjectByName('Windows')!,'santa',`
+    totalEmissiveRadiance+=vec3(1.,.57,.12)*(.26*night+power);`)
+  const eye=new T.Vector3()
+  const lip=santa.position.y
+  let previous=Infinity, lastTap=-1, lift=0, from=0, startAngle=0
+  return (age,_time,tap,reduced,_attention,night)=>{
+    if (tap!==lastTap || age<previous) {
+      from=lift
+      startAngle=mitten.rotation.z
+    }
+    lastTap=tap
+    previous=age
+    const fade=1-smoothstep(age,1.57,2)
+    light.set((.24+.76*smoothstep(age,0,.29))*fade,0,night)
+    const up=smoothstep(age,.04,.57)
+    lift=lerp(from,1,up)*fade
+    // Raycasting checks individual meshes, not their parents' visibility.
+    const visible=lift>0
+    if (santa.visible!==visible) santa.traverse(node=>{ node.visible=visible })
+    if (!visible) return
+    // The house stays put, but Santa greets visitors from any approach.
+    cottage.worldToLocal(eye.copy(camera.position)).sub(santa.position)
+    santa.rotation.y=Math.atan2(eye.x,eye.z)
+    santa.scale.setScalar(.18+.98*lift)
+    santa.position.y=lip-.24*(1-lift)
+    const wave=reduced ? .14 : -.105+.345*sin((age-.52)*PI*5.2)
+    mitten.rotation.z=lerp(startAngle,wave*lift,smoothstep(age,0,.19))
+  }
+}
+
 export function discoveryReaction(name:Discovery,model:T.Group):Reaction {
-  const animate={castillo:serpent,registan:tiles,borobudur:flight,torres:pass}[name](model)
+  const animate={castillo:serpent,registan:tiles,borobudur:flight,torres:pass,gastown:steam,peles:welcome}[name](model)
   let previous=Infinity,variant=-1,power=0,carry=0,phase=0,from=0
   return (age,_time,tap,reduced,_attention,night)=>{
     const restart=age<previous || tap!==variant

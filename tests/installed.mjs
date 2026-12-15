@@ -1,7 +1,9 @@
 // Run after the production build. The dev server intentionally has no worker.
 import assert from 'node:assert/strict'
-import { readdir, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { unzlibSync } from 'fflate'
+import { earth } from '../src/world.ts'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
@@ -10,6 +12,11 @@ const sizes=await Promise.all(files.filter(file=>file.isFile()).map(file=>stat(j
 const packaged=sizes.reduce((total,file)=>total+file.size,0)
 console.log('Packaged bytes',packaged)
 assert.ok(packaged<=17000000,'Complete build exceeds 17 MB')
+for (const file of Object.values(earth.assets).filter(file=>file.endsWith('.glb'))) {
+  const original=await readFile(join('public',file))
+  const packed=await readFile(join('dist',`${file}.zlib`))
+  assert.ok(original.equals(unzlibSync(packed)),`${file} changed during packaging`)
+}
 
 const server=await preview({base:'/tiny-earth/',preview:{host:'127.0.0.1',port:0}})
 let browser

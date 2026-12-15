@@ -25,7 +25,7 @@ Use a single, separately authored miniature home at each of eight very large met
 | Dhaka | An old Dhaka townhouse with a projecting shaded balcony, pierced screens and a planted roof terrace. |
 | Shanghai | A *shikumen* lane house with a carved stone door frame, dark tiled roof and walled entrance court. |
 
-Keep these homes small beside the mouse and secondary to landmarks. Ground each on dry land within its city region, clear of trees and encounter approaches. Let the mouse slide around the walls and land safely beside them. They are scenery, not extra tappable encounters. Leave the rest of the world free of houses.
+Keep these homes small beside the mouse and secondary to landmarks. Ground each on dry land within its city region, clear of trees and encounter approaches. Let the mouse slide around the walls and land safely beside them. They are scenery, not extra tappable encounters. The only other house is Santa's interactive landmark on the Arctic ice.
 
 ## World scale and travel speed
 
@@ -75,7 +75,7 @@ Give each encounter a unique, stable ID. Use latitude and longitude for placemen
 
 ## Encounters
 
-There are **40 independently tappable world encounters: 19 landmarks and 21 animals**. A group of structures at one site counts as one landmark. A pair of animals counts as two encounters, each in its own habitat. The mouse's greetings and incidental scenery are not world encounters.
+There are **44 independently tappable world encounters: 22 landmarks and 22 animals**. A group of structures at one site counts as one landmark. A pair of animals counts as two encounters, each in its own habitat. The mouse's greetings and incidental scenery are not world encounters.
 
 ### Landmarks
 
@@ -102,6 +102,9 @@ Let a few places move subtly before a tap: water flows, mist drifts, a cable car
 | Registan Square | Samarkand, Uzbekistan | A short ripple of turquoise and cobalt travels through the tiled arches, ending in a soft courtyard echo. Leave open space between the façades. |
 | Borobudur | Central Java, Indonesia | A few small birds lift from the bell-shaped stupas, circle the upper terrace and settle. Keep the stone tiers low against the hillside. |
 | Torres del Paine | Chilean Patagonia | A wisp of cloud slips between three granite towers, briefly revealing their pale tips. The rock rises directly out of the surrounding ridge. |
+| Gastown Steam Clock | Vancouver, Canada | Four little puffs of steam curl from the brass whistles in time with a gentle four-note chime. Light the clock faces without a loud whistle or a sudden blast. |
+| Peleș Castle | Sinaia, Romania | Warm light climbs from the timber-framed wings to the tallest tower. A blue, yellow and red Romanian flag unfurls to a soft music-box tune. Keep the castle bright and welcoming. |
+| Santa's cottage | Arctic sea ice near the North Pole, north of Canada | Tap the snowy cottage to light the windows and find Santa. He peeks out of the chimney, waves a mitten to soft sleigh bells and ducks back inside. Make the greeting visible from every side and leave a walkable route across the pole. |
 
 Leave generous stretches of uninterrupted travel between discoveries. Check tree clearance around El Castillo and the Alaskan bear. On narrow land in Java, Madagascar and Patagonia, turn the footprint to fit the land and choose an inland approach. Do not widen the coast, add platforms or land the mouse in the sea to fit a site.
 
@@ -109,7 +112,7 @@ Leave generous stretches of uninterrupted travel between discoveries. Check tree
 
 ### Wildlife
 
-The **21 animals represent 16 species**. Place one animal at each listed location. Each animal has independent reactions and a solid footprint that accounts for its motion.
+The **22 animals represent 17 species**. Place one animal at each listed location. Each animal has independent reactions and a solid footprint that accounts for its motion.
 
 Animals notice the mouse approaching with a small head turn, ear movement or glance. Keep this quieter than a tap. Give each individual **two or three distinct responses** from its row below. The first tap or bump shows the signature action; later interactions vary without immediately repeating. No special timing, combinations or progress tracking. Keep natural anatomy, gentle idle motion and a smooth return to rest. Short approaches and swimming alongside must stay near the habitat, respect terrain and leave room for the mouse to pass.
 
@@ -131,6 +134,7 @@ Animals notice the mouse approaching with a small head turn, ear movement or gla
 | 1 | Oceanic manta ray | Deep Indian Ocean near the Chagos Archipelago | Banks gently past the mouse, showing its pale underside; dips one wing and turns in a small arc beneath the surface. |
 | 1 | Humpback whale | South Pacific near French Polynesia | Arches its back and lifts its two-lobed flukes before slipping under; surfaces with a soft breath and a short misty spout. |
 | 1 | North Island brown kiwi | North Island, New Zealand | Probes the ground with its long bill, then looks up; takes a quick pair of curious steps and fluffs its feathers. |
+| 1 | North American beaver | Boreal forest in Québec, Canada | Holds a leafy twig in its paws and nibbles it; pats its broad flat tail and looks up. Keep the tail visible beside the body. |
 
 Place the Kenyan elephant in the Amboseli–Tsavo savanna. Give the turtle its own patch of water clear of the Pacific dolphin. Support the sloth with a real canopy branch; the animal, not the forest, is the encounter. Give close neighbors such as Paris and Rome, Giza and Petra, and Chobe and Victoria Falls distinct silhouettes, tap targets and safe landing spots.
 
@@ -196,11 +200,11 @@ Load local effects and sounds progressively after the Paris start. Reuse small p
 Document setup, controls, installation, data sources and asset generation. Verify the production build and run automated simulation, browser and offline checks (`npm test`, `npm run build`, `npm run test:mobile`, `node tests/installed.mjs`).
 
 1. **Scale and movement:** Measure the sea-level diameter, actual Himalayan maximum, individual model bounds, speed and unobstructed lap time at multiple frame rates. Cross both poles and the date line. Verify that changing direction and stopping never auto-turn the view, that a stopped swipe turns both mouse and view without travel, and that swipes while moving are ignored. Check tap-to-walk arrival, retargeting, solid obstacles, manual takeover, release, diagonal speed, slope contact, forest traversal, river and shelf wading, deep swimming, shore effects and wet prints.
-2. **Inventory and placement:** Verify all **40 world encounters** individually, including rapid repeat taps, correct reactions, solid approaches head-on and at an angle, and safe overview arrivals. Check first contact, sustained contact and re-approach for all 21 animals. Confirm the manta and whale have deep-water approaches and remain easy to locate and tap between dives. Check all seven continents, nine tree families, flowers, rivers, deserts, ice and forest regions. Inspect crowded locations for blocked routes, buried bases, floating props and ambiguous hits.
+2. **Inventory and placement:** Verify all **44 world encounters** individually, including rapid repeat taps, correct reactions, solid approaches head-on and at an angle, and safe overview arrivals. Check first contact, sustained contact and re-approach for all 22 animals. Confirm the manta and whale have deep-water approaches and remain easy to locate and tap between dives. Check all seven continents, nine tree families, flowers, rivers, deserts, ice and forest regions. Inspect crowded locations for blocked routes, buried bases, floating props and ambiguous hits.
 3. **Phone and desktop:** Use real touch events in Playwright at **360×780, 375×812, 390×844, 393×852 and 430×932** CSS pixels. Inspect the opening, shoreline and overview at phone size. Check edge-to-edge viewport coverage, safe areas, at least 44×44 CSS pixels per touch target, both corner joysticks, independent thumb choice, recentering, destination marker tracking and removal, cancellation, desktop arrows and clicks. Verify overview rotation, two-finger pinch and desktop wheel zoom in both directions without travel or accidental taps, repeated overview returns, ignored off-globe taps and accurate jumps at different zoom levels to land, shallows and deep water.
 4. **Performance:** Target under **8 MB** for the initial playable download. Keep the complete packaged game at or below **17 MB**. Load regional content progressively. Target at least **30 fps** on midrange phones and **60 fps** on capable phones. Measure transfer and sustained travel performance. Try real iOS Safari and Android Chrome when available. Report measured results, missed targets and unverified hardware separately from emulation.
 5. **Discovery and comfort:** Visit all 12 regional settings. Check transitions while walking and after globe jumps, including an encounter tapped during weather. Confirm no competing prominent effects, obscured targets, automatic camera turns or forced pauses. Check all map modes, daylight by default, a full optional night cycle and immediate return to daylight. Exercise every animal variation, both members of each pair independently, mouse gestures, landmark details and reduced motion. Verify first-gesture audio, mute persistence, background silence and playability with sound off.
 6. **Installation:** Verify that the manifest, icons and service worker resolve under the deployment path. After a complete online visit, launch offline, travel, rotate the globe and interact with encounters. Confirm fullscreen or standalone presentation on supported devices and that an incomplete update does not break the installed copy.
-7. **Landscape contact:** Inspect all 19 landmarks at walking height from multiple bearings, with particular attention to Niagara, Victoria Falls, Fuji, Uluru, Sugarloaf, Machu Picchu and Torres del Paine. Compare the waterline, silhouettes and ground contact in follow and overview. Check both waterfall outflows for shallow travel, unbroken water and natural banks during idle and tap reactions.
+7. **Landscape contact:** Inspect all 22 landmarks at walking height from multiple bearings, with particular attention to Niagara, Victoria Falls, Fuji, Uluru, Sugarloaf, Machu Picchu and Torres del Paine. Compare the waterline, silhouettes and ground contact in follow and overview. Check both waterfall outflows for shallow travel, unbroken water and natural banks during idle and tap reactions.
 8. **Mouse personality:** Try a long rest, a cold stop, an idle swim and all three greetings on land and in water. Check that each is readable from behind on a phone, and that waiting longer does not cause constant repetition. Start moving midway through each gesture. Tap her during a walk and beside an animal, then swipe from her body. Confirm the correct action happens without changing the route or firing a second target.
 9. **Homes and camera:** Inspect every home from multiple angles by day and night. Check foundation contact, collision and warm windows. Check travel, tap accuracy, marker placement, Globe returns and saved zoom at all three Explore levels.

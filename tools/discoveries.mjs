@@ -356,4 +356,159 @@ function torres() {
   return root
 }
 
-for(const [id,build] of Object.entries({castillo,registan,borobudur,torres})) await exportModel(id,build)
+function trim(parent,color,x,y,z,w,h,d) {
+  return part(parent,new T.BoxGeometry(w,h,d),color,x,y,z)
+}
+
+function gastown() {
+  const root=joint(null,'Gastown'), dials=joint(root,'Dials')
+  const iron='#244044',patina='#36736b',brass='#d78d38',shine='#ffdc79',glass='#397588'
+  const courses=[
+    [0,.157,iron],[.092,.157,patina],[.106,.143,brass],[.117,.13,iron],
+    [.198,.122,iron],[.217,.135,brass],[.226,.135,shine],[.236,.117,iron],
+    [.557,.117,iron],[.574,.138,brass],[.584,.138,shine],[.597,.127,iron],
+    [.81,.127,patina],[.822,.152,brass],[.834,.152,shine],[.84,.15,iron],
+    [.852,.157,patina],[.864,.133,patina],[.882,.09,iron],[.91,.046,patina],[.91,0,brass],
+  ]
+  masonry(root,0,0,.314,.314,courses.map(([y,r,c])=>[y,.157-r,c]),.018)
+  fourFaces(root,face=>{
+    // Brass drive wheels and the chain of lifting weights behind the glass.
+    trim(face,glass,0,.396,.118,.167,.304,.008)
+    for(const s of sides) {
+      trim(face,brass,.094*s,.402,.118,.014,.323,.015)
+      trim(face,shine,.061*s,.399,.125,.006,.292,.005)
+      trim(face,patina,.107*s,.704,.13,.018,.22,.016)
+      for(const y of [.611,.797]) oval(face,shine,.106*s,y,.14,.012,.012,.009,6)
+    }
+    for(const [x,y,r] of [[-.023,.489,.044],[.029,.433,.026],[0,.317,.04]]) {
+      part(face,new T.TorusGeometry(r,.008,4,12),brass,x,y,.127)
+      for(let i=0;i<3;i++) trim(face,shine,x,y,.128,.007,r*2,.006).rotation.z=i*PI/3
+    }
+    trim(face,brass,0,.391,.126,.008,.129,.006)
+    trim(face,brass,0,.162,.127,.132,.048,.009)
+    part(face,new T.TorusGeometry(.099,.013,6,32),brass,0,.704,.136)
+    for(let i=0;i<12;i++) {
+      const a=i*PI/6
+      trim(face,iron,.076*sin(a),.704+.076*cos(a),.146,.008,i%3 ? .014 : .023,.005).rotation.z=-a
+    }
+    for(const [a,len] of [[-1.04,.052],[.91,.069]]) {
+      trim(face,iron,len*sin(a)/2,.704+len*cos(a)/2,.15,.012,len,.007).rotation.z=-a
+    }
+    oval(face,brass,0,.704,.155,.012,.012,.009,8)
+  })
+  fourFaces(dials,face=>part(face,new T.CircleGeometry(.096,32),cream,0,.704,.142))
+  const pipes=[[0,0,1],[-.105,.105,.95],[.105,-.105,.933],[.105,.105,.968],[-.105,-.105,.943]]
+  for(const [x,z,y] of pipes) {
+    const r=x ? .019 : .032
+    sewn(root,[[.852,.89,brass],[y-.043,.9,shine],[y-.041,.85,iron],[y-.033,.91,iron],
+      [y-.032,.96,brass],[y-.01,1,brass],[y-.009,1.19,shine],[y,1.19,shine],[y,.68,iron],[y-.013,0,iron]],
+      12,([h,k],a)=>[x+r*k*sin(a),h,z+r*k*cos(a)],([,,c])=>c)
+  }
+  root.userData.whistles=pipes.slice(1)
+  return root
+}
+
+function peles() {
+  const root=joint(null,'Peles'), panes=joint(root,'Windows')
+  const ivory='#fff2cc', plaster='#ffdca6',wood='#79402c',walnut='#482e30'
+  const slate='#385577',tile='#587ca0',brick='#c15333',stone='#ab7860',glass='#276183'
+  function beam(x,y,z,dx,dy,w=.017) {
+    trim(root,wood,x+dx/2,y+dy/2,z,w,Math.hypot(dx,dy),.018).rotation.z=-Math.atan2(dx,dy)
+  }
+  function window(x,y,z,w,h,side=0) {
+    const pane=trim(panes,glass,x,y,z,w,h,.009)
+    pane.rotation.y=side
+    const sill=trim(root,walnut,x,y-h/2,z,w+.014,.013,.017)
+    sill.rotation.y=side
+  }
+  function roof(x,z,w,d,y,h,peak) {
+    const rows=[[0,1,walnut],[.055,1,slate],[.14,.87,tile],[.86,.17,slate],[.96,.12,tile],[1,0,slate]]
+    sewn(root,rows,12,([v,r],a)=>[x+(w*r+peak*(1-r))*.5*soft(sin(a),.16),y+h*v,
+      z+d*r*.5*soft(cos(a),.16)],([,,c],a)=>blend(c,slate,.28*(1-cos(4*a))))
+  }
+  // Warm stone terrace, two half-timbered galleries and a projecting gable.
+  block(root,stone,0,0,0,1.19,.124,.624,.03)
+  block(root,plaster,0,.113,0,1.175,.033,.612)
+  block(root,ivory,0,.132,-.033,1.03,.25,.424)
+  roof(0,-.033,1.115,.52,.377,.211,.83)
+  for(const s of sides) {
+    const z=-.033+s*.216
+    for(const y of [.259,.361]) trim(root,wood,0,y,z,1.04,.022,.019)
+    for(let i=-4;i<=4;i++) {
+      const x=i*.112
+      window(x,.208,z+s*.005,.055,.074)
+      window(x,.31,z+s*.005,.052,.061)
+      beam(x+.054,.265,z,0,.108)
+    }
+    for(const z of [-.159,-.035,.089]) {
+      window(.518*s,.208,z,.05,.075,PI/2)
+      window(.518*s,.313,z,.052,.06,PI/2)
+    }
+    block(root,brick,s*.373,.486,-.119,.054,.181,.066)
+    trim(root,cream,s*.373,.649,-.119,.075,.025,.08)
+  }
+  for(const x of [-.392,.054,.253]) {
+    trim(root,ivory,x,.449,-.227,.105,.074,.115)
+    window(x,.449,-.287,.047,.051)
+    roof(x,-.227,.151,.15,.482,.074,0)
+  }
+  block(root,plaster,.105,.123,.192,.298,.278,.156)
+  roof(.105,.19,.357,.25,.393,.194,0)
+  panel(root,[-1,1],[0,1],(u,v)=>[.105+.151*u*(1-v),.396+.173*v,.272],()=>ivory)
+  for(const s of sides) {
+    beam(.105+s*.155,.395,.282,-s*.155,.185,.026)
+    beam(.105+s*.129,.282,.281,-s*.121,.105)
+    beam(.105+s*.136,.265,.281,0,.141)
+    window(.105+s*.067,.335,.277,.042,.069)
+    window(.105+s*.089,.205,.276,.054,.078)
+  }
+  for(const y of [.266,.398]) trim(root,wood,.105,y,.282,.312,.024,.022)
+  beam(.105,.276,.282,0,.283,.022)
+  trim(root,walnut,.105,.197,.278,.082,.118,.015)
+  oval(root,wood,.105,.236,.278,.041,.031,.01,10)
+  for(let i=0;i<3;i++) trim(root,plaster,.105,.077+i*.022,.369-i*.025,.168,.031,.063)
+
+  // The tall, square clock tower has a timber gallery below its tapering helm.
+  const x=-.21
+  block(root,ivory,x,.126,.108,.227,.531,.236)
+  for(const [y,w,c] of [[.382,.24,wood],[.53,.25,wood],[.556,.255,plaster],[.659,.272,walnut]]) {
+    trim(root,c,x,y,.108,w,.023,w)
+  }
+  for(const s of sides) {
+    for(const t of sides) {
+      trim(root,wood,x+.111*s,.469,.108+.115*t,.022,.384,.021)
+      window(x+s*.047,.46,.108+.12*t,.044,.088)
+      window(x+s*.116,.46,.108+.048*t,.044,.088,PI/2)
+    }
+    for(const u of [-.074,0,.074]) {
+      window(x+u,.608,.108+s*.121,.039,.065)
+      window(x+s*.117,.608,.108+u,.039,.065,PI/2)
+    }
+  }
+  part(root,new T.TorusGeometry(.055,.01,5,20),wood,x,.323,.23)
+  part(root,new T.CircleGeometry(.051,20),cream,x,.323,.233)
+  trim(root,wood,x,.342,.237,.01,.04,.006)
+  trim(root,wood,x+.014,.323,.237,.033,.01,.006)
+  roof(x,.108,.316,.316,.672,.253,0)
+  const mast=joint(root,'Mast',x,.916,.108)
+  trim(mast,wood,0,.04,0,.012,.08,.012)
+  oval(mast,gold,0,.07,0,.014,.014,.014,8)
+  const flag=joint(root,'Tricolour',x,.972,.108)
+  for(const [i,c] of ['#134ac2','#ffcf1b','#ea2939'].entries()) {
+    part(flag,new T.PlaneGeometry(.16,.32,5,2),c,.08+.16*i,-.16,0)
+  }
+
+  for(const [cx,z,r,h] of [[.424,.136,.112,.477],[-.47,-.183,.092,.426]]) {
+    const rows=[[.121,1,stone],[.25,1,plaster],[.263,1.1,wood],[.279,1,ivory],
+      [h-.046,1,ivory],[h-.021,1.12,wood],[h,1.3,slate],[h+.027,1.24,tile],
+      [h+.061,.93,slate],[h+.215,.17,tile],[h+.239,.115,gold],[h+.25,0,gold]]
+    sewn(root,rows,16,([y,k],a)=>[cx+r*k*sin(a),y,z+r*k*cos(a)],([,,c])=>c)
+    for(let i=0;i<8;i++) {
+      const a=i*PI/4
+      window(cx+r*sin(a),h-.105,z+r*cos(a),.038,.081,a)
+    }
+  }
+  return root
+}
+
+for(const [id,build] of Object.entries({castillo,registan,borobudur,torres,gastown,peles})) await exportModel(id,build)

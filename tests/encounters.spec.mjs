@@ -43,11 +43,13 @@ for (const site of encounters) {
     await expect.poll(async ()=>(await targets()).length,{timeout:20000}).toBe(encounters.length)
     await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
     const landing=JSON.parse(await canvas.getAttribute('data-frame'))
-    if (name==='kiwi'||name==='colosseum') {
+    const country={kiwi:'New Zealand',colosseum:'Italy',gastown:'Canada',peles:'Romania',beaver:'Canada',santa:'Arctic Ocean'}[name]
+    if (country) {
       const places=JSON.parse(await readFile('public/places.json','utf8'))
       const p=new Vector3(0,1,0).applyQuaternion(new Quaternion().fromArray(landing.pose))
       expect(placeAt(places,Math.asin(p.y)*180/Math.PI,Math.atan2(p.x,p.z)*180/Math.PI))
-        .toBe(name==='kiwi'?'New Zealand':'Italy')
+        .toBe(country)
+      expect(placeAt(places,site.lat,site.lon)).toBe(country)
     }
     if ('immersion' in site) expect(landing.swim).toBeGreaterThan(.95)
     else expect(landing.depth).toBe(0)

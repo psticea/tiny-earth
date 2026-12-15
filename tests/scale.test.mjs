@@ -1,18 +1,23 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Quaternion, Vector3 } from 'three'
+import { Box3, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals, earth, homes, landmarks } from '../src/world.ts'
 import { frame, normal } from '../src/travel.ts'
 import { terrain } from '../src/surface.ts'
+import { santaReaction } from '../src/discoveries.ts'
+
+async function loadModel(asset) {
+  const bytes=await readFile(`public/${earth.assets[asset]}`)
+  const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+  return scene
+}
 
 test('all exported encounters are grounded and sized relative to the standing mouse', async () => {
   for (const asset of ['mouse',...landmarks.map(s=>s.name),...animals.map(s=>s.name)]) {
-    const bytes = await readFile(`public/${earth.assets[asset]}`)
-    const { scene } = await new GLTFLoader().parseAsync(
-      bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength), '')
+    const scene=await loadModel(asset)
     const bounds = new Box3().setFromObject(scene,true)
     assert.ok(Math.abs(bounds.min.y) < 1e-5, `${asset} must stand on the ground`)
     const obstacle = landmarks.find(s=>s.name===asset)
@@ -41,6 +46,32 @@ test('all exported encounters are grounded and sized relative to the standing mo
   }
 })
 
+test('Santa stays hidden until the cottage is tapped, faces either approach and waves without restarting below the roof',async()=>{
+  const model=await loadModel('santa')
+  const camera=new PerspectiveCamera()
+  const santa=model.getObjectByName('Santa'), mitten=model.getObjectByName('Mitten')
+  const react=santaReaction(model,camera)
+  const visible=()=>santa.getObjectsByProperty('isMesh',true).some(mesh=>mesh.visible)
+  react(Infinity,0,0,false,0,0)
+  assert.ok(!visible())
+  for(const side of [1,-1]) {
+    camera.position.set(0,4,side*5)
+    react(.6,0,0,false,0,0)
+    assert.ok(visible())
+    assert.ok(santa.getWorldDirection(new Vector3()).z*side>.98)
+    const raised=mitten.rotation.z
+    react(.84,0,0,false,0,0)
+    assert.ok(Math.abs(mitten.rotation.z-raised)>.3)
+    const top=new Box3().setFromObject(santa,true).max.y
+    assert.ok(top>.95)
+    react(0,0,1,false,0,0)
+    assert.ok(visible())
+    assert.ok(Math.abs(new Box3().setFromObject(santa,true).max.y-top)<.001)
+    react(2.1,0,1,false,0,0)
+    assert.ok(!visible())
+  }
+})
+
 test('each city home has separate window glass, a dry footprint and enough clearance',async()=>{
   const {data,info}=await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   const {sample}=terrain(data,info.width,info.height)
@@ -49,8 +80,7 @@ test('each city home has separate window glass, a dry footprint and enough clear
     const file=earth.assets[home.name]
     assert.ok(!models.has(file),`duplicate home ${file}`)
     models.add(file)
-    const bytes=await readFile(`public/${file}`)
-    const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+    const scene=await loadModel(home.name)
     const bounds=new Box3().setFromObject(scene,true)
     assert.ok(Math.abs(bounds.min.y)<1e-5 && Math.abs(bounds.max.y-1)<1e-5,home.city)
     const glass=scene.getObjectByName('Windows')
@@ -76,9 +106,8 @@ test('each city home has separate window glass, a dry footprint and enough clear
 test('coastal sites fit dry land except the seaward edge of the Colosseum', async ()=>{
   const {data,info}=await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   const {sample}=terrain(data,info.width,info.height)
-  for (const site of landmarks.filter(s=>['torres','borobudur','castillo','colosseum'].includes(s.name))) {
-    const bytes=await readFile(`public/${earth.assets[site.name]}`)
-    const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+  for (const site of landmarks.filter(s=>['torres','borobudur','castillo','colosseum','gastown','peles'].includes(s.name))) {
+    const scene=await loadModel(site.name)
     scene.updateMatrixWorld()
     const rotation=frame(site.lat,site.lon,-site.rotation)
     const v=new Vector3()
