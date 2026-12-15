@@ -17,7 +17,10 @@ shows more of the world to either side of the mouse. Steer with either
 translucent corner joystick on touchscreens or the **arrow keys** on PC.
 Tap the ground or water to walk or swim there.
 The coral dot marks your destination until you arrive or take over. The
-view stays steady until you stop and swipe to turn. Tap the Eiffel
+view stays steady until you stop and swipe to turn. On desktop, press
+**Space** to swing the camera behind the mouse and see the path ahead.
+This works while moving or stopped and does not turn on automatic follow.
+Tap the Eiffel
 Tower to light it. Use the globe
 button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
 to rotate Earth without moving the mouse character. Pinch or scroll to zoom.
@@ -63,7 +66,9 @@ The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
 Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
 blossoms follow your location. In the northern forests, watch for a cone
 dropping from a branch. Far to the south, an albatross skims the ocean.
-Sound starts on interaction.
+Sound starts on interaction. Listen for quieter footsteps, slower paddle
+strokes in deep water and occasional crickets in the woods after dusk.
+With stereo sound, animal and landmark responses come from their side of the view.
 
 Choose **English** or **Română** at the top of **Settings**. The controls,
 installation help and place names change immediately, even offline.
@@ -77,8 +82,10 @@ residential style, from a flat-roofed courtyard to a tiled lane house.
 Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torch.
 
 Under **Explore zoom**, choose **Wide** to see more of the journey,
-**Normal** for the default view or **Close** to see small details. The
-setting is independent of pinch and scroll zoom on the globe.
+**Normal** for the default view or **Close** to see small details.
+On a phone, spread two fingers to move one level closer or pinch together
+to move one level wider. Lift and repeat for another step. This updates
+Settings without stopping travel. Globe zoom stays continuous and independent.
 
 Set **Borders** and **Names** separately for **Globe** (both on by default)
 and **Explore** (both off). Zoom in on the globe to see large countries,

@@ -10,8 +10,10 @@ type Actions = {
   explore: (site:Target) => void
   select: (x:number,y:number) => void
   look: (dx:number) => void
+  recenter: () => void
   rotate: (dx:number,dy:number) => void
   zoom: (factor:number) => void
+  stepZoom: (direction:-1|1) => void
 }
 
 export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, journey: Journey, actions: Actions) {
@@ -23,36 +25,59 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   const anchor = new Vector2(), last = new Vector2()
   let gesture: 'stick'|'rotate'|'pinch'|'look'|'moving'|'button'|'ignore' = 'ignore'
   let dragged = false
+  let exploreSpan = 0
   let picked: Target | undefined
 
-  function stop() {
+  function clearGesture() {
     pointers.clear()
-    keys.clear()
     canvas.classList.remove('rotating')
+    gesture='ignore'
+  }
+  function stop() {
+    clearGesture()
+    keys.clear()
     if (activeStick) {
       activeStick.classList.remove('engaged')
       activeStick.querySelector('i')!.style.transform=''
       activeStick=undefined
     }
     journey.steer(0,0)
-    gesture='ignore'
   }
   const horizontal = () => Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
   const vertical = () => Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'))
-  function arrows(e: KeyboardEvent) {
-    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return
+  function keyboard(e: KeyboardEvent) {
     if (e.type==='keydown' && (e.altKey || e.ctrlKey || e.metaKey)) return
+    if (e.code==='Space') {
+      if (e.type!=='keydown' || e.target instanceof HTMLButtonElement || actions.mode()!=='follow') return
+      e.preventDefault()
+      if (!e.repeat && !pointers.size) actions.recenter()
+      return
+    }
+    if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return
     e.preventDefault()
     if (e.type==='keyup') {
       if (!keys.delete(e.key)) return
     } else {
       if (e.repeat || actions.mode()==='transition' || gesture==='stick') return
+      // Steering returns keyboard control to the scene after a Globe or Settings click.
+      if (e.target instanceof HTMLButtonElement && e.target.closest('main > button')) e.target.blur()
       keys.add(e.key)
     }
     if (actions.mode()==='follow') journey.steer(horizontal(),vertical())
   }
-  window.addEventListener('keydown',arrows)
-  window.addEventListener('keyup',arrows)
+  window.addEventListener('keydown',keyboard)
+  window.addEventListener('keyup',keyboard)
+
+  // Both fingers can move in the same frame. Measure their combined change
+  // so a parallel two-finger drag doesn't look like a pinch.
+  function stepPinch() {
+    if (gesture!=='pinch' || !exploreSpan || pointers.size!==2) return
+    const [a,b]=pointers.values()
+    const delta=a.distanceTo(b)-exploreSpan
+    if (Math.abs(delta)<Math.max(16,exploreSpan*.16)) return
+    actions.stepZoom(delta>0 ? 1 : -1)
+    exploreSpan=0
+  }
 
   function update(e: PointerEvent) {
     const point=pointers.get(e.pointerId)
@@ -62,7 +87,8 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       const [a,b]=pointers.values()
       const before=a.distanceTo(b)
       point.set(e.clientX,e.clientY)
-      if (before>4 && a.distanceTo(b)>4) actions.zoom(a.distanceTo(b)/before)
+      const span=a.distanceTo(b)
+      if (actions.mode()==='overview' && before>4 && span>4) actions.zoom(span/before)
       return
     }
     point.set(e.clientX,e.clientY)
@@ -90,8 +116,11 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       const mode=actions.mode()
       if (mode==='transition' || e.button!==0) return
       if (pointers.size) {
-        if (mode!=='overview' || target!==canvas || gesture!=='rotate') return
-        pointers.set(e.pointerId,new Vector2(e.clientX,e.clientY))
+        if (target!==canvas || (gesture!=='rotate' && gesture!=='look' && gesture!=='moving')) return
+        const second=new Vector2(e.clientX,e.clientY)
+        const [first]=pointers.values()
+        exploreSpan=mode==='follow' ? second.distanceTo(first) : 0
+        pointers.set(e.pointerId,second)
         target.setPointerCapture(e.pointerId)
         gesture='pinch'
         return
@@ -122,6 +151,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     target.addEventListener('pointerup',e=>{
       if (!pointers.has(e.pointerId)) return
       update(e)
+      stepPinch()
       pointers.delete(e.pointerId)
       if (pointers.size) return
       const ended=gesture
@@ -135,7 +165,11 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       } else if (!keys.size) actions.select(e.clientX,e.clientY)
     })
     for (const event of ['pointercancel','lostpointercapture'] as const) {
-      target.addEventListener(event,e=>{ if (pointers.has(e.pointerId)) stop() })
+      target.addEventListener(event,e=>{
+        if (!pointers.has(e.pointerId)) return
+        if (gesture==='pinch') clearGesture()
+        else stop()
+      })
     }
   }
   button.addEventListener('click',e=>{ if (e.detail===0) { stop(); actions.toggle() } })
@@ -148,6 +182,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   window.addEventListener('blur',stop)
   window.addEventListener('resize',stop)
   return (dt:number) => {
+    stepPinch()
     if (actions.mode()!=='overview' || !keys.size) return
     const speed=Math.min(canvas.clientWidth,canvas.clientHeight)*.55*dt
     actions.rotate(horizontal()*speed,-vertical()*speed)

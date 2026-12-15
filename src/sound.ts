@@ -5,7 +5,7 @@ import { onLanguageChange, t } from './language.ts'
 
 type State = {
   lat: number, lon: number, depth: number, elevation: number, soft: boolean,
-  river: number, time: number, distance: number, wide: boolean
+  river: number, swim: number, night: number, time: number, distance: number, wide: boolean
 }
 
 const phrases: Record<Region, number[]> = {
@@ -36,26 +36,26 @@ function birds({ note }: Channel, region: Region) {
   if (Math.random() < .5) note(.71, hz*.91, .008, .24, 'flute', .053, hz*1.24, hz*1.31)
 }
 
-function step({ air, note, bubbles }: Channel, { depth, soft, elevation, lat, lon }: State) {
+function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, lat, lon }: State, left:boolean) {
   const pitch = .88 + Math.random()*.24
-  const level = .86 + Math.random()*.22
+  const level = (left ? .81 : .72) + Math.random()*.15
   if (depth > .025) {
-    const swim = Math.min(1, Math.max(0, (depth-.46)/.30))
-    air(0, 815*pitch, (.071-.024*swim)*level, .27+.14*swim, .03+.06*swim, 215+530*swim)
-    air(.034, 1430*pitch, .035-.017*swim, .19+.12*swim, .046, 2600)
-    if (Math.random() < .28) bubbles(.065, 1, .008)
+    // A short splash on entry, then a lower, longer pull through deep water.
+    air(0, (860-350*swim)*pitch, .063*level, .23+.19*swim, .022+.067*swim, 220+120*swim)
+    air(.028+.055*swim, 1260*pitch, (.034-.016*swim)*level, .17+.12*swim, .041, 2080*pitch)
+    if (Math.random() < .32) bubbles(.072+.06*swim, swim>.6 ? 2 : 1, .007)
   } else if (lat < -60 || lat > 67 || (lat > 59 && lon < -12 && lon > -74) || elevation > .4) {
     air(0, 690*pitch, .082*level, .26, .04, 250)
     air(.032, 2100*pitch, .03, .17, .023, 760, 1.7)
   } else if (elevation > .235) {
-    note(0, 221*pitch, .034*level, .105, 'wood', .008, 117)
-    air(0, 1200*pitch, .059, .094, .008, 410)
+    note(0, 221*pitch, .029*level, .13, 'wood', .014, 117)
+    air(0, 1200*pitch, .047*level, .105, .013, 410)
   } else if (soft) {
     air(0, 470*pitch, .078*level, .23, .027, 126)
-    air(.025, 1140*pitch, .042, .22, .044, 2970)
+    air(.025, 1140*pitch, .032*level, .22, .044, 2180)
   } else {
     air(0, 270*pitch, .083*level, .17, .02, 141)
-    air(.007, 2360*pitch, .033, .125, .017, 820)
+    air(.018, 1940*pitch, .026*level, .14, .025, 820)
   }
 }
 
@@ -81,11 +81,11 @@ function scene(context: AudioContext) {
   const wind = breeze(background, 250, 1.1)
   const surf = breeze(background, 490, .64)
   const leaves = breeze(background, 1560, .85)
-  const song = channel(background), bird = channel(background)
+  const song = channel(background), bird = channel(background,true)
   const feet = [channel(background), channel(background), channel(background)]
-  const cues = [channel(master), channel(master)]
+  const cues = [channel(master,true), channel(master,true)]
   // The rig plants a foot a quarter of the way into each .36-unit gait cycle.
-  let cue = 0, heel = 0, stride = .09
+  let cue = 0, heel = 0, stride = .5
   let nextMix = 0, nextSong = 10 + Math.random()*7, nextBird = 1.4 + Math.random()*2
   let region: Region | undefined, inWoods = false, wide = false
 
@@ -99,11 +99,11 @@ function scene(context: AudioContext) {
     nextMix = 0
   }
 
-  function react(name: string, variant: number) {
+  function react(name: string, variant: number, screenX: number) {
     const now = context.currentTime
     cues[cue].fade()
     cue = 1-cue
-    cues[cue].begin()
+    cues[cue].begin(screenX*.55)
     encounter(cues[cue], name, variant)
     background.gain.cancelScheduledValues(now)
     background.gain.setTargetAtTime(.23, now, .035)
@@ -121,20 +121,20 @@ function scene(context: AudioContext) {
         wind(0,250)
         surf(0,490)
         leaves(0,1560)
-        stride = .09
+        stride = .5
       } else nextMix = 0
     }
     if (wide) return
-    stride += state.distance
-    if (stride >= .18) {
-      stride %= .18
+    stride += state.distance/(.18+.15*state.swim)
+    if (stride >= 1) {
+      stride %= 1
       const foot = feet[heel++ % feet.length]
       foot.begin()
-      step(foot, state)
+      step(foot, state, heel%2===1)
     }
     if (now < nextMix) return
     nextMix = now + .12
-    const { lat, lon, depth, elevation, soft, river, time } = state
+    const { lat, lon, depth, elevation, soft, river, time, night } = state
     const place = regionAt(lat, lon, depth, elevation)
     if (region !== place) {
       song.fade(.65)
@@ -145,11 +145,12 @@ function scene(context: AudioContext) {
     const high = Math.min(1, elevation*2.5)
     const gust = .5 + .26*Math.sin(time*.83) + .24*Math.sin(time*1.57)
     const swell = (.5 + .5*Math.sin(time*1.37 + .51*Math.sin(time*.95)))**2
+    const wash = swell*(.72+.28*Math.sin(time*.41)) + .22*(.5+.5*Math.sin(time*2.3+.9))
     const shore = river > 0 ? river*.54 : depth > 0 ? 1-.59*depth :
       soft && elevation < .026 && !polar && place !== 'sahara' ? .65 : 0
     const dry = place === 'sahara' || place === 'savanna'
     wind((.021 + high*.053 + (polar ? .031 : 0))*(.76+gust*.5), 205+high*198+gust*96)
-    surf(shore*(.032+swell*.062), river ? 950+190*gust : 315+460*swell)
+    surf(shore*(.027+wash*.058), river ? 950+190*gust : 315+460*wash)
     leaves((.005 + .019*woods + .009*shore*swell + (dry ? .013*gust : 0))*(gust+.37),
       (dry ? 1810 : 1080)+gust*720)
     if (inWoods && woods < .24) bird.fade(.26)
@@ -160,8 +161,13 @@ function scene(context: AudioContext) {
       nextSong = now + 25 + Math.random()*22
       nextBird = Math.max(nextBird, now+5)
     } else if (inWoods && now >= nextBird) {
-      bird.begin()
-      birds(bird, place)
+      bird.begin(Math.random()-.5)
+      if (night>.55 && !polar && elevation<.3) {
+        const hz=2120+Math.random()*260
+        for (const delay of [0,.105,.21,.62,.725]) {
+          bird.note(delay,hz,.004,.082,'flute',.018,hz*.95,hz*1.04)
+        }
+      } else if (night<=.55) birds(bird, place)
       nextBird = now + 6 + Math.random()*10
       nextSong = Math.max(nextSong, now+2.5)
     }
@@ -242,6 +248,6 @@ export function sound(button: HTMLButtonElement) {
   }
   return {
     update(state: State) { if (!hidden && !muted && context?.state === 'running') mix?.update(state) },
-    react(name: string, variant: number) { if (!hidden && !muted) mix?.react(name,variant) },
+    react(name: string, variant: number, screenX=0) { if (!hidden && !muted) mix?.react(name,variant,screenX) },
   }
 }

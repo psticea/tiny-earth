@@ -222,6 +222,23 @@ async function startGame() {
   }
   const canMove = () => !wide && zoom === 0
   const { move } = journey
+  const origin=new T.Vector2()
+  let remainingTurn=0
+  function recenter() {
+    // Use the travel heading, not a temporary head turn or greeting pose.
+    const heading=move.lengthSq() ? Math.atan2(move.x,-move.y) : animate.heading()
+    remainingTurn=Math.atan2(Math.sin(heading-Math.PI),Math.cos(heading-Math.PI))
+  }
+  function turnBehind(dt:number) {
+    if (!remainingTurn) return
+    const angle=reduced.matches || Math.abs(remainingTurn)<.001
+      ? remainingTurn : T.MathUtils.damp(0,remainingTurn,12,dt)
+    remainingTurn-=angle
+    pose.multiply(inverse.setFromAxisAngle(up,angle)).normalize()
+    // Counter-rotate the rig and held input so the world heading stays fixed.
+    animate.rotateView(angle)
+    move.rotateAround(origin,-angle)
+  }
   function explore(site: Encounter | 'mouse') {
     if (site==='mouse') {
       const greeting=animate.hello()
@@ -233,17 +250,20 @@ async function startGame() {
     }
     const entry=props.sites.get(site)
     if (!entry) return // Models load progressively after the opening scene.
-    audio.react(site.name,props.explore(site))
+    entry.anchor.getWorldPosition(point)
+    animate.lookAt(point)
+    audio.react(site.name,props.explore(site),point.project(camera).x)
     reactionAge=0
-    animate.lookAt(entry.anchor.getWorldPosition(point))
   }
-  const rotateKeys = controls(canvas,button,journey,{
+  const updateControls = controls(canvas,button,journey,{
     mode: () => canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
-    toggle, rotate, select:choose, explore,
+    toggle, rotate, select:choose, explore, recenter,
     hit:(x,y) => animate.hit(camera,canvas,x,y) ? 'mouse' : props.hit(camera,canvas,x,y),
+    stepZoom:options.stepZoom,
     zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
     look:dx=>{
       if (!dx) return
+      remainingTurn=0
       pose.multiply(inverse.setFromAxisAngle(up,dx*Math.PI/canvas.clientWidth)).normalize()
       animate.faceForward()
     },
@@ -271,8 +291,10 @@ async function startGame() {
         samples=sampleTime=0
       }
     }
-    rotateKeys(dt)
+    updateControls(dt)
     const following=canMove()
+    if (following) turnBehind(dt)
+    else remainingTurn=0
     const distance = following ? journey.step(pose,dt,ground.sample) : 0
     position.copy(up).applyQuaternion(pose)
     reactionAge+=dt
@@ -283,7 +305,7 @@ async function startGame() {
     exploreZoom=reduced.matches || Math.abs(lens-exploreZoom)<.001 ? lens : T.MathUtils.damp(exploreZoom,lens,10,dt)
     const t = aim(dt,height)
     if (following && journey.bump) explore(journey.bump)
-    illuminate(options.cycle(),dt,position,t)
+    const night=illuminate(options.cycle(),dt,position,t)
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
       options.globe.borders() ? .83 : 0,t)
     const goal=journey.destination
@@ -306,7 +328,7 @@ async function startGame() {
     const lat=T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(position.y,-1,1)))
     const lon=T.MathUtils.radToDeg(Math.atan2(position.x,position.z))
     names(world.quaternion,t,magnification,options.globe.names(),options.explore.names(),lat,lon)
-    const state={...here,lat,lon,dt,time,distance,wide:wide||zoom>0,wind,lowPower,
+    const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,
       active:reactionAge<2.2,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
     weather?.(state)

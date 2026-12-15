@@ -4,8 +4,8 @@ const messages = {
   options: ['World settings','Setări pentru glob și explorare'],
   overview: ['Globe overview','Vezi globul'],
   play: [
-    'Tap to walk or explore. Swipe while still to look around. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
-    'Atinge ecranul ca să mergi sau să explorezi. Când stai pe loc, glisează ca să privești în jur. Trage de glob ca să îl rotești, apropie sau depărtează două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
+    'Tap to walk or explore. Swipe while still to look around. Press Space to look ahead from behind the mouse. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
+    'Atinge ecranul ca să mergi sau să explorezi. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din spatele șoricicii. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
   ],
   sound: ['Sound','Sunet'],
   unavailable: ['Sound unavailable','Sunet indisponibil'],

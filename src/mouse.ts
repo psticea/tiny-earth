@@ -287,5 +287,13 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     }
     return here
   }
-  return Object.assign(animate,{reset,lookAt,hit,hello,gestures,faceForward(){target=Math.PI}})
+  return Object.assign(animate,{
+    reset,lookAt,hit,hello,gestures,
+    faceForward(){target=Math.PI},
+    heading:()=>target,
+    rotateView(angle:number) {
+      yaw-=angle
+      target-=angle
+    },
+  })
 }

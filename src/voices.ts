@@ -8,7 +8,7 @@ const harmonics = {
 type Color = keyof typeof harmonics
 type Slot = { envelope: GainNode, filter?: BiquadFilterNode, source?: AudioScheduledSourceNode }
 
-export function instruments(context: AudioContext) {
+export function instruments(context: BaseAudioContext) {
   const noise = context.createBuffer(1, 96000, 24000)
   const samples = noise.getChannelData(0)
   for (let i = 0; i < samples.length; i++) samples[i] = Math.random()*2 - 1
@@ -35,9 +35,11 @@ export function instruments(context: AudioContext) {
 
   // A channel holds one gesture or phrase. Reuse its strip and envelopes;
   // Web Audio requires a fresh source for each scheduled attack.
-  function channel(output: AudioNode) {
+  function channel(output: AudioNode, spatial=false) {
     const strip = context.createGain()
-    strip.connect(output)
+    const panner=spatial && context.createStereoPanner?.()
+    if (panner) strip.connect(panner).connect(output)
+    else strip.connect(output)
     const slots: Slot[] = []
     let start = 0, index = 0
     function fade(seconds = .06) {
@@ -45,8 +47,9 @@ export function instruments(context: AudioContext) {
       strip.gain.setTargetAtTime(0, now, seconds/5)
       for (const slot of slots) slot.source?.stop(now + seconds)
     }
-    function begin() {
+    function begin(pan=0) {
       start = context.currentTime
+      if (panner) panner.pan.setValueAtTime(Math.max(-.55,Math.min(.55,pan)),start)
       index = 0
       for (const slot of slots) {
         slot.source?.stop()
