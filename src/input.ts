@@ -14,8 +14,9 @@ type Actions = {
 }
 
 export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, journey: Journey, actions: Actions) {
-  const stick = document.querySelector<HTMLElement>('#stick')!
-  const knob = stick.querySelector('i')!
+  const sticks = document.querySelectorAll<HTMLElement>('.stick')
+  let activeStick: HTMLElement | undefined
+  const offset = new Vector2()
   const keys = new Set<string>()
   const pointers = new Map<number,Vector2>()
   const anchor = new Vector2(), last = new Vector2()
@@ -27,7 +28,11 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     pointers.clear()
     keys.clear()
     canvas.classList.remove('rotating')
-    knob.style.transform = ''
+    if (activeStick) {
+      activeStick.classList.remove('engaged')
+      activeStick.querySelector('i')!.style.transform=''
+      activeStick=undefined
+    }
     journey.steer(0,0)
     gesture='ignore'
   }
@@ -60,11 +65,15 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       return
     }
     point.set(e.clientX,e.clientY)
-    if (gesture==='stick') {
-      const offset=point.clone().sub(anchor).divideScalar(stick.clientWidth*.36).clampLength(0,1)
+    if (activeStick) {
+      const width=activeStick.clientWidth
+      offset.copy(point).sub(anchor).divideScalar(width*.4).clampLength(0,1)
       if (offset.length()<.12) offset.set(0,0)
-      journey.steer(offset.x,-offset.y)
-      knob.style.transform=`translate(${offset.x*stick.clientWidth*.33}px,${offset.y*stick.clientWidth*.33}px)`
+      const speed=offset.length()
+      // More thumb travel for small adjustments beside an encounter.
+      const response=.45+.55*speed
+      journey.steer(offset.x*response, -offset.y*response)
+      activeStick.querySelector('i')!.style.transform=`translate(${offset.x*width*.32}px,${offset.y*width*.32}px)`
       return
     }
     if (point.distanceTo(anchor)>7) dragged=true
@@ -75,7 +84,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     } else if (gesture==='look' && !journey.moving) actions.look(point.x-last.x)
     last.copy(point)
   }
-  for (const target of [canvas,button,stick] as HTMLElement[]) {
+  for (const target of [canvas,button,...sticks] as HTMLElement[]) {
     target.addEventListener('pointerdown',e=>{
       const mode=actions.mode()
       if (mode==='transition' || e.button!==0) return
@@ -94,9 +103,11 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       dragged=false
       picked=undefined
       if (target===button) gesture='button'
-      else if (target===stick) {
+      else if (target.classList.contains('stick')) {
         keys.clear()
-        const rect=stick.getBoundingClientRect()
+        activeStick=target
+        activeStick.classList.add('engaged')
+        const rect=target.getBoundingClientRect()
         anchor.set(rect.left+rect.width/2,rect.top+rect.height/2)
         gesture='stick'
         update(e)

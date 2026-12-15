@@ -1,21 +1,22 @@
 import { newTrees } from './groves.ts'
 
 export const landmarks = [
-  { name: 'tower', lat: 48.8584, lon: 2.2945, rotation: 45, clearance: .48 },
-  { name: 'giza', lat: 29.5, lon: 29, rotation: 15, clearance: .68, width:.59, depth:.59 },
-  { name: 'wall', lat: 41.2, lon: 117.2, rotation: -12, clearance: 1.08 },
-  { name: 'niagara', lat: 44.5, lon: -81.5, rotation: 22, clearance: .67, width:.55, depth:.55 },
-  { name: 'machu', lat: -13, lon: -71.9, rotation: -50, clearance: .84, width: .71, depth: .59 },
-  { name: 'sydney', lat: -33.86, lon: 151.2, rotation: 23, clearance: 1.1 },
-  { name:'taj', lat:27.17, lon:78.04, rotation:-12, clearance:.99 },
-  { name:'liberty', lat:40.55, lon:-73.8, rotation:24, clearance:.51, width:.7, depth:.7 },
-  { name:'fuji', lat:35.36, lon:138.73, rotation:8, clearance:.86, width:.84, depth:.84 },
-  { name:'colosseum', lat:41.89, lon:12.49, rotation:-23, clearance:.8 },
-  { name:'bridge', lat:37.82, lon:-122.48, rotation:18, clearance:1.02 },
-  { name:'sugarloaf', lat:-22.95, lon:-43.16, rotation:-12, clearance:.96 },
-  { name:'victoria', lat:-16.65, lon:28.25, rotation:12, clearance:.55, width:.61, depth:.61 },
-  { name:'petra', lat:30.6, lon:37.4, rotation:15, clearance:.56, width:.63, depth:.63 },
-  { name:'uluru', lat:-25.34, lon:131.03, rotation:-23, clearance:1.04 },
+  // GLBs are normalized to unit height. Broad, dense silhouettes sit lower.
+  { name:'tower', lat:48.8584, lon:2.2945, rotation:45, clearance:.48, width:1, rise:1, depth:1 },
+  { name:'giza', lat:29.5, lon:29, rotation:15, clearance:.65, width:.56, rise:.55, depth:.56 },
+  { name:'wall', lat:41.2, lon:117.2, rotation:-12, clearance:.73, width:.68, rise:.51, depth:.58 },
+  { name:'niagara', lat:44.5, lon:-81.5, rotation:22, clearance:.67, width:.55, rise:.52, depth:.55 },
+  { name:'machu', lat:-13, lon:-71.9, rotation:-50, clearance:.66, width:.60, rise:.56, depth:.52 },
+  { name:'sydney', lat:-33.86, lon:151.2, rotation:23, clearance:.73, width:.61, rise:.54, depth:.54 },
+  { name:'taj', lat:27.17, lon:78.04, rotation:-12, clearance:.68, width:.63, rise:.61, depth:.57 },
+  { name:'liberty', lat:40.55, lon:-73.8, rotation:24, clearance:.49, width:.66, rise:.82, depth:.66 },
+  { name:'fuji', lat:35.36, lon:138.73, rotation:8, clearance:.67, width:.61, rise:.55, depth:.57 },
+  { name:'colosseum', lat:41.89, lon:12.49, rotation:-23, clearance:.64, width:.74, rise:.5, depth:.66 },
+  { name:'bridge', lat:37.82, lon:-122.48, rotation:18, clearance:.8, width:.76, rise:.55, depth:.62 },
+  { name:'sugarloaf', lat:-22.95, lon:-43.16, rotation:-12, clearance:.67, width:.63, rise:.59, depth:.61 },
+  { name:'victoria', lat:-16.65, lon:28.25, rotation:12, clearance:.59, width:.61, rise:.49, depth:.61 },
+  { name:'petra', lat:30.6, lon:37.4, rotation:15, clearance:.55, width:.63, rise:.57, depth:.63 },
+  { name:'uluru', lat:-25.34, lon:131.03, rotation:-23, clearance:.70, width:.61, rise:.43, depth:.57 },
 ] as const
 
 // Half-width and rear/front reach in model heights. Include the trunk,
@@ -126,6 +127,6 @@ export const earth = {
     [38,-91,.1], [35,-82,.095], [48,-112,.11], [51,-100,.08],
     [-25,-52,.09], [-29,-54,.115], [-3,34,.11], [7,38,.085],
     [29,107,.12], [33,113,.09], [42.8,129.9,.11], [-35,143,.095], [-28,149,.105],
-    [39,-121,.10], [8,-66,.09], [-30,27,.11], [56,51,.085], [20,76,.095], [-33,116.8,.09],
+    [39,-116.8,.10], [8,-66,.09], [-30,27,.11], [56,51,.085], [20,76,.095], [-33,116.8,.09],
   ] as const,
 }

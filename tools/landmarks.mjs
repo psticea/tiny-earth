@@ -167,44 +167,91 @@ function wall() {
 
 function niagara() {
   const root=joint(null,'Niagara')
-  const froth='#fff9e5'
-  bank(root,0,0,.729,.515,[[0,0,'#495259'],[0,.894,'#526766'],[.053,.99,'#58888d'],
-    [.086,1,'#50b9bf'],[.12,.933,'#72d7d3'],[.125,.53,'#3697b6'],[.126,0,'#377693']],.59,.022)
-  for(const s of [-1,1]) for(let i=0;i<4;i++) {
-    const x=s*(.56+.025*sin(2*i+s)), z=-.289+i*.184, h=.954-Math.max(0,i-1)**2*.104+.018*s*cos(i)
-    bank(root,x,z,.137,.193,[[.09,1,'#4d5865'],[.23,.98,'#606479'],[h-.165,.92,'#93847d'],
-      [h-.138,1,'#695d64'],[h-.079,.985,'#968679'],[h-.071,.988,'#755e58'],
-      [h-.028,1,'#689243'],[h,.836,'#a5ba51'],[h+.017,0,'#bed367']],.61,.07)
+  const strata = '#555569', shale = '#747182', wet = '#38485a', moss = '#749c41'
+  const smooth = T.MathUtils.smoothstep
+  // Sweep two different escarpments down to the gravel, rather than enclosing the pool.
+  const section = [[.304,0,wet],[.316,.32,wet],[.327,.66,strata],[.316,.86,shale],
+    [.33,.92,'#858276'],[.352,.969,moss],[.393,1,'#adbf55'],[.465,.978,'#93ad48'],
+    [.492,.939,'#658137'],[.503,.891,'#7f7e6e'],[.489,.836,strata],[.494,.763,'#484352'],
+    [.539,.738,'#9d9a7b'],[.55,.703,shale],[.535,.608,strata],[.546,.568,wet],
+    [.597,.551,'#87904e'],[.613,.504,'#756e69'],[.594,.42,strata],[.636,.36,'#888578'],
+    [.625,.254,strata],[.663,.216,moss],[.68,.178,'#66666a'],[.69,0,wet]]
+  for(const side of [-1,1]) {
+    const rim = (t,[x,y])=>{
+      const z = -.489+.963*t
+      const erosion = sin(z*17+side*2)+.54*cos(31*z+side)+.39*sin(55*z+8*y)
+      const shoulder = smooth(x,.4,.7)
+      const ledge = .872+.034*erosion-.037*side+.018*sin(13*x+4*z)
+      const toe = smooth(z+.09*shoulder,.112+side*.037,.464+side*.02)
+      const height = ledge*(1-toe)+.053*toe
+      return [side*(x+.015*erosion+.017*sin(10*z+side*3)-shoulder*(.007+.115*toe)),
+        height*y,z+.022*sin(10*x+side*2+z*7)*sin(PI*t)]
+    }
+    const rows = steps(32)
+    patch(root,side<0 ? rows.reverse() : rows,section,rim,
+      (t,[x,,c])=>blend(c,'#343749',.13+.113*sin(22*t+side+x*6)))
+    for(const t of [0,1]) {
+      const contour=section.map(row=>{
+        const [x,y] = rim(t,row)
+        return new T.Vector2(t ? x : -x,y)
+      })
+      const end=new T.ShapeGeometry(new T.Shape(contour))
+      part(root,end,strata,0,0,rim(t,section[0])[2]).rotation.y=t ? 0 : PI
+    }
   }
-  // The curtain folds inward around the horseshoe, from green river to pale spray.
-  const flow = [[.153,.119,'#77c9df'],[.255,.066,'#a3edf1'],[.42,.036,'#70cfd8'],
-    [.676,.032,'#76d6dc'],[.839,.024,'#c5f7ef'],[.913,.003,'#abf1ef'],
-    [.946,-.037,'#bafaf0'],[.958,-.092,'#74dad4']]
-  const spillway = [...flow,[.953,-.15,'#58c4c2'],...flow.slice().reverse().map(([y,d,c])=>[y,-.34-d,c])]
-  const cascade = (u,[y,d])=>{
-    const a=(2*u-1)*1.31
-    const ripple=.012*sin(61*u)+.008*sin(122*u+y)
-    const front = [(.511-d*.22)*sin(a),y+.006*cos(41*u),.366-.308*cos(a)+d+ripple]
-    return d>=-.092 ? front : [.531*sin(a),y-.012+.008*cos(26*u),d+.093+ripple*1.4]
+  // The back of the ledge is buried by the upstream terrain, not a second waterfall.
+  patch(root,steps(26).reverse(),[[0,wet],[.22,strata],[.29,shale],[.37,wet],
+    [.56,strata],[.68,shale],[.744,'#438499'],[.795,'#70c6cc'],[.8,'#55b6bf']],(u,[y])=>
+    [.72*(u-.5),y,-.47+.021*sin(9*u+3*y)*sin(y*PI/.8)],(u,[,c])=>c)
+
+  function outcrop(x,z,w,d,h,grass) {
+    const top = grass ? moss : '#918e86', lean = -.21*w*Math.sign(x)
+    const seam = h*(.41+.115*cos(23*z))
+    bank(root,x,z,w,d,[[0,1,wet],[seam*.74,.933,strata],[seam*.81,.965,shale],
+      [seam,.871,'#484253'],[seam+.072*h,.978,'#8c837c'],[h*.711,.867,strata,lean*.34],
+      [h*.763,.816,'#454657',lean*.39],[h*.802,.877,shale,lean*.52],
+      [h*.86,.83,top,lean*.72],[h*.924,.729,grass?'#99b74c':'#868487',lean],
+      [h*.99,.366,top,lean],[h,0,top,lean]],.84,.068)
   }
-  patch(root,steps(64),spillway,cascade,(u,[y,,c])=>blend(c,'#267fa6',
-    .34*(1-y*.61)*(.9+sin(61*u+.7)+.49*sin(142*u+y*4))))
+  for (const row of [[-.53,-.262,.133,.175,1,true],[.537,-.083,.153,.175,.932,true],
+    [-.531,.099,.161,.153,.706,true],[.516,.219,.145,.145,.46,true],
+    [-.44,.313,.118,.12,.351,true],[-.564,.29,.122,.097,.224,false],
+    [.398,.373,.095,.101,.164,false],[-.331,.404,.086,.069,.091,false],
+    [.308,.422,.045,.043,.057,false]]) outcrop(...row)
+
+  // One continuous ribbon: outlet, plunge pool, accelerating fall, rounded lip, inlet.
+  const brink = u=>-.02+.214*u*u+.011*sin(8*u)
+  const fall = (u,f)=>[u*(.393-.043*f),.768-.735*f*f,
+    brink(u)+.119*f+.009*sin(37*u+2*f)+.005*sin(69*u-f)]
+  // Keep the motion paths in the same coordinates as the folds of the curtain.
+  root.userData.streams=steps(15).map(t=>steps(6).map(f=>
+    fall((t-.5)*1.65,f).map(c=>Number(c.toFixed(4)))))
+  const curtain = steps(12).reverse().map(f=>[f,blend('#cdf8eb','#68d3da',sin(PI*f))])
+  const flow = [[.5,'#55b6bf'],[.455,'#5bc6c9'],[.369,'#429fb7'],[.306,'#65cdd3'],
+    ...curtain,[-.018,'#b1eee9'],[-.064,'#78ddd6'],[-.189,'#4cbbc2'],[-.47,'#55b6bf']]
+  function water(u,row) {
+    const [v] = row
+    if (row===flow[0] || row===flow.at(-1)) return [.36*u,v>0 ? .025 : .8,v]
+    if (curtain.includes(row)) return fall(u,v)
+    if (v>0) return [.376*u,.025+(v<.31 ? .006 : 0),v+.116*u*u*(.5-v)/.194]
+    const t = (v+.47)/.47
+    return [(.36+.033*t)*u,.8-.016*t**7+.004*sin(36*u)*t,v+brink(u)*t]
+  }
+  patch(root,steps(64).map(t=>t*2-1),flow,water,(u,[,c])=>
+    blend(c,'#207da2',.145*(1+sin(37*u)+.52*cos(71*u))*(1-abs(u)**4)+.12*abs(u)))
+  for(let i=0;i<13;i++) {
+    const u=(i-6)*.149+.03*sin(i)
+    const path = steps(8).map(t=>{
+      const [x,y,z] = fall(u,t*(.23+.17*(1+sin(7*i))))
+      return [x,y,z+.004]
+    })
+    cord(root,i%3 ? '#a8e9e4' : '#f0fff8',.0045+.002*cos(2*i),path,9)
+  }
   for(let i=0;i<17;i++) {
-    const u=(i+.44+.234*cos(7*i))/17
-    const thread = flow.slice(1+i%4,8).map(([y,d])=>cascade(u,[y,d+.01]))
-    cord(root,i%3===0 ? '#ebfffa' : '#b7eeed',.007+.005*cos(3*i),thread,9)
-  }
-  for(let i=0;i<20;i++) {
-    const [x,,z] = cascade(i/19,[.2,.097])
-    const r=.059+.026*(1+sin(i*4.2))
-    oval(root,i%2 ? '#c2edef' : froth,x,.166+.03*sin(2*i),z,r,r*1.3,r,9)
-    oval(root,'#ebffff',x,.137,z+.042,r*.91,r*.4,r*.67,8)
-    oval(root,i%2 ? '#b5ebee' : froth,x,.166+.043*sin(3*i),-.351,r,r*1.1,r,8)
-    if (i%3===0) oval(root,froth,x,.27+r,z+.032,.019,.03,.019,7)
-  }
-  for(let i=0;i<3;i++) {
-    const z=.315+i*.053
-    cord(root,'#b6ebe2',.009,[[-.24,.125,z+.051],[0,.128,z],[.22,.125,z+.04]],9)
+    const u=(i-8)/9, [x,y,z]=fall(u,1)
+    const r=.042+.014*(1+sin(i*4.2))-.017*abs(u)
+    oval(root,i%2 ? '#b9e5ea' : '#e5fbf7',x,y+.03,z+.009,r,.86*r,r*1.2,9)
+    oval(root,'#f1fffa',x+.012,y+.009,z+.057,r*.794,r*.43,r*.9,8)
   }
   return root
 }

@@ -1,5 +1,7 @@
 import * as T from 'three'
 import { earth } from './world.ts'
+import { shapeLandscape } from './landscape.ts'
+import { materialShader } from './materials.ts'
 
 const { radius } = earth
 const { smoothstep, clamp } = T.MathUtils
@@ -31,8 +33,10 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
     }
   }
   if (!peak) throw new Error('Empty terrain height map')
+  for (let k = 0; k < heights.length; k++) heights[k] *= earth.summit / peak
+  const groundCover=shapeLandscape(heights,columns,rows)
+  geometry.setAttribute('groundCover',new T.BufferAttribute(groundCover,3))
   for (let k = 0; k < heights.length; k++) {
-    heights[k] *= earth.summit / peak
     vertex.fromBufferAttribute(positions, k).multiplyScalar(radius + heights[k])
     positions.setXYZ(k, vertex.x, vertex.y, vertex.z)
   }
@@ -57,10 +61,13 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
     const j = Math.min(rows - 1, Math.floor(v * rows))
     const x = u * columns - i, y = v * rows - j
     const k = j * (columns + 1) + i
-    const elevation = (1 - Math.max(x,y)) * heights[k] + Math.min(x,y) * heights[k+columns+2]
-      + Math.abs(x-y) * heights[k + (x > y ? 1 : columns+1)]
-    const shore = channel(u, v, 0)
-    const river = smoothstep(1-channel(u,v,3), .16, .44)
+    const a=1-Math.max(x,y), b=Math.min(x,y), c=Math.abs(x-y)
+    const next=k+columns+2, mid=k+(x>y?1:columns+1)
+    const elevation = a*heights[k]+b*heights[next]+c*heights[mid]
+    const channelMask=a*groundCover[3*k]+b*groundCover[3*next]+c*groundCover[3*mid]
+    const dry=a*groundCover[3*k+1]+b*groundCover[3*next+1]+c*groundCover[3*mid+1]
+    const shore = Math.max(channel(u,v,0),dry)
+    const river = Math.max(smoothstep(channelMask,.24,.68),smoothstep(1-channel(u,v,3), .16, .44))
     const depth = Math.max(.15 * river, 1 - shore * 2.55)
     return {
       elevation,
@@ -85,16 +92,25 @@ export async function surface() {
   const vertex = new T.Vector3()
 
   const time = { value: 0 }
+  const brushMap={value:new T.Texture()}
+  async function loadMaterials() {
+    const brush=await new T.TextureLoader().loadAsync('materials.webp')
+    brush.wrapS=brush.wrapT=T.RepeatWrapping
+    brushMap.value=brush
+  }
   const material = new T.ShaderMaterial({
     lights: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>
+      attribute vec3 groundCover;
+      varying vec3 contact;
       varying vec2 st;
       varying vec3 p, n, eye;
       void main() {
         st = uv;
+        contact = groundCover;
         p = position;
         n = mat3(modelMatrix) * normal;
         vec3 transformedNormal = normalMatrix * normal;
@@ -109,6 +125,7 @@ export async function surface() {
       #include <shadowmap_pars_fragment>
       uniform bool receiveShadow;
       #include <shadowmask_pars_fragment>
+      varying vec3 contact;
       varying vec2 st;
       varying vec3 p, n, eye;
       uniform sampler2D atlas;
@@ -125,8 +142,11 @@ export async function surface() {
         return mix(mix(mix(hash(a),hash(a+s.xyy),b.x),mix(hash(a+s.yxy),hash(a+s.xxy),b.x),b.y),
           mix(mix(hash(a+s.yyx),hash(a+s.xyx),b.x),mix(hash(a+s.yxx),hash(a+s.xxx),b.x),b.y),b.z);
       }
+      ${materialShader}
       void main() {
         vec4 map = texture2D(atlas,st);
+        map.r=max(map.r,contact.g);
+        map.a=min(map.a,1.-.5*contact.r);
         float pigment = noise(p*3.7);
         float detail = 1.-smoothstep(.014,.065,length(fwidth(p)));
         float tooth = (noise(p*32.)-.5)*detail;
@@ -142,37 +162,41 @@ export async function surface() {
         float grass = 1.-smoothstep(.51,1.16,length(savanna)+.23*(pigment-.5));
         float breeze = sin(dot(p,vec3(17.,2.,8.))+time*1.6+pigment*9.);
         land = mix(land,vec3(.855,.727,.35)+.07*(pigment-.5)+.024*breeze,grass*.79);
-        land = mix(land, vec3(.61,.57,.64),smoothstep(.205,.345,altitude));
+        land = mix(land, vec3(.61,.57,.64),smoothstep(.205,.345,altitude)*(1.-.77*contact.b));
         float ice = max(smoothstep(.36,.445,altitude+.045*tooth), smoothstep(.91,.98,abs(normalize(p).y)));
         ice = max(ice,1.-smoothstep(-.87,-.84,normalize(p).y));
         ice = max(ice,smoothstep(.87,.96,map.b));
+        ice *= 1.-contact.b;
         land = mix(land,vec3(.99,.975,.91),ice);
         float beach = 1.-smoothstep(.44,.79,coast);
         float sand = max(beach,smoothstep(.37,.5,map.b)*(1.-smoothstep(.65,.76,map.b)))
           * (1.-ice) * (1.-smoothstep(.20,.33,altitude));
         float wind = dot(p,vec3(6.,23.,-11.))+pigment*4.5;
         float ridges = sin(wind+.52*sin(wind))+.29*sin(wind*2.+tooth);
-        float fleck = hash(floor(p*81.));
-        float fine = 1.-smoothstep(.008,.022,length(fwidth(p)));
         vec3 sandColor = mix(vec3(.91,.70,.45),vec3(1.,.89,.66),smoothstep(.44,.66,coast));
         land = mix(land,mix(sandColor,vec3(.77,.92,1.),ice),beach);
         land += .055*(pigment-.5)+.032*tooth;
-        land += sand*(.060*ridges*detail+.082*(fleck-.5)*fine+.07*tooth)*vec3(.55,.87,1.);
-        land += vec3(1.,.87,.51)*.13*smoothstep(.974,1.,fleck)*fine*sand;
+        land += sand*(.04*ridges*detail+.046*tooth)*vec3(.55,.87,1.);
         float wave = sin(dot(p,vec3(11.,18.,22.))+time*1.2+pigment*12.);
         vec3 sea = mix(vec3(.48,.85,.83),vec3(.12,.64,.73),smoothstep(0.,.39,depth));
         sea = mix(sea,vec3(.075,.355,.595),smoothstep(.31,1.,depth));
         sea += .015*wave*detail + .067*(pigment-.5);
-        sea += .22*detail*smoothstep(.91,1.,wave)*smoothstep(.64,.78,pigment+tooth*.16);
+        sea += .10*detail*smoothstep(.91,1.,wave)*smoothstep(.64,.78,pigment+tooth*.16);
         float foam = 1.-smoothstep(.0,.045,abs(coast-.372-.012*wave));
-        sea = mix(sea,vec3(.99,1.,.96),foam*.76*detail);
+        sea = mix(sea,vec3(.99,1.,.96),foam*.35*detail);
         float bank = 1.-map.a;
         float current = sin(time*2.3+pigment*5.+dot(p,vec3(-16.,-23.,12.)));
         vec3 stream = mix(vec3(.37,.83,.77),vec3(.055,.55,.68),smoothstep(.16,.47,bank));
         stream += .135*smoothstep(.81,1.,current)*detail*(.5+tooth);
         land = mix(land,vec3(.44,.68,.38),.72*smoothstep(.006,.095,bank));
         land = mix(land,stream,smoothstep(.13,.25,bank));
+        float gorge = smoothstep(.035,.31,contact.r);
+        land = mix(land,vec3(.33,.55,.26),.69*gorge*(1.-smoothstep(.27,.57,contact.r)));
+        vec3 channel = mix(vec3(.36,.79,.75),vec3(.105,.56,.65),smoothstep(.27,.97,contact.r));
+        channel += .025*current*detail+.067*(pigment-.5);
+        land = mix(land,channel,smoothstep(.28,.54,contact.r));
         vec3 col = mix(sea,land,smoothstep(.38,.43,coast));
+        col=paintedSurface(col,p,map,altitude,detail,sand,ice,time,bank);
         vec3 norm = normalize(mix(n,normalize(cameraPosition-eye),smoothstep(.993,.999,abs(normalize(p).y))));
         float light = dot(norm,normalize(vec3(-.62,.84,.25)));
         col *= mix(vec3(.54,.62,.76),vec3(1.08,1.04,.99),smoothstep(-.35,1.,light));
@@ -199,7 +223,7 @@ export async function surface() {
         for (let i = start; i < start+span*count; i++) indices.push(index.getX(i))
       }
       const tile = new T.BufferGeometry()
-      for (const key of ['position','uv','normal']) tile.setAttribute(key,geometry.attributes[key])
+      for (const key of ['position','uv','normal','groundCover']) tile.setAttribute(key,geometry.attributes[key])
       tile.setIndex(indices)
       const center = new T.Vector3().fromBufferAttribute(positions,(row+span/2)*(columns+1)+col+span/2)
       let size = 0
@@ -229,7 +253,7 @@ export async function surface() {
       piece.receiveShadow = !wide && !lowPower
     }
   }
-  return { mesh, sample, time, cull }
+  return { mesh, sample, time, cull, loadMaterials }
 }
 
 export type Surface = Awaited<ReturnType<typeof surface>>

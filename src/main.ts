@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { Journey, frame, jump } from './travel.ts'
+import { Journey, frame, jump, normal } from './travel.ts'
 import { animals, earth, encounterId, encounters, landmarks, type Encounter, type ModelName } from './world.ts'
 import { controls } from './input.ts'
 import { surface } from './surface.ts'
@@ -125,20 +125,38 @@ async function startGame() {
   const props = populate(world,ground,tower,oak)
   let detail: ReturnType<typeof import('./understory.ts').addUnderstory> | undefined
   function approach(site: Encounter) {
-    const offset = 'clearance' in site ? 1.48 : 1.02
+    const offset = 'clearance' in site ? Math.max(1.12,site.clearance+.58) : 1.02
     const ocean=site.name==='dolphin'||site.name==='turtle'
-    const back = new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,.38).normalize(),offset/radius)
-    // Prefer a frontal approach, but don't put a land visitor offshore.
-    for (const bearing of [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]) {
-      pose.copy(frame(site.lat,site.lon,bearing)).multiply(back)
-      jump(pose,point.copy(up).applyQuaternion(pose))
-      const landing=ground.sample(point.copy(up).applyQuaternion(pose))
-      if (ocean ? landing.swim>.95 : !landing.depth) break
+    const axis=new T.Vector3(1,0,.38).normalize()
+    const candidate=new T.Quaternion()
+    const back=new T.Quaternion()
+    // Islands can have no dry approach at the preferred distance.
+    for (const distance of [offset,1.36,1.53,1.76,.94]) {
+      back.setFromAxisAngle(axis,distance/radius)
+      for (const bearing of [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]) {
+        candidate.copy(frame(site.lat,site.lon,bearing)).multiply(back)
+        const landing=ground.sample(point.copy(up).applyQuaternion(candidate))
+        if (ocean ? landing.swim<=.95 : landing.depth>0) continue
+        const clear=encounters.every(other=>other===site ||
+          point.angleTo(normal(other.lat,other.lon))*radius>.76)
+        if (!clear) continue
+        const safe = candidate.clone()
+        jump(safe,point)
+        if (candidate.angleTo(safe)>.0001) continue
+        pose.copy(safe)
+        return
+      }
     }
+    console.warn(`No clear approach for ${encounterId(site)}`)
   }
   if (import.meta.env.DEV && check) {
     const destination = encounters.find(s => encounterId(s) === check)
     if (destination) approach(destination)
+    const bearing=Number(new URLSearchParams(location.search).get('bearing'))
+    if (destination && bearing) {
+      pose.copy(frame(destination.lat,destination.lon,bearing))
+      pose.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),1.65/radius))
+    }
     if (check === 'amazon') pose.copy(frame(-3.871856,-63.653809,95))
     if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
     const regions:Record<string,[number,number]> = {
@@ -301,7 +319,7 @@ async function startGame() {
       }
     }
   }
-  await Promise.all([populateNext(),populateNext(),populateNext()])
+  await Promise.all([populateNext(),populateNext(),populateNext(),ground.loadMaterials()])
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline installation unavailable',error))
   }

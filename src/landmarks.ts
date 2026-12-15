@@ -80,9 +80,9 @@ function lanterns(model: T.Group): Reaction {
       const {x,y,z} = anchors[i].position
       const age = elapsed-Math.floor(i/2)*.174
       const pulse = smoothstep(age,0,.125)*(1-smoothstep(age,.47,.95))
-      const r = .048*pulse
+      const r = .035*pulse
       lights.place(i,x,y,z,r,r*1.17,r)
-      glow.place(i,x,y,z,2.66*r)
+      glow.place(i,x,y,z,2.2*r)
     }
   }
 }
@@ -105,36 +105,93 @@ function faceCamera(parent: T.Group, mesh: T.Mesh, lift: number) {
 }
 
 function rainbow(model: T.Group): Reaction {
-  const stream=particles(model,18,new T.MeshBasicMaterial({color:0xc5ffff,transparent:true,opacity:.56}))
+  const paths = model.getObjectByName('Niagara')!.userData.streams as number[][][]
+  const currents = paths.map(path=>new T.CatmullRomCurve3(path.map(p=>new T.Vector3(...p))))
+  const stream = particles(model,currents.length+4,new T.MeshBasicMaterial({
+    color:0xecfffc,transparent:true,opacity:.72,depthWrite:false,
+  }))
+  const spray = particles(model,18,new T.MeshBasicMaterial({color:'#e6ffff'}))
+  const mist = particles(model,10,new T.ShaderMaterial({
+    transparent:true,depthWrite:false,
+    vertexShader:`varying float haze;
+      void main(){
+        haze=max(0.,normalize(normalMatrix*normal).z);
+        gl_Position=projectionMatrix*modelViewMatrix*instanceMatrix*vec4(position,1.);
+      }`,
+    fragmentShader:`varying float haze;
+      void main(){gl_FragColor=vec4(.87,1.,1.,.49*haze*haze);}`,
+  }),12)
+  const ripples = Array.from({length:2},()=>{
+    const shape = new T.RingGeometry(.915,1,32,1,PI,PI).rotateX(-PI/2)
+    const ring = new T.Mesh(shape,new T.MeshBasicMaterial({color:'#d8fffa',transparent:true,depthWrite:false}))
+    ring.position.set(0,.036,.125)
+    ring.raycast = () => {}
+    model.add(ring)
+    return ring
+  })
   const colors = ['#a378eb','#71a4fc','#65e6ce','#ffe882','#ffac59','#ff7369']
   const bands = new T.RingGeometry(.35,.512,48,colors.length-1,0,PI)
   const tint = new T.BufferAttribute(new Float32Array(bands.attributes.position.count*4),4)
   for (let i=0;i<tint.count;i++) {
-    const c = new T.Color(colors[Math.floor(i/49)])
-    tint.setXYZW(i,c.r,c.g,c.b,smoothstep(Math.min(i%49,48-i%49),0,6))
+    const band = Math.floor(i/49)
+    const c = new T.Color(colors[band])
+    const soft = band===0 || band===colors.length-1 ? .2 : 1
+    tint.setXYZW(i,c.r,c.g,c.b,soft*smoothstep(Math.min(i%49,48-i%49),0,6))
   }
   bands.setAttribute('color',tint)
   const arc = new T.Mesh(bands,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}))
-  faceCamera(model,arc,.76)
-  const spray = particles(model,24,new T.MeshBasicMaterial({color:'#e6ffff'}))
+  faceCamera(model,arc,.49)
+  const drop = new T.Object3D()
+  const tangent = new T.Vector3()
+  const up = new T.Vector3(0,1,0)
+  let previous=Infinity, carry=0, pulse=0
   return (elapsed,time) => {
+    if (elapsed<previous) carry=pulse
+    previous=elapsed
+    pulse=(carry+(1-carry)*smoothstep(elapsed,0,.48))*(1-smoothstep(elapsed,1.37,2))
     stream.show(true)
-    for(let i=0;i<18;i++){
-      const f=(time*1.35+i*.619)%1
-      stream.place(i,.36*sin(i*2.4),.16+.65*(1-f*f),.068+f*.12,.007,.055*sin(PI*f),.009)
+    for(let i=0;i<currents.length;i++) {
+      const f=(time*(1.37+.14*sin(i))+i*.619)%1
+      currents[i].getPoint(f,drop.position)
+      currents[i].getPoint(Math.min(1,f+.015),tangent).sub(drop.position).normalize()
+      drop.quaternion.setFromUnitVectors(up,tangent)
+      drop.position.z+=.008
+      const r=(.009+.004*pulse)*sin(PI*f)
+      drop.scale.set(r,r*(3+7*f),r)
+      drop.updateMatrix()
+      stream.mesh.setMatrixAt(i,drop.matrix)
+    }
+    for(let i=0;i<4;i++){
+      const f=(time*.89+i*.39)%1
+      const r=.009*sin(PI*f)
+      stream.place(currents.length+i,(i-1.5)*.136,.804,-.439+.35*f,r,.006,r*6)
+    }
+    spray.show(true)
+    mist.show(true)
+    for (let i=0;i<18;i++) {
+      const f=(time*1.57+i*.618)%1, u=.78*sin(i*2.4)
+      const z=.104+.214*u*u
+      const rise=sin(PI*f)
+      spray.place(i,.35*u*(1-.23*f),.06+(.064+pulse*.181)*rise*(.8+.2*cos(i)),
+        z+f*(.091+.088*pulse),(.01+.009*pulse)*rise)
+      if (i<10) {
+        const drift=(time*.63+i*.38)%1
+        const r=(.079+.048*pulse)*sin(PI*drift)
+        mist.place(i,.34*u*(1-drift*.33),.064+drift*(.166+.25*pulse),z+.07*drift,r,r*1.35,r)
+      }
+    }
+    for(let i=0;i<ripples.length;i++) {
+      const t=(time*.94+i*.5)%1
+      const ring=ripples[i]
+      ring.scale.set(.102+.221*t,1,.038+(.286+.041*pulse)*t)
+      ring.material.opacity=(.44+.45*pulse)*sin(PI*t)
     }
     arc.visible = elapsed<2
-    spray.show(arc.visible)
     if (!arc.visible) return
-    const rise = smoothstep(elapsed,0,.57)
-    arc.position.y = .1+rise*.09
-    arc.scale.set(.59+.41*rise,.2+1.02*rise,1)
-    arc.material.opacity = .81*smoothstep(elapsed,0,.29)*(1-smoothstep(elapsed,1.36,2))
-    for (let i=0;i<24;i++) {
-      const t = (elapsed*1.7+i*.618)%1
-      spray.place(i,.464*sin(i*9.4),.175+(.24+.17*cos(i))*sin(PI*t),
-        (i%2 ? -1 : 1)*(.28+t*.22),.018*sin(PI*t)*arc.material.opacity)
-    }
+    const scale=model.parent?.scale
+    arc.position.set(0,.09+.118*pulse,.166)
+    arc.scale.set((scale?.x ?? 1)*(.43+.61*pulse),(scale?.y ?? 1)*(.18+.96*pulse),1)
+    arc.material.opacity=.93*Math.sqrt(pulse)
   }
 }
 
@@ -173,7 +230,7 @@ function music(model: T.Group): Reaction {
     if (!note.visible) return
     note.position.set(-.089+.122*sin(elapsed*4),.892+.387*elapsed,0)
     note.rotation.z = -.192+.197*cos(elapsed*6)
-    note.scale.setScalar(smoothstep(elapsed,0,.24)*(.88+.08*sin(elapsed*8)))
+    note.scale.setScalar((model.parent?.scale.y ?? 1)*smoothstep(elapsed,0,.24)*(.88+.08*sin(elapsed*8)))
     note.material.opacity = 1-smoothstep(elapsed,1.48,2)
   }
 }

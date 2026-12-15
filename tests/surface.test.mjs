@@ -46,6 +46,21 @@ test('the Amazon and Nile are shallow channels that follow land elevation', () =
   assert.ok(sample(normal(-.15,-51.05)).river > .8)
 })
 
+for (const site of landmarks.filter(s=>s.name==='niagara'||s.name==='victoria')) {
+  test(`${site.name} links a raised headwater to a wadeable channel outside the solid`,()=>{
+    const rotation=frame(site.lat,site.lon,-site.rotation)
+    const center=sample(normal(site.lat,site.lon))
+    const upstream=sample(new Vector3(0,10,-.37).normalize().applyQuaternion(rotation))
+    assert.ok(Math.abs(upstream.elevation-center.elevation-.80*site.rise)<.04 && upstream.depth>.09)
+    for (let z=.24; z<1.23; z+=.035) {
+      const along=Math.max(0,z-(site.name==='niagara'?.25:.22))
+      const x=(site.name==='niagara'?.25:-.24)*Math.sin(along*3.7)*Math.min(1,along*2)
+      const water=sample(new Vector3(x,10,z).normalize().applyQuaternion(rotation))
+      assert.ok(water.depth>.06 && water.swim===0 && water.elevation<center.elevation+.07,`${site.name}: ${z}`)
+    }
+  })
+}
+
 test('lakes and the North Sea shelf are wadeable, open ocean supports swimming', () => {
   for (const [lat,lon] of [[47.7,-87],[-1,33],[55,4],[42,51]]) {
     const {depth,swim} = sample(normal(lat,lon))

@@ -67,44 +67,46 @@ type Site = {
   attention: number
 }
 
-// Extend the rounded rim of each landmark down to the sampled hillside.
-// A flat cylinder leaves a visible gap on steep slopes in the Andes.
-function footing(anchor:T.Group, model:T.Group, ground:Surface, color:number) {
-  // Ignore particle bounds and overhangs; fit only the bottom of the GLB.
-  const base=new T.Box3()
-  const point=new T.Vector3()
+// Warp only the buried portion of the original foundation, not the building,
+// openings or moving parts. Each landmark has its own non-instanced mesh.
+function groundBase(anchor:T.Group,model:T.Group,ground:Surface,site:Encounter) {
+  const point=new T.Vector3(), n=new T.Vector3()
+  const inverse=new T.Matrix4(), matrix=new T.Matrix4()
+  const center=anchor.position.length()
+  const waterfall=site.name==='niagara'||site.name==='victoria'
+  const water=site.name==='liberty'||site.name==='bridge'||site.name==='sugarloaf'
+  const irregular=site.name==='fuji'||site.name==='machu'||site.name==='uluru'||site.name==='wall'
   model.updateMatrixWorld()
   model.traverse(node=>{
-    if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh || node.geometry.type!=='BufferGeometry') return
-    const vertices=node.geometry.attributes.position
+    if (node.parent?.name==='Boat' || node.parent?.name==='Cabin') return
+    if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh || node.geometry.type!=='BufferGeometry'
+        || !node.geometry.attributes.color) return
+    const geometry=node.geometry
+    const vertices=geometry.attributes.position
+    matrix.copy(node.matrixWorld)
+    inverse.copy(matrix).invert()
     for(let i=0;i<vertices.count;i++) {
-      point.fromBufferAttribute(vertices,i).applyMatrix4(node.matrixWorld)
-      if(point.y<.095) base.expandByPoint(point)
+      point.fromBufferAttribute(vertices,i).applyMatrix4(matrix)
+      if(point.y>.30) continue
+      const x=point.x*anchor.scale.x,z=point.z*anchor.scale.z
+      n.set(x,0,z).applyQuaternion(anchor.quaternion).add(anchor.position).normalize()
+      const surface=earth.radius+ground.sample(n).elevation
+      const floor=(Math.sqrt(Math.max(0,surface*surface-x*x-z*z))-center)/anchor.scale.y
+      const amount=1-T.MathUtils.smoothstep(point.y,0,waterfall ? .023 : .30)
+      if (amount===0) continue
+      const burial=waterfall ? .026 : water ? .16 : irregular ? .145 : .102
+      const slope=T.MathUtils.clamp(floor,-.7,waterfall?0:.1)
+      const falloff=irregular ? .9+.12*Math.sin(point.x*9+point.z*13) : 1
+      point.y+=amount*(slope-burial*falloff)
+      if (water && point.y<.10) point.y-=.055*(1-T.MathUtils.smoothstep(point.y,.015,.10))
+      point.applyMatrix4(inverse)
+      vertices.setXYZ(i,point.x,point.y,point.z)
     }
+    vertices.needsUpdate=true
+    geometry.computeVertexNormals()
+    geometry.computeBoundingSphere()
+    geometry.computeBoundingBox()
   })
-  if (base.isEmpty()) throw new Error('Landmark has no ground contact')
-  const rings = 6, sides = 48
-  const shape = new T.CylinderGeometry(1,1,1,sides,rings,true)
-  const p = shape.attributes.position
-  const n = new T.Vector3()
-  const colors: number[] = []
-  const tint = new T.Color(color)
-  for (let i=0;i<p.count;i++) {
-    const a = (i%(sides+1))*2*Math.PI/sides
-    const t = Math.floor(i/(sides+1))/rings
-    const x = Math.sin(a), z = Math.cos(a)
-    const extent = .79 + .14*t + .032*Math.cos(7*a)*t
-    const dx = (base.max.x-base.min.x)*.5*extent*Math.sign(x)*Math.abs(x)**.78
-    const dz = (base.max.z-base.min.z)*.5*extent*Math.sign(z)*Math.abs(z)**.78
-    n.set(dx,0,dz).multiply(anchor.scale).applyQuaternion(anchor.quaternion).add(anchor.position).normalize()
-    const bottom = earth.radius + ground.sample(n).elevation - anchor.position.length() - .11
-    p.setXYZ(i,dx,T.MathUtils.lerp(.035,Math.min(-.07,bottom),t),dz)
-    const light = .94-.44*t+.065*Math.cos(a*9)+.06*Math.sin(16*t+a*3)
-    colors.push(tint.r*light,tint.g*light,tint.b*light)
-  }
-  shape.setAttribute('color',new T.Float32BufferAttribute(colors,3))
-  shape.computeVertexNormals()
-  return new T.Mesh(shape,new T.MeshStandardMaterial({vertexColors:true,roughness:1}))
 }
 
 export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T.Group) {
@@ -149,9 +151,9 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     place(anchor,site.lat,site.lon)
     if (site.name !== 'tower') anchor.quaternion.copy(frame(site.lat,site.lon,0))
     anchor.rotateY(T.MathUtils.degToRad(site.rotation))
-    const scale = 'height' in site ? site.height : 1
+    const scale = 'height' in site ? site.height : site.rise
     anchor.scale.setScalar(scale)
-    if ('width' in site) anchor.scale.set(site.width,1,site.depth)
+    if ('width' in site) anchor.scale.set(site.width,site.rise,site.depth)
     if (site.name === 'dolphin' || site.name === 'turtle') anchor.translateY(-.35*scale)
     else if (site.name==='sloth') {
       anchor.translateY(.06)
@@ -162,12 +164,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       anchor.add(new T.Mesh(new T.TubeGeometry(branch,12,.058,7),new T.MeshStandardMaterial({color:0x80513a})))
     }
     else anchor.add(shadow(site.name === 'tower' ? .62 : 1.2))
-    if ('clearance' in site && site.name !== 'tower' && site.name!=='bridge') {
-      const color = { giza:0xd7a269, wall:0x777e4c, niagara:0x528e94, machu:0x938460, sydney:0x926748 }
-      const baseColor = { ...color, taj:0xc09b70, liberty:0x847361, fuji:0x63785e, colosseum:0xb78955,
-        sugarloaf:0x77735a, victoria:0x526955, petra:0xbf7054, uluru:0xb95636 }
-      anchor.add(footing(anchor,model,ground,baseColor[site.name]))
-    }
+    if ('clearance' in site && site.name!=='tower') groundBase(anchor,model,ground,site)
     anchor.add(model)
     world.add(anchor)
     sites.set(site,{ anchor, model, update, elapsed: Infinity, height: scale, variant:-1, attention:0 })
@@ -178,6 +175,8 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   const center = new T.Vector3()
   const point = new T.Vector3()
   const ray = new T.Raycaster()
+  const sight = new T.Raycaster()
+  const projected = new T.Vector2()
   const ndc = new T.Vector2()
   const projection = new T.Matrix4()
   const frustum = new T.Frustum()
@@ -187,6 +186,12 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   const bent = new T.Matrix4()
   const tilt = new T.Matrix4()
   const volume = new T.Sphere()
+  const feedback = new T.Mesh(new T.RingGeometry(.86,1,48).rotateX(-Math.PI/2),
+    new T.MeshBasicMaterial({color:0xffedaa,transparent:true,depthWrite:false,side:T.DoubleSide}))
+  feedback.visible=false
+  feedback.raycast=()=>{}
+  world.add(feedback)
+  let responding: Site | undefined
 
   function hit(camera: T.Camera, canvas: HTMLCanvasElement, x: number, y: number) {
     const bounds = canvas.getBoundingClientRect()
@@ -196,7 +201,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     let nearest = limit
     let picked: Encounter | undefined
     let padding = Infinity
-    for (const [site,{anchor,model,height}] of sites) {
+    for (const [site,{anchor,model}] of sites) {
       if (!anchor.visible || anchor.getWorldPosition(center).distanceToSquared(contact.position)>2.8**2) continue
       const direct = ray.intersectObject(model).find(hit => hit.object.visible)
       if (direct && direct.distance < nearest) {
@@ -207,10 +212,12 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       // Keep thin latticework and small animals easy to tap through the gaps.
       for (let i=1;i<=7;i++) {
         center.set(0,i/8,0).applyMatrix4(anchor.matrixWorld)
-        if (center.distanceTo(camera.position) > limit + .18*height) continue
         point.copy(center).project(camera)
         const delta = Math.max(Math.abs(point.x-ndc.x)*bounds.width,Math.abs(point.y-ndc.y)*bounds.height)/2
         if (delta < 22 && delta < padding) {
+          sight.setFromCamera(projected.set(point.x,point.y),camera)
+          const surface = sight.intersectObject(ground.mesh)[0]
+          if (surface && surface.distance+.015<center.distanceTo(camera.position)) continue
           picked = site
           padding = delta
         }
@@ -248,6 +255,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       batch.castShadow = !wide && batch.name !== 'flowers'
       batch.instanceMatrix.needsUpdate = true
     }
+    feedback.visible=false
     for (const [location,site] of sites) {
       site.elapsed += dt
       const anchor = site.anchor
@@ -255,6 +263,15 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       volume.radius=site.height*2
       anchor.visible = anchor.position.dot(front) > earth.radius*horizon && frustum.intersectsSphere(volume)
       if (!anchor.visible) continue
+      if (responding===site && site.elapsed<.68 && !wide) {
+        const progress=site.elapsed/.68
+        const extent='clearance' in location ? location.clearance-.1 : site.height*.84
+        feedback.visible=true
+        feedback.position.copy(anchor.position).setLength(Math.max(earth.radius,anchor.position.length())+.028)
+        feedback.quaternion.copy(anchor.quaternion)
+        feedback.scale.setScalar(extent*(reduced?1:1+progress*.38))
+        feedback.material.opacity=.84*(1-progress)
+      }
       observer.copy(player).sub(anchor.position).applyQuaternion(local.copy(anchor.quaternion).invert())
       const interest=1-T.MathUtils.smoothstep(observer.length(),.55,1.9)
       const turn=T.MathUtils.clamp(Math.atan2(observer.x,observer.z),-1,1)
@@ -268,6 +285,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     explore(site: Encounter) {
       const target = sites.get(site)
       if (!target) throw new Error('Encounter is not loaded')
+      responding=target
       target.elapsed = 0
       target.variant++
       return target.variant

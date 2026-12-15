@@ -228,22 +228,51 @@ function crossing(model:T.Group,bridge:boolean):Animate {
 }
 
 function gorge(model:T.Group):Animate {
-  const mist = haze(model,18,'#e5ffff')
-  const flow = pool(model,14,new T.MeshBasicMaterial({color:'#effffb'}))
+  const river = model.getObjectByName('Zambezi')!.children[0] as T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
+  const current = {value:0}
+  river.material = river.material.clone()
+  river.material.onBeforeCompile = shader => {
+    shader.uniforms.current = current
+    // Distance along the sheet increases downstream on all three faces.
+    shader.vertexShader = 'varying vec2 stream;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      stream = vec2(position.x,1.35*position.z-position.y);`)
+    shader.fragmentShader = 'varying vec2 stream; uniform float current;\n'+shader.fragmentShader
+      .replace('#include <color_fragment>',`
+        #include <color_fragment>
+        float wave = stream.y*18. - current*11.;
+        float braid = stream.x*94. + .68*sin(stream.y*6. + stream.x*25.);
+        float foam = smoothstep(-.42,1.,sin(wave + 3.2*sin(stream.x*17.)))*(.5+.5*cos(braid));
+        diffuseColor.rgb = mix(diffuseColor.rgb,vec3(.85,.99,.93),.36*foam);`)
+  }
+  const mist = haze(model,10,'#def8f3')
+  const spray = pool(model,12,new T.MeshBasicMaterial({color:'#d0f7ef'}))
+  const ripples = pool(model,3,new T.MeshBasicMaterial({
+    color:'#dbfff4',transparent:true,opacity:.62,depthWrite:false,
+  }),ripple)
   return (_,time,_variant,reduced,power) => {
     const clock = reduced ? 0 : time
-    flow.show(reduced ? 0 : 14)
-    for(let i=0;i<flow.mesh.count;i++) {
-      const t = cycle(clock*.893+i*.618)
-      flow.set(i,.32*sin(i*7),.92-.71*t,.09+.071*t,.01,.079*sin(t*PI),.01)
+    current.value = clock
+    spray.show(reduced ? 0 : 12)
+    for(let i=0;i<spray.mesh.count;i++) {
+      const t = cycle(clock*1.38+i*.61)
+      const arc = sin(t*PI)
+      const r = (.008+.006*power)*arc
+      spray.set(i,.192*sin(i*5.8),.048+arc*(.089+.124*power+.03*cos(i)),.089+.124*t,r,r*1.39,r)
     }
-    mist.strength.value = .44+.24*power
-    mist.show(reduced ? 7 : 18)
+    ripples.show(reduced ? 0 : 3)
+    for(let i=0;i<ripples.mesh.count;i++) {
+      const t = cycle(.74*clock+i/3)
+      const radius = (.076+.033*power)*sin(t*PI)**.6
+      ripples.set(i,(i-1)*.119,.038-.009*t,.177+.121*t,radius,1,radius*.58)
+    }
+    mist.strength.value = .126+.246*power
+    mist.show(reduced ? 5 : 10)
     for(let i=0;i<mist.mesh.count;i++) {
-      const t = cycle(clock*.26+i*.619)
-      const y = .209+t*(.223+power*(reduced ? .46 : 1.024))
-      const r = (.131+.102*power)*(.35+.65*sin(PI*t))
-      mist.set(i,.301*sin(i*2.4)+.054*sin(5*t),y,.18+.12*sin(i),r*1.239,r,r*.94)
+      const t = cycle(clock*.42+i*.619)
+      const y = .092+t*(.176+power*(reduced ? .41 : 1.02))
+      const r = (.117+.163*power)*sin(PI*t)**.55
+      mist.set(i,(.203+.093*power)*sin(i*2.4)+.044*sin(5*t),y,.139+.042*sin(i),r*1.16,r,r*.81)
     }
   }
 }

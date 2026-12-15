@@ -4,7 +4,8 @@ const release = prefix + version
 const urls = new Set(files.map(path=>new URL(path,scope).href))
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(release).then(cache=>cache.addAll([...urls])))
+  event.waitUntil(caches.open(release).then(cache=>
+    cache.addAll([...urls].map(url=>new Request(url,{cache:'no-cache'})))))
 })
 
 self.addEventListener('activate',event=>{

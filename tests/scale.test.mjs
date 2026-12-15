@@ -14,13 +14,19 @@ test('all exported encounters are grounded and sized relative to the standing mo
       bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength), '')
     const bounds = new Box3().setFromObject(scene,true)
     assert.ok(Math.abs(bounds.min.y) < 1e-5, `${asset} must stand on the ground`)
-    const height = animals.find(s=>s.name===asset)?.height ?? 1
-    assert.ok(Math.abs(bounds.max.y*height - height) < 1e-5, `${asset} must be ${height} units tall`)
     const obstacle = landmarks.find(s=>s.name===asset)
+    const height = animals.find(s=>s.name===asset)?.height ?? obstacle?.rise ?? 1
+    assert.ok(Math.abs(bounds.max.y*height - height) < 1e-5, `${asset} must be ${height} units tall`)
     if (obstacle) {
       let radius = 0
       const vertex = new Vector3()
-      const scale = new Vector3(obstacle.width??1,1,obstacle.depth??1)
+      const scale = new Vector3(obstacle.width,obstacle.rise,obstacle.depth)
+      const size = bounds.getSize(new Vector3()).multiply(scale)
+      if (asset==='colosseum') {
+        assert.ok(Math.abs(size.y-.5)<1e-5 && size.x>size.y*1.6)
+      }
+      // A broad solid should not dominate the mouse in the elevated follow view.
+      assert.ok(size.x*size.y*size.z<.38,`${asset} has an oversized envelope`)
       scene.traverse(mesh => {
         if (!mesh.isMesh) return
         const position = mesh.geometry.attributes.position

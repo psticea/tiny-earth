@@ -8,7 +8,7 @@ choose Install app or Add to Home screen. Launch from the icon for fullscreen
 where supported. Allow the first online visit to finish loading and caching
 the world before playing offline. Browser tabs may retain their address bar.
 
-A full-screen mobile toy. Steer with the fixed bottom-center joystick or the
+A full-screen mobile toy. Steer with either translucent corner joystick or the
 **arrow keys** on PC. Tap the ground or water to walk or swim there.
 The coral dot marks your destination until you arrive or take over. The
 view stays steady until you stop and swipe to turn. Tap the Eiffel
@@ -20,6 +20,8 @@ to jump there, or use the button again to return without moving. The mouse wades
 lakes and the continental shelf, and swims 30% faster in the deep ocean.
 The shallow Amazon and Nile run through the terrain. Watch for little
 wildflower patches on the grass and wind ripples in the sand.
+At Niagara and Victoria Falls the river runs over the lip, through spray
+and into a shallow channel. Walk through the outflow to see the ripples.
 
 The world has **138 trees, 15 landmarks and 16 animals**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction. Find the
@@ -48,8 +50,9 @@ the upper left, sea-glass shallows, pear meadows, pine shadows, lavender
 rock and ivory snow. No outlines, map labels, borders or angular facets.
 Frame the mouse from behind at about 15% of portrait height. Keep the bronze
 tower clear of her ears and leave the lower third free for the player's thumb.
-One standing mouse is one unit; Earth is 20 across. Each landmark and the
-highest Himalayan summit are one unit high. The tree crowns top out at
+One standing mouse is one unit; Earth is 20 across. Landmarks are balanced
+by visual mass: the Eiffel Tower is one unit high and the broad Colosseum
+is half a unit. The tallest Himalayan peak rises one unit. Tree crowns top out at
 0.5 units and animals range from 0.25 to 0.45 units.
 
 ## Development
@@ -64,6 +67,7 @@ then publishes only the contents of `dist/` to GitHub Pages.
 The production bundle uses relative URLs so it can live under `/tiny-earth/`
 or at the root of a custom domain. No application server is needed.
 
+`npm run materials` rebuilds the seamless painted terrain detail map.
 `npm run models` rebuilds the packaged GLBs. In development use `?viewer=mouse`
 to inspect a model and `?check=dolphin` to start beside an encounter. Replace
 the name with another model or encounter ID from `src/world.ts`.

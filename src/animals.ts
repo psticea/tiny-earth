@@ -110,6 +110,12 @@ function gesture(name: Animal, model: T.Group): Pose {
     }
     case 'kangaroo': {
       const head = joint('RooHead')
+      const dust=new T.InstancedMesh(new T.SphereGeometry(1,8,5),
+        new T.MeshBasicMaterial({color:0xf4bf88,transparent:true,opacity:.68,depthWrite:false}),7)
+      dust.frustumCulled=false
+      dust.raycast=()=>{}
+      model.add(dust)
+      const puff=new T.Matrix4()
       const tail = joint('RooTail')
       const legs = [joint('Hock-1'),joint('Hock1')]
       const arms = [joint('RooArm-1'),joint('RooArm1')]
@@ -124,6 +130,17 @@ function gesture(name: Animal, model: T.Group): Pose {
         joey.rotation.y=.41*sin(5*elapsed)
         const u = clamp((t-.29)/.86,0,1)
         const hop = 4*u*(1-u)*(reduced?.4:1)
+        const age=clamp((t-1.14)/.61,0,1)
+        dust.visible=age>0 && age<1 && !reduced
+        if (dust.visible) {
+          for (let i=0;i<dust.count;i++) {
+            const r=(.07+.045*cos(i*3))*sin(age*PI)
+            const spread=.16+age*.42
+            puff.makeScale(r*1.3,r*.62,r).setPosition(spread*cos(i*2.4),.03+age*.15,spread*sin(i*2.4))
+            dust.setMatrixAt(i,puff)
+          }
+          dust.instanceMatrix.needsUpdate=true
+        }
         const crouch = pulse(t,0,.202,.36) + pulse(t,1.11,1.26,1.71)
         const push = pulse(t,.29,.464,.81)
         model.scale.y = 1-.08*crouch
