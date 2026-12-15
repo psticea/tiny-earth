@@ -1,51 +1,56 @@
 <svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
-  <title>Bow and a butterfly above Tiny Earth</title>
+  <title>Bow, a butterfly and a patchwork Earth</title>
   <defs>
-    <path id="earth" d="M-86 604C-41 226 494 185 593 572L593 680H-86Z"/>
+    <path id="earth" d="M-79 595C-22 241 497 194 594 567L610 650H-79Z"/>
     <clipPath id="disc"><use xlink:href="#earth"/></clipPath>
+    <path id="continents" d="M-26 396L128 298L172 311L143 348L112 362Q102 398 78 398
+      L64 410L91 435L115 422L151 434L161 451Q197 460 203 476L151 540L137 587H99
+      L125 503L94 481L84 456L31 422L-7 457Z
+      M289 287L311 324L286 347L299 356L322 339L345 361L364 336L418 366L415 389
+      L370 375L349 390L315 366L275 372Q244 388 244 416L262 435L290 437
+      L311 494Q346 492 358 457L391 425L365 425L349 396L398 411L430 391
+      L445 423L475 412L541 455L569 287Z"/>
+    <path id="ear" d="M170 229C107 305 6 241 37 158C54 109 108 96 148 128Q192 166 170 229Z"/>
+    <path id="left" d="M114 355C107 324 137 303 160 309C186 315 197 346 175 366Q134 393 114 355Z"/>
+    <path id="right" d="M350 321C363 295 417 312 409 348Q401 375 368 361Q344 350 350 321Z"/>
   </defs>
-  <rect x="-100" y="-100" width="712" height="712" fill="#92dfde"/>
-  <path fill="#fffae0" d="M-90 356Q-34 286 19 317Q43 264 105 318L99 387H-90ZM379 315Q393 287 429 289Q446 239 493 256Q526 209 613 222V328Z"/>
-  <g fill="#ffdcaa" stroke="#392537" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
-    <!-- The far ear and the two loose ends of her kerchief. -->
-    <path d="M209 157C183 57 288 35 310 99Q323 140 278 167Z"/>
-    <path fill="#ff6249" d="M152 158C109 126 80 136 54 88Q110 66 155 119Q131 49 186 27Q220 73 173 142Z"/>
-    <path d="M174 303C133 264 125 184 189 135Q252 84 309 143Q360 203 395 193
-      Q389 241 339 270Q309 288 304 334L193 368Z"/>
-    <path fill="#e5a679" stroke="none" d="M173 217Q198 302 269 303Q295 303 318 283L295 337L193 355Z"/>
-    <path fill="#28678a" d="M101 386Q112 298 171 276L227 329L198 389Z"/>
-    <path fill="#ff6043" d="M92 189C134 115 211 65 279 114C213 126 164 196 152 261L106 226Z"/>
-    <path stroke="#fff1c8" stroke-width="8" stroke-dasharray="6 16" fill="none" d="M157 196Q191 130 247 114"/>
-    <path d="M164 239C108 301 28 245 39 174C49 104 144 95 169 163Q183 200 164 239Z"/>
-    <path fill="#f78b78" stroke="none" d="M143 218C107 261 47 212 71 167C94 126 160 151 145 199Q137 184 117 186Q139 197 143 218Z"/>
-    <path d="M270 168Q278 156 291 160" fill="none" stroke-width="6"/>
-    <ellipse cx="286" cy="198" rx="13" ry="17" transform="rotate(-16 286 198)" fill="#392537" stroke="none"/>
-    <ellipse cx="249" cy="233" rx="24" ry="14" transform="rotate(-14 249 233)" fill="#f78b78" stroke="none"/>
-    <path fill="none" d="M299 237Q316 267 354 240" stroke-width="8"/>
-    <path fill="#392537" d="M373 192C376 178 417 171 412 192C407 219 379 223 373 192Z"/>
-    <!-- A tiny visitor balanced on the tip of her nose. -->
-    <g stroke-width="7">
-      <path fill="#ff6740" d="M388 166C318 162 311 91 350 98Q378 103 388 166Z"/>
-      <path fill="#ffb62e" d="M388 166C368 95 432 60 441 103Q447 144 388 166Z"/>
-      <path fill="#ff6941" d="M388 166C430 115 470 145 439 167Q413 184 388 166Z"/>
-      <path fill="none" d="M398 177L376 151Q362 137 356 143"/>
-      <circle cx="410" cy="113" r="9" fill="#fff5b7" stroke="none"/>
-    </g>
-    <use xlink:href="#earth" fill="#148cba" stroke="none"/>
-    <g clip-path="url(#disc)" stroke="none">
-      <path fill="#126a9e" d="M-49 487Q132 593 310 483Q461 393 598 462V653H-49Z"/>
-      <path fill="#b3d952" d="M-51 458L77 326L160 322L176 357L145 379L142 400Q128 411 105 401L99 411L124 436
-        Q145 419 166 435L182 453Q243 460 204 490L186 499L170 537L138 565Q155 512 119 480L110 454L73 430L24 449Z
-        M241 270L290 329L273 352L296 357L315 337L343 363L371 336L404 369L383 382L338 373L318 386L299 373L269 378
-        Q220 418 254 437L291 438L315 499Q338 521 367 462L375 437L404 409L380 414L360 391L391 401L418 391L447 431
-        L465 410L512 476L570 416L550 249Z"/>
-      <path fill="none" stroke="#fff1b4" stroke-width="6" d="M128 361Q193 319 292 323"/>
-      <path fill="none" stroke="#70dce0" stroke-width="7" d="M161 397l22-5M179 410l26-5M403 473l22-5"/>
-    </g>
-    <use xlink:href="#earth" fill="none" stroke="#153f59"/>
-    <path d="M153 359C142 332 165 300 193 301Q227 302 227 334C225 369 166 385 153 359Z"/>
-    <path d="M176 367l-2-14M198 362l-3-14" stroke="#ad674d" stroke-width="5"/>
-    <path d="M330 341C330 314 362 310 382 328Q399 348 381 365Q352 380 330 341Z"/>
-    <path d="M352 362l4-12M368 367l4-12" stroke="#ad674d" stroke-width="5"/>
+  <rect x="-100" y="-100" width="712" height="712" fill="#103f59"/>
+  <path fill="#8edcd7" d="M338 259Q346 197 373 204Q383 164 422 184Q447 157 470 183Q513 151 552 189L620 198L620 246Q482 232 338 259"/>
+  <!-- Three fabric scraps behind the face: ear, denim and a windblown knot. -->
+  <path fill="#eab483" d="M205 134C209 26 308 39 316 93Q323 159 266 178Z"/>
+  <path fill="#42799a" d="M80 381Q115 269 204 244L289 358Z"/>
+  <path fill="#ff6549" d="M173 147Q91 128 72 72Q129 49 171 114Q155 53 214 27Q244 98 173 147Z"/>
+  <path fill="#c43537" d="M167 135L112 89L174 119L205 66L188 132Z"/>
+  <path fill="#deb084" d="M140 239C121 87 250 63 302 136Q350 196 411 183
+    Q405 245 326 278L309 345L210 353Q156 324 140 239Z"/>
+  <path fill="#ffe8bf" d="M154 201Q187 72 270 111C312 132 331 196 411 183
+    C397 240 341 262 298 274Q268 284 255 326L202 329Q152 285 154 201Z"/>
+  <path fill="#ff6549" d="M124 134Q196 56 273 111C202 125 187 185 177 247L120 251Z"/>
+  <path fill="none" stroke="#ffe9af" stroke-width="7" stroke-dasharray="8 11" d="M167 177Q185 122 242 105"/>
+  <use xlink:href="#ear" fill="#bd5843" transform="translate(8 8)"/>
+  <use xlink:href="#ear" fill="#f6cc95"/>
+  <path fill="#ef8c72" d="M134 222C78 253 46 183 79 153Q105 128 133 158Q152 179 139 203Q130 195 113 197Q127 205 134 222Z"/>
+  <path fill="none" stroke="#fff1c6" stroke-width="5" stroke-dasharray="10 9" d="M62 217C19 129 145 89 165 180"/>
+  <path fill="#472634" d="M269 193C264 173 286 164 294 182C303 206 277 215 269 193Z
+    M372 185Q381 168 413 167Q443 172 410 206Q389 226 372 185Z
+    M308 232Q330 258 362 225Q338 270 308 243Z"/>
+  <path fill="#f49b77" d="M221 230Q238 201 269 222Q253 249 221 230Z"/>
+  <!-- The upper wing is a single bright shape at launcher size. -->
+  <path fill="#ffca44" d="M389 157C341 151 311 89 346 88Q377 86 389 157
+    C375 75 439 42 449 87Q456 124 389 157Z"/>
+  <path fill="#ff7744" d="M391 157Q442 105 460 141C465 167 421 180 391 157Z"/>
+  <path fill="#fff1bb" d="M380 142L402 166L396 170L374 148Z"/>
+  <use xlink:href="#earth" fill="#16adcb"/>
+  <g clip-path="url(#disc)">
+    <path d="M-50 401Q110 520 267 422T600 418V654H-50Z" fill="#087baf"/>
+    <use xlink:href="#continents" transform="translate(0 7)" fill="#117d79"/>
+    <use xlink:href="#continents" fill="#bada55"/>
+    <path fill="none" stroke="#e8fba1" stroke-width="5" stroke-dasharray="11 9" d="M257 416Q261 376 310 376L343 401M155 474Q175 469 184 480M314 453L321 482L347 455"/>
+    <path fill="none" stroke="#a0ede1" stroke-width="6" stroke-linecap="round" d="M160 393l30-8m-9 26l22-6m195 56l32-7"/>
+    <use xlink:href="#left" transform="translate(3 10)" fill="#116987"/>
+    <use xlink:href="#right" transform="translate(3 10)" fill="#116987"/>
   </g>
+  <use xlink:href="#left" fill="#ffe3b3"/>
+  <use xlink:href="#right" fill="#ffe3b3"/>
+  <path fill="none" stroke="#d79266" stroke-width="6" stroke-linecap="round" d="M138 355l4 18m14-23l5 18m210-24l-5 13m22-7l-5 12"/>
 </svg>
