@@ -100,6 +100,17 @@ function castillo() {
         oval(face,cream,x+.044*t,.145,1.038,.013,.023,.011,6)
         oval(face,earth,x+.038*t,.176,1.06,.011,.008,.006,6)
       }
+      // The nine stepped faces carry recessed panels beside the serpent rails.
+      for(let i=0;i<9;i++) {
+        const rim=.86-i*.064
+        const count=Math.max(1,Math.round((rim-.286)/.096))
+        for(let j=0;j<count;j++) {
+          const w=(rim-.291)/count
+          const center=s*(.271+(j+.5)*w)
+          panel(face,[-1,1],[[0,shade],[.032,earth],[.042,limestone]],
+            (u,[v])=>[center+u*w*.375,.089+.079*i+v,rim-.004-.24*v],(_,row)=>row[1])
+        }
+      }
     }
     // Recessed, three-bay sanctuary behind a pair of stone columns.
     block(face,'#583632',0,.776,.231,.244,.143,.029)
@@ -178,6 +189,10 @@ function registan() {
     block(school,ochre,0,0,.015,span+.024,h,.234,.019)
     block(school,cobalt,0,h-.032,.038,span+.026,.027,.323)
     block(school,sun,0,h-.011,.039,span+.037,.025,.342)
+    trim(school,cobalt,0,h+.004,.042,span+.014,.017,.32)
+    // Crown the gateway with a band of eight-pointed tile stars.
+    trim(school,ink,0,h-.008,.212,span+.04,.044,.012)
+    for(let j=-5;j<=5;j++) rosette(school,j*span/11,h-.008,.22,.019,8)
     iwan(school,0,.103,.197,span,h-.112,true)
     iwan(school,0,.108,.163,.18,.229,false)
     const rear=new T.Group()
@@ -188,11 +203,14 @@ function registan() {
       const n=s ? 2 : 3
       const dx=(w-span-.046)/(2*n)
       for(let i=0;i<n;i++) for(const y of [.103,.275]) {
-        iwan(school,t*(span/2+.018+(i+.5)*dx),y,.106,dx-.005,.17,false)
+        const x=t*(span/2+.018+(i+.5)*dx)
+        iwan(school,x,y,.106,dx-.005,.17,false)
+        trim(school,cobalt,x,y,.11,dx,.012,.025)
+        rosette(school,x,y+.14,.12,.014,6)
       }
       minaret(school,t*w/2,s ? s<0 ? .841 : .799 : .537,s ? .056 : .045)
       block(school,tile,t*span/2,.103,.154,.024,h-.115,.093)
-      rosette(school,t*span*.265,.103+(h-.112)*.731,.207,span*.105,8)
+      rosette(school,t*span*.265,.103+(h-.112)*.731,.211,span*.105,8)
       for(let i=0;i<7;i++) rosette(school,t*span*.464,.156+i*.075,.207,.013,4)
       if(s===1) dome(school,t*.39,-.012,.456,.137,.277,24)
     }
@@ -249,14 +267,14 @@ function borobudur() {
     if(central) rows.splice(5,6,[.297,.79,stone],[.38,.752,warm],[.458,.679,warm],
       [.52,.537,warm],[.562,.329,ash],[.615,.34,stone],[.635,.315,warm],
       [.657,.197,shade],[.693,.17,warm],[.901,.106,stone])
-    sewn(root,rows,central ? 28 : 8,([v,r],a)=>[x+w*r*sin(a),y+h*v,z+w*r*cos(a)],
+    sewn(root,rows,central ? 32 : 12,([v,r],a)=>[x+w*r*sin(a),y+h*v,z+w*r*cos(a)],
       ([,,c],a)=>blend(c,shade,.11*(1+cos(4*a))))
     if(central) return
     // Diamond openings in the sloping skirts of the small lattice bells.
     for(let j=0;j<6;j++) {
       const a=j*tau/6
       panel(root,[0,1],[0,1],(u,k)=>{
-        const t=a+(u-k)*.294,v=.351+(u+k-1)*.111
+        const t=a+(u-k)*.328,v=.351+(u+k-1)*.132
         const r=w*(.831-(v-.217)*.59)
         return [x+r*sin(t),y+h*v,z+r*cos(t)]
       },()=>shade)
@@ -291,6 +309,14 @@ function borobudur() {
     block(face,warm,0,.384,.843,.218,.036,.102)
     block(face,ash,0,.415,.835,.139,.047,.089)
     block(face,stone,0,.46,.829,.078,.054,.076)
+    for(const s of sides) {
+      for(let i=0;i<4;i++) {
+        const x=s*(.237+.108*i)
+        trim(face,shade,x,.298,.77,.078,.087,.02)
+        trim(face,stone,x,.343,.775,.094,.014,.036)
+        rosette(face,x,.301,.784,.029,6)
+      }
+    }
   })
   return root
 }
@@ -309,7 +335,11 @@ function torres() {
       const k=r*(1-.182*groove(a,y)+.099*cos(3*a+phase)+.065*sin(5*a+y+phase))
       const ledge=r*(.38*sin(3*a+phase+4*y)+.24*cos(7*a+phase))
       return [x+shift+k*soft(sin(a),.76),y+y*ledge,z+k*d*soft(cos(a),.71)]
-    },([y,,,c],a)=>blend(c,slate,.41*groove(a,y)+.11*cos(3*a+phase)+.057*sin(a*7+y*4)-.22*y**5))
+    },([y,,,c],a)=>{
+      const shadow=.41*groove(a,y)+.11*cos(3*a+phase)+.057*sin(a*7+y*4)-.22*y**5
+      const seam=.5+.5*cos(13*a+.4*sin(y*8)+phase)
+      return blend(blend(c,slate,shadow),glow,.34*y*seam**4)
+    })
   }
   spire(-.355,-.01,.97,[[0,.292,-.061,slate],[.237,.266,-.049,violet],[.324,.205,-.025,slate],
     [.412,.157,-.014,granite],[.506,.144,-.007,violet],[.546,.112,.001,granite],
@@ -347,11 +377,11 @@ function torres() {
     ridge(-.36,.162*s,.247,.143,.33,.011,9+s)
     ridge(.347,.153*s,.164,.169,.31,.024,11+s)
   }
-  const wisp=joint(root,'Wisp',-.13,.822,.122)
+  const wisp=joint(root,'Wisp',-.13,.75,.122)
   for(const [x,y,z,w,h] of [[-.29,-.041,-.039,.172,.036],[-.149,-.013,0,.173,.068],
     [-.024,.006,.024,.132,.095],[.084,-.016,0,.161,.067],[.244,-.023,-.02,.191,.04],
     [.331,-.056,-.038,.151,.019],[-.028,-.05,.047,.259,.035]]) {
-    oval(wisp,'#fff9ec',x,y,z,w,h,h*1.36,14)
+    oval(wisp,'#fff9ec',x,y,z,w,h*.69,h*1.24,14)
   }
   return root
 }
@@ -383,9 +413,19 @@ function gastown() {
     for(const [x,y,r] of [[-.023,.489,.044],[.029,.433,.026],[0,.317,.04]]) {
       part(face,new T.TorusGeometry(r,.008,4,12),brass,x,y,.127)
       for(let i=0;i<3;i++) trim(face,shine,x,y,.128,.007,r*2,.006).rotation.z=i*PI/3
+      for(let i=0;i<12;i++) {
+        const angle=i*PI/6
+        trim(face,brass,x+r*sin(angle),y+r*cos(angle),.128,.008,.023,.008).rotation.z=-angle
+      }
+      oval(face,iron,x,y,.132,.011,.011,.006,8)
     }
     trim(face,brass,0,.391,.126,.008,.129,.006)
     trim(face,brass,0,.162,.127,.132,.048,.009)
+    trim(face,iron,0,.163,.133,.114,.035,.006)
+    for(const x of [-.061,.061]) {
+      for(let i=0;i<5;i++) oval(face,shine,x,.355+.036*i,.126,.012,.012,.012,6)
+    }
+    for(const i of [-1,0,1]) trim(face,shine,0,.163+i*.008,.138,i?.066:.09,.003,.003)
     part(face,new T.TorusGeometry(.099,.013,6,32),brass,0,.704,.136)
     for(let i=0;i<12;i++) {
       const a=i*PI/6
@@ -410,8 +450,8 @@ function gastown() {
 
 function peles() {
   const root=joint(null,'Peles'), panes=joint(root,'Windows')
-  const ivory='#fff2cc', plaster='#ffdca6',wood='#79402c',walnut='#482e30'
-  const slate='#385577',tile='#587ca0',brick='#c15333',stone='#ab7860',glass='#276183'
+  const ivory='#fff3d5', plaster='#efca99',wood='#82412b',walnut='#49262b'
+  const slate='#343a53',tile='#636b83',brick='#b44e36',stone='#b99574',glass='#30506c'
   function beam(x,y,z,dx,dy,w=.017) {
     trim(root,wood,x+dx/2,y+dy/2,z,w,Math.hypot(dx,dy),.018).rotation.z=-Math.atan2(dx,dy)
   }
@@ -422,75 +462,135 @@ function peles() {
     sill.rotation.y=side
   }
   function roof(x,z,w,d,y,h,peak,parent=root) {
-    const rows=[[0,1,walnut],[.055,1,slate],[.14,.87,tile],[.86,.17,slate],[.96,.12,tile],[1,0,slate]]
-    sewn(parent,rows,12,([v,r],a)=>[x+(w*r+peak*(1-r))*.5*soft(sin(a),.16),y+h*v,
-      z+d*r*.5*soft(cos(a),.16)],([,,c],a)=>blend(c,slate,.28*(1-cos(4*a))))
+    const rows=[[0,1,walnut],[.055,1,slate],[.14,.87,tile],[.82,.18,slate],[.94,.11,tile],[1,0,slate]]
+    sewn(parent,rows,16,([v,r],a)=>[x+(w*r+peak*(1-r))*.5*soft(sin(a),.105),y+h*v,
+      z+d*r*.5*soft(cos(a),.105)],([,,c],a)=>blend(c,slate,.28*(1-cos(4*a))))
   }
-  // Warm stone terrace, two half-timbered galleries and a projecting gable.
-  block(root,stone,0,0,0,1.19,.124,.624,.03)
-  block(root,plaster,0,.113,0,1.175,.033,.612)
-  block(root,ivory,0,.132,-.033,1.03,.25,.424)
-  roof(0,-.033,1.115,.52,.377,.211,.83)
+  function turret(x,z,rows,n=16) {
+    sewn(root,rows,n,([y,r],a)=>[x+r*sin(a),y,z+r*cos(a)],
+      ([,,c],a)=>blend(c,walnut,.065*(1+cos(8*a))))
+  }
+  // Projecting oriels have a carved apron and a little cross-gabled roof.
+  function bay(x,z,y,w,h) {
+    trim(root,walnut,x,y+h*.52,z-.05,w,h,.114)
+    for(let i=-1;i<=1;i++) window(x+i*w*.306,y+h*.54,z+.01,w*.219,h*.58)
+    for(const s of sides) {
+      trim(root,wood,x+s*.44*w,y+h*.44,z+.016,.015,h*1.12,.021)
+      beam(x+s*w*.5,y+h,z+.016,-s*w*.5,w*.54,.02)
+      beam(x+s*w*.41,y-.006,z-.01,-s*w*.21,-.039,.021)
+    }
+    panel(root,[-1,1],[0,1],(u,v)=>[x+w*.5*u*(1-v),y+h+v*w*.54,z+.006],()=>ivory)
+    beam(x,y+h,z+.016,0,w*.48,.016)
+    trim(root,brick,x,y+.006,z,w+.015,.02,.036)
+    trim(root,wood,x,y+h,z,w+.023,.017,.045)
+    for(const s of sides) {
+      const panel=trim(root,tile,x+s*w*.277,y+h+w*.251,z-.074,w*.83,.019,.196)
+      panel.rotation.z=-s*.83
+    }
+  }
+  // Long stepped garden frontage; the west wing sits lower than the ballroom.
+  block(root,stone,0,0,0,1.434,.111,.613,.051)
+  block(root,ivory,0,.104,0,1.416,.029,.61)
+  block(root,ivory,.083,.121,-.038,1.032,.254,.407)
+  roof(.083,-.038,1.107,.485,.374,.184,.838)
+  block(root,plaster,-.53,.116,-.047,.313,.159,.319)
+  roof(-.524,-.047,.371,.38,.27,.141,.159)
+  bay(-.547,.145,.181,.152,.109)
+  for(const s of sides) trim(root,wood,-.535,.193,s*.166-.047,.31,.014,.022)
+  for(const q of [-1,0,1]) window(-.69,.223,q*.087-.048,.039,.055,PI/2)
   for(const s of sides) {
-    const z=-.033+s*.216
-    for(const y of [.259,.361]) trim(root,wood,0,y,z,1.04,.022,.019)
+    const z=-.038+s*.208
+    for(const y of [.247,.365]) trim(root,walnut,.083,y,z,1.052,.024,.024)
     for(let i=-4;i<=4;i++) {
-      const x=i*.112
-      window(x,.208,z+s*.005,.055,.074)
-      window(x,.31,z+s*.005,.052,.061)
-      beam(x+.054,.265,z,0,.108)
+      const x=.083+i*.113
+      window(x,.197,z+s*.005,.055,.069)
+      window(x,.311,z+s*.005,.056,.071)
+      beam(x+.054,.254,z,0,.118)
+      beam(x-.052,.259,z,.03,.1,.012)
+      beam(x+.052,.259,z,-.03,.1,.012)
     }
     for(const z of [-.159,-.035,.089]) {
-      window(.518*s,.208,z,.05,.075,PI/2)
-      window(.518*s,.313,z,.052,.06,PI/2)
+      window(.083+.52*s,.208,z,.05,.075,PI/2)
+      window(.083+.52*s,.313,z,.052,.06,PI/2)
     }
-    block(root,brick,s*.373,.486,-.119,.054,.181,.066)
-    trim(root,cream,s*.373,.649,-.119,.075,.025,.08)
   }
-  for(const x of [-.392,.054,.253]) {
-    trim(root,ivory,x,.449,-.227,.105,.074,.115)
-    window(x,.449,-.287,.047,.051)
-    roof(x,-.227,.151,.15,.482,.074,0)
+  for(const x of [-.549,-.479,-.058,.373]) {
+    const y=x<-.4 ? .394 : .525
+    trim(root,brick,x,y,-.129,.041,.119,.053)
+    trim(root,plaster,x,y+.059,-.129,.054,.019,.067)
   }
-  block(root,plaster,.105,.123,.192,.298,.278,.156)
-  roof(.105,.19,.357,.25,.393,.194,0)
-  panel(root,[-1,1],[0,1],(u,v)=>[.105+.151*u*(1-v),.396+.173*v,.272],()=>ivory)
-  for(const s of sides) {
-    beam(.105+s*.155,.395,.282,-s*.155,.185,.026)
-    beam(.105+s*.129,.282,.281,-s*.121,.105)
-    beam(.105+s*.136,.265,.281,0,.141)
-    window(.105+s*.067,.335,.277,.042,.069)
-    window(.105+s*.089,.205,.276,.054,.078)
+  for(const x of [-.367,.045,.267,.492]) {
+    trim(root,wood,x,.434,-.213,.103,.089,.101)
+    window(x,.437,-.267,.058,.06)
+    roof(x,-.213,.151,.144,.477,.079,0)
   }
-  for(const y of [.266,.398]) trim(root,wood,.105,y,.282,.312,.024,.022)
-  beam(.105,.276,.282,0,.283,.022)
-  trim(root,walnut,.105,.197,.278,.082,.118,.015)
-  oval(root,wood,.105,.236,.278,.041,.031,.01,10)
-  for(let i=0;i<3;i++) trim(root,plaster,.105,.077+i*.022,.369-i*.025,.168,.031,.063)
+  bay(.048,.255,.259,.186,.192)
+  bay(.443,.23,.254,.153,.155)
+  for(const x of [-.375,-.109,.17]) bay(x,.184,.366,.109,.069)
+  // The pale cylindrical stair tower sits just behind the square clock tower.
+  turret(-.084,-.12,[[.31,.072,plaster],[.595,.071,ivory],[.605,.081,plaster],
+    [.624,.081,walnut],[.652,.055,'#66918a'],[.668,.046,cream],[.719,.046,ivory],
+    [.732,.053,slate],[.764,.044,'#72a99a'],[.788,.012,slate],[.813,0,gold]])
+  // The eastern oriel: timber trusses under a curved, open lantern and needle.
+  const east=.251
+  turret(east,.176,[[.11,.094,stone],[.189,.09,ivory],[.301,.09,ivory],[.32,.1,plaster],
+    [.335,.1,wood],[.345,.093,ivory],[.471,.093,ivory],[.483,.107,walnut],[.517,.107,wood],
+    [.529,.105,walnut],[.608,.108,wood],[.62,.12,walnut],[.64,.12,tile],
+    [.691,.086,slate],[.734,.048,tile],[.765,.041,tile],[.773,.051,walnut],
+    [.805,.046,wood],[.816,.053,slate],[.842,.032,tile],[.947,.007,slate],[.957,0,gold]],8)
+  for(let i=0;i<8;i++) {
+    const a=(i+.5)*PI/4
+    for(const [y,r,w,h] of [[.565,.101,.047,.064],[.793,.046,.019,.033]]) {
+      window(east+r*sin(a),y,.176+r*cos(a),w,h,a)
+    }
+    trim(root,wood,east+.093*sin(a),.408,.176+.093*cos(a),.013,.128,.013)
+  }
+  for(const s of sides) beam(east+s*.047,.349,.261,-s*.047,.122,.014)
+  rosette(root,east,.253,.27,.041,8)
+  // Stone balustrades and a dark, recessed doorway at the garden steps.
+  for(const [start,end] of [[-.68,-.337],[-.115,.61]]) {
+    trim(root,plaster,(start+end)/2,.192,.293,end-start,.017,.027)
+    for(let i=0;i<=(end-start)/.044;i++) {
+      trim(root,ivory,start+i*.044,.154,.293,.016,.065,.02)
+    }
+  }
+  trim(root,walnut,-.224,.202,.239,.091,.13,.012)
+  oval(root,wood,-.224,.259,.238,.046,.04,.012,10)
+  for(let i=0;i<3;i++) trim(root,plaster,-.224,.077+i*.022,.358-i*.034,.195,.031,.068)
+  turret(.59,-.139,[[.12,.079,stone],[.399,.078,ivory],[.41,.093,plaster],
+    [.433,.091,wood],[.447,.106,slate],[.465,.095,tile],[.723,.01,slate],[.74,0,gold]])
 
-  // The tall, square clock tower has a timber gallery below its tapering helm.
-  const x=-.21
-  block(root,ivory,x,.126,.108,.227,.531,.236)
-  for(const [y,w,c] of [[.382,.24,wood],[.53,.25,wood],[.556,.255,plaster],[.659,.272,walnut]]) {
-    trim(root,c,x,y,.108,w,.023,w)
+  const x=-.224
+  block(root,ivory,x,.125,.124,.22,.515,.215)
+  for(const [y,w,c] of [[.318,.236,plaster],[.491,.247,plaster],[.51,.26,walnut],[.641,.266,wood],[.661,.287,walnut]]) {
+    trim(root,c,x,y,.124,w,.018,w)
   }
   for(const s of sides) {
     for(const t of sides) {
-      trim(root,wood,x+.111*s,.469,.108+.115*t,.022,.384,.021)
-      window(x+s*.047,.46,.108+.12*t,.044,.088)
-      window(x+s*.116,.46,.108+.048*t,.044,.088,PI/2)
+      trim(root,wood,x+.113*s,.58,.124+.114*t,.019,.136,.022)
+      trim(root,plaster,x+.098*s,.393,.124+.101*t,.021,.209,.023)
+      window(x+s*.089,.579,.124+.116*t,.04,.095)
+      window(x+s*.116,.579,.124+.089*t,.04,.095,PI/2)
     }
-    for(const u of [-.074,0,.074]) {
-      window(x+u,.608,.108+s*.121,.039,.065)
-      window(x+s*.117,.608,.108+u,.039,.065,PI/2)
+    window(x+s*.039,.371,.235,.047,.082)
+    for(let i=0;i<5;i++) trim(root,plaster,x+s*.098,.315+i*.034,.23,.032,.016,.022)
+  }
+  rosette(root,x,.455,.238,.04,9)
+  for(let i=0;i<4;i++) {
+    const a=i*PI/2
+    const dial=part(root,new T.CircleGeometry(.048,24),slate,x+.122*sin(a),.576,.124+.122*cos(a))
+    dial.rotation.y=a
+    part(root,new T.TorusGeometry(.049,.007,5,24),gold,...dial.position.toArray()).rotation.y=a
+    for(const [angle,length] of [[-.92,.029],[.71,.04]]) {
+      const hand=trim(root,cream,0,0,0,.008,length,.007)
+      hand.rotation.set(0,a,angle,'YXZ')
+      hand.position.copy(dial.position)
+      hand.translateZ(.005)
+      hand.translateY(length/2)
     }
   }
-  part(root,new T.TorusGeometry(.055,.01,5,20),wood,x,.323,.23)
-  part(root,new T.CircleGeometry(.051,20),cream,x,.323,.233)
-  trim(root,wood,x,.342,.237,.01,.04,.006)
-  trim(root,wood,x+.014,.323,.237,.033,.01,.006)
   // A little music-box gallery slides out from under the tower's helm.
-  const ballroom=joint(root,'Ballroom',x,.669,.108)
+  const ballroom=joint(root,'Ballroom',x,.669,.124)
   const glasswork=joint(ballroom,'BallroomPanes')
   for(const y of [.012,.276]) trim(ballroom,walnut,0,y,0,.35,.024,.35)
   for(const s of sides) {
@@ -503,25 +603,22 @@ function peles() {
     trim(ballroom,wood,.157*s,.143,0,.017,.244,.012)
   }
   const helm=joint(root,'Helm')
-  roof(x,.108,.316,.316,.672,.253,0,helm)
-  const mast=joint(helm,'Mast',x,.916,.108)
+  roof(x,.124,.303,.303,.669,.203,0,helm)
+  for(const s of sides) for(const t of sides) {
+    const u=x+s*.091,v=.124+t*.091
+    trim(helm,plaster,u,.702,v,.047,.09,.047)
+    roof(u,v,.066,.066,.747,.052,0,helm)
+  }
+  trim(helm,walnut,x,.851,.124,.049,.058,.049)
+  roof(x,.124,.079,.079,.874,.086,0,helm)
+  const mast=joint(helm,'Mast',x,.916,.124)
   trim(mast,wood,0,.04,0,.012,.08,.012)
   oval(mast,gold,0,.07,0,.014,.014,.014,8)
-  const flag=joint(helm,'Tricolour',x,.972,.108)
+  const flag=joint(helm,'Tricolour',x,.972,.124)
   for(const [i,c] of ['#134ac2','#ffcf1b','#ea2939'].entries()) {
     part(flag,new T.PlaneGeometry(.16,.32,5,2),c,.08+.16*i,-.16,0)
   }
 
-  for(const [cx,z,r,h] of [[.424,.136,.112,.477],[-.47,-.183,.092,.426]]) {
-    const rows=[[.121,1,stone],[.25,1,plaster],[.263,1.1,wood],[.279,1,ivory],
-      [h-.046,1,ivory],[h-.021,1.12,wood],[h,1.3,slate],[h+.027,1.24,tile],
-      [h+.061,.93,slate],[h+.215,.17,tile],[h+.239,.115,gold],[h+.25,0,gold]]
-    sewn(root,rows,16,([y,k],a)=>[cx+r*k*sin(a),y,z+r*k*cos(a)],([,,c])=>c)
-    for(let i=0;i<8;i++) {
-      const a=i*PI/4
-      window(cx+r*sin(a),h-.105,z+r*cos(a),.038,.081,a)
-    }
-  }
   return root
 }
 

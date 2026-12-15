@@ -83,6 +83,8 @@ There are **48 independently tappable world encounters: 22 landmarks and 26 anim
 
 Let a few places move subtly before a tap: water flows, mist drifts, a cable car sways. Make the tap visibly different from the idle motion. Keep every effect close to its landmark, without camera cuts, overlays or extra controls.
 
+Each real-world miniature must be recognizable by its own silhouette and materials, not a generic building or mountain of the same kind. Simplify and exaggerate the identifying features for a storybook, keeping detail legible at the normal phone scale and especially in Detail. At Peleș, show the long cream garden façade, dark half-timbered galleries, tall square clock tower, octagonal turret and varied slate spires from Greece as well as from the Romanian approach.
+
 Keep the first tap's signature reaction. On second and third taps give each landmark a related variation in movement, pattern or reveal, not just a change in volume or color. While stopped the mouse points, claps and cheers in turn, except that she waves back at Santa instead of pointing. Keep this separate from her own greetings. Cycle back naturally, with no collection, timers or progress UI. In particular:
 
 - At Peleș, let two tiny dancing silhouettes appear behind warmly lit windows on the second tap.

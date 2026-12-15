@@ -22,6 +22,7 @@ view stays steady until you stop and swipe to turn. On desktop, press
 This works while moving or stopped and does not turn on automatic follow.
 You start near Ioannina in northwestern Greece, looking north. Tap Peleș
 Castle ahead on the right or walk up to it to light its windows.
+Look for its square clock tower, dark timber balconies and octagonal turret.
 Use the globe button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
 to rotate Earth without moving the mouse character. Pinch or scroll to zoom.
 Tap or click a destination

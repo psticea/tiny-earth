@@ -22,9 +22,14 @@ function stone(root, color, x,y,z, w,h,d, radius = .014, taper = 0, rotation = 0
   return mesh
 }
 
-function patch(root, columns, rows, point, color) {
+function patch(root, columns, rows, point, color, peak=false) {
   const vertices = [], indices = []
   for(let j=0;j<rows.length;j++) for(let i=0;i<columns.length;i++) {
+    if(peak && j===rows.length-1 && i) {
+      const k=j*columns.length
+      indices.push(k-columns.length+i-1,k-columns.length+i,k)
+      continue
+    }
     vertices.push(...point(columns[i],rows[j]))
     if (i && j) {
       const k=j*columns.length+i
@@ -46,37 +51,95 @@ function bank(root, x,z, w,d, rows, round = .7, ripple = .045) {
   },([,,color],a)=>blend(color,'#775146',.048*(1+sin(5*a+x*17))))
 }
 
+// Lay out a small building in local coordinates without adding a runtime joint.
+function place(root,x,y,z,angle,build) {
+  const frame = new T.Group()
+  build(frame)
+  frame.position.set(x,y,z)
+  frame.rotation.y=angle
+  frame.updateMatrix()
+  for(const mesh of [...frame.children]) {
+    mesh.applyMatrix4(frame.matrix)
+    root.add(mesh)
+  }
+}
+
+function evergreen(root,x,y,z,h) {
+  part(root,new T.CylinderGeometry(h*.046,h*.063,h*.35,7),'#724735',x,y+h*.134,z)
+  sewn(root,[[.16,0],[.21,.294],[.49,.151],[.455,.242],[.709,.104],[.662,.178],[1,0]],9,
+    ([v,r],a)=>[x+h*r*sin(a),y+h*v,z+h*r*cos(a)],
+    ([v,r])=>blend('#255445','#9dbd46',.79*v+r*.52))
+}
+
 function giza() {
   const root = joint(null,'Giza')
   bank(root,0,0,.748,.532,[[0,0,'#a56842'],[0,.88,'#ae7142'],[.045,.98,'#d69b5c'],
     [.095,1,'#e4ac64'],[.13,.95,'#f9cc81'],[.145,.75,'#f2bc72'],[.15,0,'#b36e44']],.52,.026)
-  function pyramid(x,z,w,h,count,angle,quarry,cap) {
-    const step = h/count
-    for(let i=0;i<count;i++) {
-      const size = w*(1-i/count)
-      const color = i===count-1 ? cap : blend(quarry,'#ffe3a3',.04+.30*i/count+.06*sin(i*4))
-      stone(root,color,x,.125+i*step,z,size,step+.003,size,.009,w/count*.385,angle)
-      // A few offset blocks break up the long lines of dressed limestone.
-      for(let j=0;j<2 && i<count-2;j++) {
-        const a = angle+j*PI+i*PI/2
-        const u = .23*sin(4*i+j)*size, v=size/2-.013
-        const block = stone(root,blend(color,'#ffedb8',.22),x+u*cos(a)+v*sin(a),
-          .128+i*step,z-u*sin(a)+v*cos(a),.075,step*.88,.024,.007)
-        block.rotation.set(-Math.atan(.385*w/h),a,0,'YXZ')
+  function pyramid(x,z,w,h,count,angle,quarry,detail) {
+    // Keep the four planes unbroken. Suggest stone courses in colour, not steps.
+    for(let side=0;side<4;side++) {
+      const a=angle+side*PI/2
+      const face=(u,v,lift=0)=>{
+        const r=w*.5*(1-v)
+        return [x+u*r*cos(a)+(r+lift)*sin(a),.125+h*v,z-u*r*sin(a)+(r+lift)*cos(a)]
+      }
+      const rows=[[0,.4]]
+      for(let i=1;i<count;i++) {
+        rows.push([(i-.13)/count,.22+.31*i/count],[i/count,.052+.30*i/count])
+      }
+      rows.push([1,.69])
+      const shade=blend(quarry,'#a45131',[.02,.3,.15,.06][side])
+      patch(root,[-1,-.95,0,.95,1],rows,(u,[v])=>face(u,v),
+        (u,[,sun])=>blend(shade,'#ffde92',sun+(abs(u)===1 ? .19 : 0)),true)
+      for(let i=1;i<count-2;i++) {
+        const u=.62*sin(8*i+side), span=.067/(1-i/count)
+        patch(root,[u-span,u+span],[(i+.08)/count,(i+.86)/count],
+          (p,v)=>face(p,v,.002),()=>blend(shade,'#ffe6a3',i%3 ? .4 : .08))
+      }
+      // Khafre still wears a mantle of smooth, light limestone near the summit.
+      if(detail==='casing') patch(root,steps(8).map(t=>t*2-1),[0,.08,1],
+        (u,t)=>face(u,1-(1-t)*(.24+.035*cos(10*u+side)),.004*(1-t)),
+        (_,t)=>blend('#ffdf9f','#fffae4',.26+.68*t),true)
+      if(detail==='entrance' && side===0) {
+        patch(root,[-.083,.083],[.23,.306],(u,v)=>face(u,v,.005),()=>'#743b26')
+        for(const s of [-1,1]) {
+          cord(root,'#ffde96',.014,[face(.13*s,.285,.008),face(0,.334,.008)],1)
+        }
       }
     }
-    const tip=w/count*.33
-    stone(root,cap,x,.125+h-.005,z,tip,.035,tip,.003,tip*.43,angle)
   }
-  pyramid(-.075,-.089,.756,.845,11,.205,'#d5914c','#ffdf92')
-  pyramid(.412,.138,.539,.593,8,-.16,'#de9e5e','#fff0c5')
-  pyramid(-.519,.207,.373,.417,6,.12,'#c77b42','#f5c367')
+  pyramid(-.084,-.058,.808,.875,15,.039,'#db954c','entrance')
+  pyramid(.398,.008,.546,.663,11,.075,'#d58240','casing')
+  pyramid(-.49,.069,.352,.412,8,.091,'#c97a40')
+
+  // The recumbent lion looks along the edge of the plateau, clear of the sand reveal.
+  place(root,-.195,.133,.375,1.37,lion=>{
+    stone(lion,'#cb8448',0,-.009,0,.183,.046,.443,.016,.007)
+    oval(lion,'#df9953',0,.068,-.072,.083,.062,.14)
+    oval(lion,'#eaac62',0,.089,.042,.079,.092,.086)
+    for(const s of [-1,1]) {
+      oval(lion,'#f7bd74',s*.049,.054,.125,.034,.03,.094,10)
+      oval(lion,'#edaa61',s*.05,.074,-.132,.038,.056,.064,10)
+    }
+    sewn(lion,[[.094,.061,.046],[.123,.096,.052],[.179,.085,.055],[.219,.096,.056],
+      [.248,.066,.06],[.26,.041,.047],[.263,0,0]],16,
+    ([y,w,d],a)=>[w*soft(sin(a),.6),y,.036+d*cos(a)],
+    ([y])=>y===.219 || y===.123 ? '#b66937' : '#f9c874')
+    oval(lion,'#ffce81',0,.188,.085,.058,.064,.047)
+    cord(lion,'#b96a36',.008,[[-.056,.22,.092],[0,.225,.128],[.056,.22,.092]],6)
+    for(const s of [-1,1]) {
+      oval(lion,'#653c31',s*.023,.198,.128,.011,.005,.004,8)
+      oval(lion,'#f8be69',s*.058,.181,.089,.009,.014,.009,8)
+    }
+    oval(lion,'#eaa253',0,.18,.132,.008,.012,.006,8)
+    oval(lion,'#914b2a',0,.159,.126,.015,.003,.003,8)
+  })
   for(const [x,z,s] of [[-.58,-.22,1],[-.61,-.12,.6],[-.44,-.3,.75],
-    [.49,-.286,.98],[.565,-.208,.6],[-.206,.38,.7],[-.12,.422,.55]]) {
+    [.49,-.286,.98],[.565,-.208,.6],[.33,.38,.7],[.396,.382,.55]]) {
     oval(root,'#e8ac61',x,.128,z,.072*s,.058*s,.068*s,8)
   }
   for(let i=0;i<3;i++) {
-    cord(root,'#ffe5a0',.007,[[-.295,.145,.33+i*.04],[-.065,.151,.31+i*.035],[.115,.145,.35+i*.035]],7)
+    cord(root,'#ffe5a0',.006,[[.085,.152,.376+i*.034],[.204,.153,.349+i*.029],[.315,.144,.37+i*.03]],7)
   }
   return root
 }
@@ -107,9 +170,14 @@ function wall() {
   ]
   patch(root,steps(36),[...profile,...profile.slice().reverse().map(([y,z,c])=>[y,-z,c])],
     (t,[y,z])=>at(t,y,z).slice(0,3),(t,[,,c])=>blend(c,shadow,.12*(1+sin(9*t))))
+  for(let i=0;i<30;i++) {
+    patch(root,[(i+.03)/30,(i+.5)/30,(i+.96)/30],[.064,-.064],
+      (t,z)=>at(t,-.007,z).slice(0,3),()=>i%2 ? '#d0ac82' : '#c19971')
+  }
   for(let i=0;i<20;i++) for(const s of [-1,1]) {
     const [x,y,z,a] = at((i+.5)/20,.03,s*.083)
     stone(root,cream,x,y,z,.053,.054,.045,.006,0,a)
+    stone(root,'#906b52',x+s*.023*sin(a),y+.009,z+s*.023*cos(a),.014,.027,.005,.002,0,a)
   }
   for(const t of [0,1]) {
     const [x,y,z,a] = at(t,-.33,0)
@@ -132,6 +200,12 @@ function wall() {
       const gate = stone(root,shadow,.16*sin(b),-.069,.16*cos(b),.098,.097,.018,.004,0,b)
       gate.rotation.set(-.1,b,0,'YXZ')
       oval(root,shadow,.159*sin(b),.025,.159*cos(b),.049,.051,.009,10).rotation.y=b
+      const arch=steps(10).map(t=>[.056*cos(PI*t),.024+.056*sin(PI*t)])
+      cord(root,cream,.01,[[.056,-.072],...arch,[-.056,-.072]].map(([u,v])=>{
+        const d=.167-.1*v
+        return [u*cos(b)+d*sin(b),v,d*cos(b)-u*sin(b)]
+      }),14)
+      stone(root,'#ffdb91',.159*sin(b),.071,.159*cos(b),.032,.026,.023,.004,0,b)
       stone(root,'#893a28',.134*sin(b)+.134*cos(b),.15,.134*cos(b)-.134*sin(b),.024,.15,.024)
     }
     // Curled tile eaves: lift the four hip ridges above the bowed roofline.
@@ -142,6 +216,10 @@ function wall() {
     cord(root,'#dea45a',.013,[[-.111,.453,0],[0,.398,0],[.111,.453,0]])
     for(const s of [-1,1]) {
       oval(root,'#ffc771',s*.108,.453,0,.017,.022,.017,8)
+      for(const q of [-1,1]) {
+        cord(root,'#81a789',.01,[[s*.189,.345,q*.189],[s*.139,.354,q*.139],
+          [s*.084,.378,q*.074],[s*.058,.415,0]],6)
+      }
     }
     for(const node of root.children.slice(start)) {
       node.scale.multiplyScalar(scale)
@@ -152,6 +230,8 @@ function wall() {
   }
   watchtower(.147,.8)
   watchtower(.687,1)
+  for(const tree of [[-.495,.183,.279,.173],[-.422,.18,.327,.114],
+    [.277,.216,.268,.183],[.378,.2,.316,.124],[.137,.362,-.301,.169]]) evergreen(root,...tree)
   for(const [i,t] of [.038,.257,.365,.48,.567,.817,.94].entries()) {
     for(const side of [-1,1]) {
       const [x,y,z] = at(t,.086,side*.127)
@@ -160,6 +240,7 @@ function wall() {
         [x,y+.055,z]],4)
       oval(root,'#db4320',x,y,z,.036,.045,.036,8)
       for(const s of [-1,1]) oval(root,'#fbb348',x,y+.042*s,z,.019,.009,.019,6)
+      oval(root,'#bd4327',x,y-.065,z,.009,.023,.009,6)
     }
   }
   return root
@@ -218,6 +299,9 @@ function niagara() {
     [-.44,.313,.118,.12,.351,true],[-.564,.29,.122,.097,.224,false],
     [.398,.373,.095,.101,.164,false],[-.331,.404,.086,.069,.091,false],
     [.308,.422,.045,.043,.057,false]]) outcrop(...row)
+  for(const tree of [[-.55,.688,.072,.219],[-.478,.687,.151,.152],
+    [.493,.5,.21,.208],[.545,.435,.216,.158],[-.421,.341,.314,.152],
+    [.414,.786,-.307,.172],[-.448,.857,-.435,.122]]) evergreen(root,...tree)
 
   // One continuous ribbon: outlet, plunge pool, accelerating fall, rounded lip, inlet.
   const brink = u=>-.02+.214*u*u+.011*sin(8*u)
@@ -226,7 +310,7 @@ function niagara() {
   // Keep the motion paths in the same coordinates as the folds of the curtain.
   root.userData.streams=steps(15).map(t=>steps(6).map(f=>
     fall((t-.5)*1.65,f).map(c=>Number(c.toFixed(4)))))
-  const curtain = steps(12).reverse().map(f=>[f,blend('#cdf8eb','#68d3da',sin(PI*f))])
+  const curtain = steps(12).reverse().map(f=>[f,blend('#dcfff2','#39bfc4',sin(PI*f))])
   const flow = [[.5,'#55b6bf'],[.455,'#5bc6c9'],[.369,'#429fb7'],[.306,'#65cdd3'],
     ...curtain,[-.018,'#b1eee9'],[-.064,'#78ddd6'],[-.189,'#4cbbc2'],[-.47,'#55b6bf']]
   function water(u,row) {
@@ -239,6 +323,15 @@ function niagara() {
   }
   patch(root,steps(64).map(t=>t*2-1),flow,water,(u,[,c])=>
     blend(c,'#207da2',.145*(1+sin(37*u)+.52*cos(71*u))*(1-abs(u)**4)+.12*abs(u)))
+  // Broken white crests bend round the Horseshoe before the water drops.
+  for(const [u,width,setback] of [[-.61,.26,.044],[-.16,.13,.035],[.39,.41,.04],
+    [.11,.26,.17],[-.52,.15,.247],[.58,.075,.308]]) {
+    patch(root,steps(14),[-1,1],(t,s)=>{
+      const v=u+width*(2*t-1), r=setback+.013*sin(8*t)+s*(.001+.008*sin(PI*t))
+      const [x,y,z]=water(v,[-r])
+      return [x,y+.009,z]
+    },(_,s)=>s>0 ? '#f1fffa' : '#97ebe3')
+  }
   for(let i=0;i<13;i++) {
     const u=(i-6)*.149+.03*sin(i)
     const path = steps(8).map(t=>{
@@ -260,94 +353,168 @@ function machu() {
   const root=joint(null,'Machu')
   bank(root,0,0,.727,.513,[[0,0,'#65554f'],[0,.844,'#655753'],[.078,.987,'#876e5d'],
     [.129,1,'#8b9944'],[.165,.936,'#b6be59'],[.169,0,'#799142']],.637,.039)
-  for(const [x,z,w,h,lean] of [[-.409,-.111,.242,.645,.078],[.345,-.156,.27,.689,.068],
-    [.016,-.145,.324,1,-.091]]) {
-    const rows = [[.126,1,'#475b3f'],[.314,1,'#475b43'],[h*.69,.772,'#685f58',lean*.5],
-      [h*.82,.55,'#877b64',lean],[h*.923,.376,'#687c3f',lean],[h*.979,.247,'#899e47',lean*.827],
-      [h,0,'#a7ad52',lean*.8]]
-    sewn(root,rows,30,([y,r,,offset=0],a)=>{
-      const lobe = 1+.107*sin(6*a)+.083*cos(9*a+y)
-      return [x+offset+w*r*sin(a)*lobe,y,z+w*r*.78*cos(a)*lobe]
-    },([y,,c],a)=>blend(c,'#a0b549',.38*(1+sin(5*a+x*5+y))))
+  // Huayna Picchu's crag leans out of a lower, forested saddle. Bare granite
+  // follows the vertical flutes rather than colouring each peak in stripes.
+  for(const [x,z,w,h,lean] of [[-.423,-.148,.194,.602,.039],[.355,-.108,.236,.666,.103],
+    [.106,-.179,.217,.818,.097],[.002,-.159,.315,1,-.091]]) {
+    const rows = [[.126,1,0],[.316,1,0],[h*.66,.778,.27],[h*.72,.63,.73],
+      [h*.84,.476,.94],[h*.882,.384,1.14],[h*.957,.272,1],[h*.985,.151,.79],[h,0,.77]]
+    sewn(root,rows,40,([y,r,bend],a)=>{
+      const lobe=1+.128*sin(6*a+2*y)+.108*cos(9*a+y)+.071*cos(15*a)
+      return [x+lean*bend+w*r*sin(a)*lobe,y-.017*r*sin(4*a+y),z+w*r*.714*cos(a)*lobe]
+    },([y],a)=>{
+      const rock=blend('#3c5946','#988975',.42+.43*cos(9*a+y))
+      const green=blend('#376443','#a5bc4d',y/h)
+      return blend(rock,green,.26+.48*sin(6*a+2*y)+.87*(y/h)**10)
+    })
   }
-  // Tiers of ashlar walls follow the contour of the green saddle.
-  for(let i=0;i<3;i++) {
-    const y=.201+.057*i
-    bank(root,.024,-.238,.558-.055*i,.249-i*.042,[[y-.062,1,'#715444'],[y-.014,1,'#b49d75'],
-      [y-.011,.994,'#8ba043'],[y,.954,'#b7c957'],[y,0,'#728b3d']],.47,.043)
+
+  // Fold the retaining walls around the ridge, leaving a grassy plaza at
+  // the top. The short flight of steps follows the kink in each front wall.
+  for(let i=0;i<6;i++) {
+    const y=.216+.054*i, x=.006+.013*i, z=.464-.047*i
+    const rim=[[-.47+.042*i,z-.037],[-.19+.02*i,z+.012],[x,z],[.23,z-.031],
+      [.439-.026*i,z-.042],[.646-.049*i,.187],[.664-.05*i,-.091],
+      [.485-.02*i,-.349+.028*i],[.263,-.444+.025*i],[-.286,-.434+.036*i],
+      [-.556+.045*i,-.303+.034*i],[-.658+.048*i,-.057],[-.609+.043*i,.241-.023*i]]
+    sewn(root,[[y-.071,1,'#695647'],[y-.022,.993,'#c1ab86'],[y-.013,.991,'#8a8646'],
+      [y,.976,'#cad861'],[y,.911,'#91b643'],[y,0,'#759340']],rim.length,
+    ([v,r],a)=>{
+      const [u,w]=rim[Math.round(a*rim.length/(2*PI))]
+      return [r*u,v,r*w]
+    },([,,c],a)=>blend(c,'#63523c',.09*(1+sin(6*a+i))))
+    stone(root,'#b09878',x,y-.051,z+.016,.093,.034,.042,.005,0,.119)
+    stone(root,'#ecd199',x+.006,y-.026,z-.008,.092,.031,.042,.005,0,.119)
   }
-  for(let i=0;i<5;i++) {
-    const x=-.024*sin(1.5*i), z=.114-.023*i
-    const r=.664-.052*i, y=.21+i*.066
-    bank(root,x,z,r,.354-i*.045,[[y-.069,1,'#78624d'],[y-.019,.998,'#b7a07d'],
-      [y-.014,1,'#71843c'],[y,.974,'#c9ce65'],[y,.68,'#9fb342'],[y,0,'#79903d']],.416,.028)
-    for(const s of [-1,1]) {
-      const a = s===1 ? .09 : -.21
-      stone(root,'#c1ab8a',.022+i*.014,y-.048,z+s*(.353-i*.045),.089,.039,.063,.006,0,a)
-      stone(root,'#e6c890',.029+i*.014,y-.022,z+s*(.333-i*.045),.086,.031,.06,.006,0,a)
-    }
+
+  const ashlar='#d3b992', sun='#f2d5a3'
+  function hall(x,y,z,a,w,d,h,bays,thatched=false) {
+    place(root,x,y,z,a,room=>{
+      const sill=bays===1 ? 0 : .034, lintel=h-.023, bay=w/bays
+      stone(room,'#95795c',0,-.115,0,w+.007,.123,d+.007,.005)
+      stone(room,'#604939',0,.004,0,w-.032,.007,d-.033,.002)
+      stone(room,'#87705e',0,0,-d/2+.012,w,h-.012,.027,.005,.004)
+      stone(room,sun,0,h-.017,-d/2+.012,w,.018,.028,.004)
+      if(sill) stone(room,ashlar,0,0,d/2-.012,w,sill,.026,.004)
+      // Skew just the inner edges of the jambs for Inca trapezoidal openings.
+      for(let i=0;i<=bays;i++) {
+        const u=-w/2+i*bay, opening=Math.min(.064,.57*bay)
+        const panel=new T.BoxGeometry(1,1,1,1,4,1)
+        const pos=panel.attributes.position
+        for(let k=0;k<pos.count;k++) {
+          const s=Math.sign(pos.getX(k)), top=pos.getY(k)+.5
+          const outer=(i===0 && s<0) || (i===bays && s>0)
+          pos.setXYZ(k,u+s*(outer ? 0 : (bay-opening)*.5+.009*top),
+            sill+top*(lintel-sill),.029*pos.getZ(k))
+        }
+        panel.computeVertexNormals()
+        part(room,panel,k=>{
+          const course=Math.round(4*(pos.getY(k)-sill)/(lintel-sill))
+          return blend(ashlar,'#8e715d',course===2 ? .43 : .08*((course+i)%3))
+        },0,0,d/2-.012)
+      }
+      stone(room,sun,0,lintel,d/2-.012,w+.005,.024,.034,.005)
+      for(const s of [-1,1]) {
+        const end=s*(w/2-.012)
+        stone(room,ashlar,end,0,0,.026,h-.003,d-.04,.004)
+        if(bays===3) {
+          stone(room,sun,end,h-.006,-.008,.029,.024,d-.051,.004)
+          stone(room,ashlar,end,h+.016,-.026,.028,.021,d-.092,.004)
+        }
+        if(bays!==3) {
+          const triangle=new T.Shape()
+          triangle.moveTo(-d/2,0).lineTo(d/2,0).lineTo(0,d*.53).closePath()
+          const gable=new T.ExtrudeGeometry(triangle,{depth:.023,bevelEnabled:false})
+          part(room,gable,sun,end-.0115,h-.006,0).rotation.y=PI/2
+        }
+        if(thatched) {
+          const roof=new T.BoxGeometry(w+.043,.023,d*.9)
+          part(room,roof,'#d79442',0,h+d*.205,s*d*.303).rotation.x=s*.81
+          for(let i=-2;i<=2;i++) cord(room,'#f6bd5d',.004,[[i*w*.209,h+d*.59,0],
+            [i*w*.209,h-d*.081,s*d*.61]],1)
+        }
+      }
+      if(thatched) stone(room,'#f6be60',0,h+d*.505,0,w+.051,.025,.025,.006)
+    })
   }
-  for(const [x,z,y,w,h,a] of [[-.232,.061,.468,.222,.173,.22],[.228,.016,.468,.19,.12,-.08],
-    [-.422,.116,.334,.104,.157,.42],[.43,.153,.333,.138,.151,-.377]]) {
-    const start=root.children.length
-    stone(root,'#c2a885',0,0,0,w,h*.674,.111,.009,.013)
-    for(const s of [-1,1]) {
-      stone(root,'#dfc099',s*(w/2-.019),.068,0,.037,h-.074,.106,.005,.006)
-      stone(root,'#55483b',0,.01,s*.053,w*.284,h*.454,.011,.004,.004)
-      stone(root,'#f3d29f',0,h*.49,s*.052,w*.459,.017,.018,.004)
-    }
-    for(const node of root.children.slice(start)) {
-      node.position.applyAxisAngle(new T.Vector3(0,1,0),a).add(new T.Vector3(x,y,z))
-      node.rotation.y=a
-    }
+  hall(-.243,.484,.025,.305,.203,.141,.119,1,true)
+  hall(.226,.484,.036,-.257,.264,.131,.145,3)
+  hall(-.457,.379,.115,.666,.164,.103,.102,1)
+  hall(.487,.379,.062,-.925,.153,.115,.124,1)
+  hall(.255,.433,-.32,2.912,.171,.113,.106,2)
+  hall(-.268,.379,-.317,-2.92,.192,.114,.119,1,true)
+  for(const [x,y,z,w,a] of [[-.115,.485,.162,.184,.07],[-.193,.485,.116,.109,1.5],
+    [.356,.43,.164,.133,-.49],[.425,.378,.213,.132,.241],
+    [-.31,.379,.258,.152,.34],[-.398,.326,.319,.114,.073]]) {
+    stone(root,ashlar,x,y-.011,z,w,.063,.042,.006,.004,a)
+    stone(root,sun,x+.019*cos(a),y+.049,z-.019*sin(a),w-.046,.023,.038,.005,0,a)
   }
   return root
 }
 
 function sydney() {
   const root=joint(null,'Sydney')
-  const ivory='#fff5d9', tile='#d4e8e5', brass='#d99853'
+  const ivory='#fff8e2', tile='#a7c8cd', brass='#ecae63'
   stone(root,'#894e40',0,0,0,1.43,.135,.843,.055)
   stone(root,'#dd9366',0,.082,0,1.501,.068,.91,.026)
   stone(root,'#ffce85',0,.14,0,1.463,.027,.874)
-  stone(root,'#b6684d',-.043,.159,0,1.291,.091,.758)
+  stone(root,'#305568',-.043,.159,0,1.291,.091,.758)
   stone(root,'#fac684',-.043,.221,0,1.346,.043,.793)
   for(const s of [-1,1]) {
-    for(let i=0;i<12;i++) stone(root,'#975440',-.611+i*.103,.164,s*.378,.046,.052,.011,.004)
-    for(let i=0;i<5;i++) stone(root,'#ffd99f',.281,.032+i*.027,s*(.489-i*.021),
-      .421,.028,.049,.007)
+    for(let i=0;i<=14;i++) {
+      const x=-.658+i*.088
+      stone(root,'#e49d6e',x,.164,s*.38,.021,.06,.022,.004)
+      if(i<14) stone(root,'#71adb4',x+.044,.172,s*.38,.062,.013,.006,.002)
+    }
+    for(let i=0;i<5;i++) stone(root,'#ffd99f',.268,.032+i*.027,s*(.489-i*.013),
+      .424,.028,.049,.005)
+  }
+  // A wide processional stair between the two returns of the sandstone podium.
+  for(let i=0;i<6;i++) {
+    stone(root,'#fbd59e',.724-i*.021,.161+i*.017,0,.044,.021,.589,.004)
+  }
+  for(const s of [-1,1]) {
+    const cheek=stone(root,'#d28652',.672,.158,s*.315,.18,.045,.047,.007)
+    cheek.rotation.z=-.64
   }
   // Slice each shell along its keel. The outer flanks wrap a fan of glass mullions.
   function sail(x,z,w,h,d,dir) {
     const foot=.258
     function shell(u,v) {
       const t = abs(v)
-      const rib = .004*sin(PI*t*6)**2
-      return [x+dir*w*(u-.33*t**1.34*u),foot+h*(sin(u*1.52)**.72*(1-.978*t**1.7))+rib,
-        z+d*v*(.43+.57*sin(u*1.66))]
+      const rib = .007*sin(PI*t*3)**2*sin(u*PI)
+      const arch=.65*sin(u*1.52)**.72+.35*u
+      return [x+dir*w*u*(1-.33*t**1.34),foot+h*arch*(1-.994*t**1.54)-rib,
+        z+d*v*(.23+.77*sin(u*1.66))]
     }
-    const span=steps(18).map(t=>dir*(2*t-1))
+    const span=steps(24).map(t=>dir*(2*t-1))
     patch(root,span,steps(12),(v,u)=>shell(u,v),
-      (v,u)=>blend(tile,ivory,.19+.57*u+.24*cos(PI*v*6)))
-    patch(root,span.slice().reverse(),[0,.42,.88,1],(v,t)=>{
+      (v,u)=>blend(tile,ivory,.39+.41*u+.18*cos(PI*v*6)-.14*abs(v)))
+    function glass(v,t) {
       const [x1,y1,z1] = shell(1,v)
-      return [x1-dir*w*.128*(1-t)*(1-v*v),foot+(y1-foot)*t,z1]
-    },(_,t)=>blend('#477480','#172f45',t))
+      return [x1-dir*w*.158*(1-t)*(1-v*v),foot+(y1-foot)*t,z1]
+    }
+    patch(root,span.slice().reverse(),[0,.29,.46,.61,.91,1],glass,(v,t)=>{
+      const gleam=.46+.41*cos(10*v-3*t)
+      return blend('#163449','#7ec8d0',t===.46 ? gleam : .44*(1-t))
+    })
     for(const v of [-.75,-.5,-.25,0,.25,.5,.75]) {
-      const [x1,y1,z1]=shell(1,v)
-      cord(root,brass,.005,[[x1-dir*w*.128*(1-v*v),foot,z1],[x1,y1,z1]],1)
+      cord(root,brass,.005,[glass(v,0),glass(v,1)],1)
+    }
+    for(const t of [.29,.61]) {
+      cord(root,'#ac815d',.004,span.map(v=>glass(v,t)),24)
     }
     cord(root,ivory,.012,span.map(v=>shell(1,v)),24)
-    for(const v of [-.666,-.333,0,.333,.666]) {
-      cord(root,ivory,.006,steps(10).map(u=>shell(u,v)),11)
+    for(const v of [-2/3,-1/3,0,1/3,2/3]) {
+      cord(root,ivory,.008,steps(12).map(u=>shell(u,v)),12)
     }
   }
   sail(-.661,-.149,.548,.725,.214,1)
-  sail(-.349,-.149,.534,.526,.217,1)
-  sail(.655,-.149,.441,.408,.203,-1)
+  sail(-.349,-.149,.5,.526,.217,1)
+  sail(.655,-.149,.413,.408,.203,-1)
   sail(-.559,.19,.487,.519,.178,1)
-  sail(-.287,.19,.512,.397,.175,1)
-  sail(.591,.19,.338,.288,.146,-1)
+  sail(-.287,.19,.466,.397,.175,1)
+  sail(.591,.19,.301,.288,.146,-1)
   return root
 }
 

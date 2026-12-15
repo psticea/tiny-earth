@@ -23,6 +23,18 @@ function cabin(root,windows) {
     patch(root,[-1,-.5,0,.5,1],[0,1],(x,t)=>[s*.92*x,.9+t*(.62-.57*abs(x)),s*.73],
       (_,t)=>t?cranberry:'#e73f35')
     for(const z of sides) slab(root,toast,s*.883,.19,z*.698,.134,.81,.135,.023)
+    // A garland follows the gable, below the overhanging snow.
+    const eaves=x=>[x,1.499-.62*Math.abs(x),s*.844]
+    cord(root,spruce,.042,[-1,-.58,-.16,0,.16,.58,1].map(eaves),20)
+    for(let i=-4;i<=4;i++) {
+      const [x,y,z]=eaves(.224*i)
+      puff(root,i%2 ? gold : scarlet,x,y-.029,z+s*.034,.055,.059,.055,8)
+    }
+    for(let i=0;i<7;i++) {
+      const z=(i-3)*.248
+      const h=.124+.086*cos(i*2.4+s)
+      turn(root,1.102*s,z,[[.948-h,0,ice],[.931,.038,ice],[1.052,.055,snow]],7)
+    }
   }
 
   // A single recessed arch pattern, with only the amber glass on the lighting joint.

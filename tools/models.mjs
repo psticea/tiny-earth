@@ -284,6 +284,14 @@ function tower() {
     for (const s of [-1,1]) {
       beam(bronze,.003,[[s*.04,.087,.074],[s*.046,.118,.062]])
       beam(trim,.003,[[s*.068,.067,.082],[s*.018,.118,.062]])
+      // Diagonal lower trusses and the lift rails inside the open legs.
+      beam(iron,.0031,[[s*.084,.016,.106],[s*.05,.12,.062]])
+      for(let i=0;i<4;i++) {
+        const y=.017+.024*i
+        const leg=(height,outer)=>[s*((outer?.112:.09)-height*(outer?.42:.34)),height,.109-height*.41]
+        beam(bronze,.0022,[leg(y,true),leg(y+.024,false)])
+        beam(glint,.0018,[leg(y,false),leg(y+.024,true)])
+      }
     }
     for (let i=1;i<bays.length;i++) {
       const [y,r]=bays[i-1], [h,s]=bays[i]
@@ -305,6 +313,14 @@ function tower() {
     deck(w,.011,y,iron)
     deck(w+.004,.004,y+.006,trim)
     deck(w+.001,.002,y-.005,glint)
+    for (const s of [-1,1]) for(let i=-2;i<=2;i++) {
+      const inset=i*w*.177
+      for (const swap of [false,true]) {
+        const x=swap ? s*w*.504 : inset, z=swap ? inset : s*w*.504
+        part(root,new T.BoxGeometry(swap?.002:w*.14,.005,swap?w*.14:.002),
+          '#594047',x,y,z)
+      }
+    }
   }
   part(root,new T.CylinderGeometry(.004,.014,.085,10),iron,0,.446,0)
   deck(.031,.016,.421,bronze)

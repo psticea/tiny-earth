@@ -147,7 +147,7 @@ function pass(model:T.Group):Gesture {
   return (_,{power,phase,second,third},reduced,night)=>{
     const through=reduced ? .18*(second+third) : smoothstep(phase,0,.82)
     const drift=power*through
-    cloud.position.set(-.13+(.453-.39*second-.86*third)*drift,.822+(-.147+.62*second-.31*third)*drift,
+    cloud.position.set(-.13+(.453-.39*second-.86*third)*drift,.75+(-.147+.62*second-.31*third)*drift,
       .122+(-.351+.43*third)*drift)
     cloud.scale.set(1-(.47-.8*third)*drift,1-.26*drift,1)
     mist.opacity=(.92-.24*night)*(1-power*(reduced ? .93-.5*(second+third) : .21+(.79-.75*(second+third))*through))

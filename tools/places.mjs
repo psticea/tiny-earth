@@ -41,6 +41,15 @@ function patch(root,columns,rows,point,tint) {
   return part(root,g,i=>tint(columns[i%n],rows[Math.floor(i/n)]),0,0,0)
 }
 
+// A single shared apex keeps the normals defined where a surface narrows to a point.
+function fan(root,rim,tip,edge,center) {
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute([...rim,tip].flat(),3))
+  g.setIndex(rim.slice(1).flatMap((_,i)=>[i,i+1,rim.length]))
+  g.computeVertexNormals()
+  part(root,g,i=>i===rim.length ? center : edge,0,0,0)
+}
+
 function island(root,w,d,colors,power=.72,wave=.029) {
   const [shade,rim,lip,center]=colors
   sewn(root,[[0,0,shade],[0,.9,shade],[.035,.98,rim],[.074,1,rim],
@@ -56,63 +65,108 @@ const sand=['#894333','#cd7142','#ffbc74','#ec9a5a']
 
 function taj() {
   const root=joint(null,'Taj')
-  const marble='#fff7e8', shade='#bea698', blue='#36778a'
+  const marble='#fff7e8', shade='#c3a48c', blue='#315269', jade='#46847b'
   island(root,.586,.63,['#8e5546','#c07052','#ffda9f','#a4b84d'],.46,.006)
   slab(root,'#d5946e',0,.107,-.143,1.084,.058,.825,.02)
   slab(root,marble,0,.16,-.143,1.096,.037,.837)
-  slab(root,marble,0,.184,-.134,.627,.312,.613,.078)
-  slab(root,'#f5cd9d',0,.484,-.134,.655,.021,.637)
-  slab(root,marble,0,.503,-.134,.648,.02,.637)
-  // Recessed pointed portals, with a stepped sandstone and turquoise inlay.
+  // The chamfered corners have their own two-storey niches.
+  const body=[[.193,.314,shade],[.211,.314,ivory],[.329,.314,marble],[.336,.318,shade],
+    [.344,.318,ivory],[.351,.314,marble],[.48,.314,marble],[.49,.321,shade],
+    [.501,.325,ivory],[.51,.32,brass],[.522,.32,marble]]
+  const outline=[[-.75,1],[.75,1],[1,.75],[1,-.75],[.75,-1],[-.75,-1],[-1,-.75],[-1,.75],[-.75,1]]
+  patch(root,outline,body,([x,z],[y,r])=>[r*x,y,-.134+r*z],(_,row)=>row[2])
+  fan(root,outline.map(([x,z])=>[.32*x,.522,-.134+.32*z]),[0,.523,-.134],marble,ivory)
+  const profile=[[1,0],[1,.55],[.967,.655],[.885,.744],[.75,.82],[.55,.889],[.28,.95],
+    [0,1],[-.28,.95],[-.55,.889],[-.75,.82],[-.885,.744],[-.967,.655],[-1,.55],[-1,0]]
   for(let j=0;j<4;j++) {
     const angle=j*PI/2, s=sin(angle), c=cos(angle)
     const at=(x,y,z)=>[x*c+z*s,y,-.134+z*c-x*s]
-    slab(root,marble,...at(0,.197,.309),.284,.341,.067).rotation.y=angle
-    slab(root,brass,...at(0,.527,.309),.296,.016,.08).rotation.y=angle
-    function arch(dx,base,d,w,h,n) {
-      const profile=[[-1,0],[-1,.58],[-.87,.75],[-.57,.88],[0,1],[.57,.88],[.87,.75],[1,.58],[1,0]]
-      // Right to left around the top: the center of the arch faces out.
-      patch(root,profile.slice().reverse(),n ? [[1.12,0,shade],[1,.005,ivory],[.9,.006,blue],
-        [.84,.005,'#283e50'],[.6,.004,'#4a7074'],[0,.004,'#182f49']] :
-        [[1,0,shade],[.82,.004,blue],[0,.004,'#244659']],
-      ([u,v],[r,z])=>at(dx+w*u*r,base+h*v*r,d+z),(_,row)=>row[2])
+    const panel=(color,x,y,d,w,h,b)=>slab(root,color,...at(x,y,d),w,h,b,.003).rotation.y=angle
+    panel(marble,0,.197,.321,.264,.35,.064)
+    panel(shade,0,.539,.321,.277,.009,.076)
+    panel(ivory,0,.547,.321,.278,.01,.077)
+    function arch(dx,base,d,w,h,layers,corner=false) {
+      const point=([u,v],[r,z])=>{
+        const x=dx+w*u*r, y=base+h*v*r
+        return corner ? at((d+z+x)*Math.SQRT1_2,y,(d+z-x)*Math.SQRT1_2) : at(x,y,d+z)
+      }
+      const edge=layers.at(-2), center=layers.at(-1)
+      patch(root,profile,layers.slice(0,-1),point,(_,row)=>row[2])
+      fan(root,profile.map(p=>point(p,edge)),point([0,0],center),edge[2],center[2])
     }
-    arch(0,.198,.344,.107,.286,true)
+    const niche=[[1.03,0,shade],[.946,.004,ivory],[.848,.005,jade],[.8,.002,blue],[0,.002,'#6b99a2']]
+    // A pale vault set inside the dark outline of the great iwan, with two smaller portals within.
+    arch(0,.198,.355,.103,.286,[[1.05,.001,brass],[1,.002,blue],[.974,.003,blue],
+      [.957,.005,ivory],[.908,.006,marble],[.894,.005,shade],[.77,.001,'#7c7374'],[0,.001,'#e9caaa']])
+    arch(0,.198,.358,.052,.134,niche)
+    arch(0,.345,.358,.05,.091,niche)
+    panel(ivory,0,.331,.361,.155,.01,.009)
+    panel(blue,0,.521,.355,.235,.006,.004)
+    for(const y of [.21,.355]) arch(0,y,.389,.046,.119,niche,true)
     for(const side of sides) {
-      for(const y of [.204,.349]) arch(side*.208,y,.316,.047,.121,false)
-      cord(root,'#d59e5b',.006,[at(side*.131,.204,.343),at(side*.131,.529,.343)],1)
+      for(const y of [.21,.355]) arch(side*.182,y,.315,.043,.119,niche)
+      panel(blue,side*.116,.199,.355,.006,.323,.004)
+      panel(jade,side*.018,.354,.364,.005,.055,.005)
+      const [x,,z]=at(side*.13,0,.349)
+      turn(root,x,z,[[.197,.01,shade],[.526,.01,marble],[.54,.013,brass],
+        [.558,.009,ivory],[.566,.012,ivory],[.586,0,brass]],8)
+      sewn(root,[[.017,0,shade],[.013,.003,jade],[.006,.004,ivory],[0,.004,brass]],20,
+        ([r,d],a)=>at(side*.082+r*sin(a)*(1+.18*cos(5*a)),.475-r*cos(a)*(1+.18*cos(5*a)),.355+d),
+        row=>row[2])
     }
   }
   function dome(x,z,y,w,h,n) {
-    const rows=[[0,.81,shade],[.08,.86,ivory],[.14,.81,marble],[.22,.81,shade],[.24,.92,ivory],
-      [.39,1,'#ead4bd'],[.54,.965,marble],[.66,.835,marble],[.75,.621,marble],
-      [.823,.31,'#ffdf92'],[.854,.164,brass],[.88,.19,brass],[.9,.08,brass],[1,.012,brass]]
+    const rows=[[0,.82,shade],[.052,.89,ivory],[.071,.825,shade],[.169,.825,marble],
+      [.189,.874,shade],[.201,.857,ivory],[.216,.781,shade],[.268,.886,'#ebd5bc'],
+      [.35,.978,ivory],[.432,1,marble],[.506,.966,marble],[.579,.884,marble],[.65,.739,marble],
+      [.715,.515,marble],[.768,.289,marble],[.803,.169,shade],[.829,.073,ivory],
+      [.841,.096,brass],[.864,.084,brass],[.885,.043,shadow],[.9,.059,brass],[.922,.044,brass],[1,0,brass]]
     turn(root,x,z,rows.map(([v,r,c])=>[y+v*h,r*w,c]),n)
   }
-  dome(0,-.134,.513,.214,.487,32)
+  dome(0,-.134,.513,.211,.487,40)
+  sewn(root,[[.764,.318,shade],[.787,.252,ivory],[.823,.127,'#ffda89'],[.834,.067,brass]],48,
+    ([v,r],a,i)=>{
+      const k=i===0 ? .064*cos(12*a) : 0
+      return [.211*(r+k)*sin(a),.513+.487*(v-.244*k),-.134+.211*(r+k)*cos(a)]
+    },row=>row[2])
+  cord(root,brass,.005,[[-.027,.98,-.134],[-.017,.963,-.134],[0,.958,-.134],[.017,.963,-.134],[.027,.98,-.134]],10)
+  function pavilion(x,z,y,w,h) {
+    for(let i=0;i<8;i++) {
+      const a=i*PI/4
+      turn(root,x+w*.7*sin(a),z+w*.7*cos(a),[[y,w*.14,shade],[y+h*.82,w*.108,ivory],[y+h,w*.19,marble]],6)
+    }
+    dome(x,z,y+h-.003,w,1.65*w,12)
+  }
   for(const s of sides) for(const t of sides) {
     const x=s*.464, z=-.143+t*.343
-    dome(s*.228,-.134+t*.218,.513,.076,.193,12)
+    pavilion(s*.203,-.134+t*.203,.519,.072,.074)
     const rows=[[.196,.06,shade],[.224,.054,ivory]]
     for(let i=0;i<3;i++) {
       const r=.045-i*.004, y=.23+.133*i
       rows.push([y,r,marble],[y+.1,r-.005,marble],[y+.111,r+.009,shade],
         [y+.122,r+.01,ivory],[y+.132,r+.008,brass])
     }
-    turn(root,x,z,[...rows,[.633,.034,blue],[.678,.032,blue]],12)
-    dome(x,z,.675,.051,.114,12)
+    turn(root,x,z,[...rows,[.633,.045,ivory],[.634,0,shade]],12)
+    pavilion(x,z,.631,.049,.058)
   }
   slab(root,'#fbdfa4',0,.119,.417,.356,.022,.377)
   slab(root,'#237e9d',0,.132,.417,.319,.015,.36)
   slab(root,'#65d9d6',0,.14,.417,.298,.012,.337)
   for(const s of sides) {
     cord(root,'#f3e3af',.008,[[s*.153,.153,.248],[s*.153,.153,.59]],1)
-    for(let i=0;i<3;i++) {
-      const x=(.27+.059*i)*s,z=.49-.078*i
-      oval(root,'#4b7e45',x,.147,z,.047,.068,.052,8)
-      oval(root,'#8caf44',x,.178,z,.037,.082,.04,8)
+    for(const z of [.353,.512]) {
+      slab(root,'#efc686',s*.329,.115,z,.313,.016,.153)
+      slab(root,'#628435',s*.329,.128,z,.277,.026,.12,.009)
+      slab(root,'#a4bf48',s*.35,.147,z,.185,.011,.09)
+    }
+    for(let i=0;i<4;i++) {
+      const x=.216*s,z=.31+i*.08
+      turn(root,x,z,[[.15,.01,shadow],[.185,.01,shadow],[.189,.029,'#2b583f'],
+        [.234,.031,'#377351'],[.294,.021,'#519559'],[.34,0,'#a7c557']],9)
     }
   }
+  for(const z of [.32,.412,.504]) turn(root,0,z,[[.149,.024,blue],[.155,.022,ivory],
+    [.158,.009,jade],[.177,.005,'#bdfff4'],[.182,0,ivory]],8)
   return root
 }
 
@@ -123,38 +177,59 @@ function liberty() {
   // Star fort and rusticated pedestal.
   sewn(root,[[.101,1,'#795344'],[.15,1,'#ad7c61'],[.164,.97,'#f5c695'],[.165,0,'#9eb550']],44,
     ([y,r],a)=>[.3*r*sin(a)*(1+.114*cos(11*a)),y,.28*r*cos(a)*(1+.114*cos(11*a))],row=>row[2])
-  turn(root,0,0,[[.163,.191,shadow],[.186,.194,cream],[.197,.161,cream],[.228,.152,'#a46b54'],
-    [.244,.163,cream],[.257,.161,'#ffd8a1'],[.264,.14,'#b88466'],[.337,.117,cream],
-    [.348,.139,'#ad7e61'],[.363,.143,'#ffda98'],[.369,.117,shadow],[.38,.112,'#5c7e71'],
-    [.382,0,dark]],20,.27)
+  const light='#ffdfad', stone='#b88668'
+  for(const [y,w,h,b,c] of [[.161,.367,.022,.003,stone],[.182,.35,.014,.012,light],
+    [.195,.313,.049,.013,cream],[.243,.318,.012,.001,light],[.254,.293,.044,.019,cream],
+    [.297,.267,.011,0,light],[.307,.218,.036,0,'#805848'],[.342,.264,.01,0,stone],
+    [.351,.285,.013,0,light],[.363,.236,.018,.009,'#6b8e79']]) {
+    slab(root,c,0,y,0,w,h,w,.004,b)
+  }
   for(let i=0;i<4;i++) {
     const a=i*PI/2
-    for(const x of [-.066,0,.066]) {
-      const p=slab(root,'#7b5448',x*cos(a)+.134*sin(a),.265,.134*cos(a)-x*sin(a),.038,.053,.009)
-      p.rotation.set(-.3,a,0,'YXZ')
+    const front=(c,x,y,z,w,h,d)=>slab(root,c,x*cos(a)+z*sin(a),y,z*cos(a)-x*sin(a),w,h,d,.002).rotation.y=a
+    front('#553d39',0,.193,.156,.066,.042,.009)
+    front(light,0,.229,.161,.109,.009,.019)
+    for(const s of sides) {
+      front(cream,s*.042,.192,.162,.013,.038,.016)
+      front(stone,s*.117,.196,.155,.032,.046,.014)
+      front(light,s*.108,.305,.109,.031,.04,.031)
+      for(const x of [.022,.065]) front(cream,s*x,.306,.118,.014,.039,.018)
+      for(let j=0;j<3;j++) front(stone,s*(.038+j*.034),.26,.144,.014,.012,.006)
     }
   }
+  for(let i=0;i<3;i++) slab(root,i%2 ? cream : light,0,.163+i*.009,.206-.011*i,.105,.012,.059,.002)
   // A shifted hip and one bent knee carry the gathering folds.
   const dress=[[.372,.114,0],[.383,.125,0],[.404,.12,0],[.438,.107,.003],
     [.495,.102,.009],[.53,.096,.014],[.558,.087,.01],[.59,.082,.004],
     [.615,.078,0],[.645,.088,0],[.677,.109,0],[.698,.102,0],[.71,.067,0],[.715,0,0]]
-  const pleat=(y,a)=>sin(10*a+sin(7*y+a)+2*y)+.47*cos(16*a-4*y)
-  sewn(root,dress,48,([y,r,x],a)=>{
-    const k=r*(1+.11*pleat(y,a))
-    return [x+k*sin(a),y,.79*k*cos(a)+.025*Math.exp(-((y-.505)**2)*605)*cos(a-.42)**9]
-  },([y],a)=>blend(dark,mint,.38+.37*pleat(y,a)+.62*(y-.45)))
-  for(let i=0;i<4;i++) {
-    const y=.713-.031*i
-    cord(root,i%2 ? copper : mint,.011,[[-.089,y-.083,.014],[-.048,y-.1,.063],
-      [.018,y-.068,.079],[.077,y,.046]],12)
-  }
+  const pleat=(y,a)=>sin(9*a+sin(7*y+a)+4*y)+.47*cos(15*a-4*y)
+  sewn(root,dress,56,([y,r,x],a)=>{
+    const k=r*(1+.1*pleat(y,a))
+    return [x+k*sin(a),y,.79*k*cos(a)+.026*Math.exp(-((y-.505)**2)*605)*cos(a-.42)**9]
+  },([y],a)=>blend(dark,mint,.42+.34*pleat(y,a)+.8*(y-.45)))
+  // Sweeping mantle from the raised shoulder, gathered above the bent knee.
+  const folds=[[0,dark],[.07,copper],[.11,mint],[.25,dark],[.41,mint],[.6,copper],[.7,mint],[.84,copper],[.93,mint],[1,dark]]
+  patch(root,steps(22),folds,(u,[t])=>{
+    const a=(u-.47)*3.57
+    const r=.102+.008*cos(7*PI*t)+.009*sin(a)
+    return [r*sin(a),.469+.16*t+.106*(u-.42)**2+.118*(1-u)**2+.033*sin(PI*t)*u,
+      .95*r*cos(a)+.006]
+  },(_,row)=>row[1])
+  cord(root,mint,.014,[[-.097,.72,-.007],[-.078,.688,.063],[-.044,.658,.082],
+    [.014,.637,.087],[.084,.65,.032]],12)
   // Raised right arm, torch cup and separately lightable flame.
   cord(root,mint,.031,[[-.068,.674,0],[-.118,.74,.007],[-.14,.843,.012]],9)
   cord(root,copper,.049,[[-.057,.662,0],[-.108,.705,0],[-.112,.757,.006]],6)
   cord(root,mint,.015,[[-.065,.721,.019],[-.113,.727,.047],[-.153,.741,.022]],7)
   oval(root,mint,-.141,.838,.01,.035,.043,.032,12)
-  turn(root,-.141,.01,[[.788,.012,dark],[.867,.016,copper],[.873,.042,dark],
-    [.889,.052,brass],[.901,.047,copper],[.908,.029,'#99603b'],[.911,0,brass]],16)
+  for(let j=0;j<3;j++) oval(root,mint,-.139,.828+j*.012,.036,.023,.008,.011,8)
+  turn(root,-.141,.01,[[.788,.012,dark],[.862,.016,copper],[.868,.031,mint],[.876,.042,copper],
+    [.88,.049,mint],[.884,.033,dark],[.898,.028,brass],[.906,.037,copper],[.911,0,brass]],16)
+  for(let j=0;j<12;j++) {
+    const a=j*PI/6
+    turn(root,-.141+.044*sin(a),.01+.044*cos(a),[[.877,.004,dark],[.899,.003,mint]],5)
+  }
+  turn(root,-.141,.01,[[.896,.047,dark],[.899,.048,mint],[.902,.046,mint],[.902,.041,copper]],24)
   const flame=joint(root,'Flame',-.141,.91,.01)
   sewn(flame,[[0,.011,0],[.012,.032,0],[.037,.036,.002],[.058,.024,.009],
     [.072,.014,-.002],[.085,.007,-.004],[.09,0,.002]],16,([y,r,x],a)=>[x+r*sin(a),y,r*cos(a)],
@@ -162,24 +237,38 @@ function liberty() {
   // Tablet held against the folds of the left sleeve.
   oval(root,copper,.095,.621,0,.055,.086,.055)
   cord(root,mint,.029,[[.112,.575,.022],[.124,.589,.064],[.107,.621,.102]],8)
-  slab(root,dark,.081,.558,.078,.091,.154,.036,.007).rotation.z=-.24
-  slab(root,'#9ed2a0',.08,.569,.097,.08,.135,.008).rotation.z=-.24
+  const tablet=(c,x,y,z,w,h,d)=>slab(root,c,.072+x*cos(.24)+y*sin(.24),.557+y*cos(.24)-x*sin(.24),z,w,h,d,.004).rotation.z=-.24
+  tablet(dark,0,0,.087,.091,.154,.036)
+  tablet('#93cdab',0,.009,.106,.078,.135,.008)
+  for(const [y,w] of [[.115,.046],[.102,.022],[.084,.056],[.071,.044]]) tablet(copper,0,y,.111,w,.005,.004)
   oval(root,mint,.124,.616,.108,.031,.021,.016)
-  oval(root,copper,0,.718,.003,.034,.054,.029)
-  oval(root,dark,0,.769,-.021,.079,.086,.065,16)
-  oval(root,mint,0,.77,.015,.063,.072,.06,20)
-  oval(root,copper,0,.758,.071,.009,.016,.011,8)
+  oval(root,copper,0,.715,.004,.035,.051,.035)
+  oval(root,dark,0,.763,-.021,.077,.078,.065,16)
+  oval(root,copper,0,.739,-.069,.051,.045,.032,12)
+  const face=[[.697,0,.046],[.702,.024,.041],[.717,.044,.032],[.741,.06,.021],
+    [.762,.066,.016],[.784,.067,.014],[.804,.062,.012],[.814,0,.014]]
+  sewn(root,face,28,([y,r,z],a)=>[r*sin(a),y,z+.969*r*soft(cos(a),.7)],
+    ([y],a)=>blend(copper,'#98dabb',.33+.58*cos(a)+.15*sin(42*y)))
+  oval(root,'#82cfa7',0,.745,.08,.007,.014,.008,10)
   for(const s of sides) {
-    oval(root,dark,s*.025,.772,.07,.008,.009,.005,8)
-    cord(root,copper,.013,[[s*.012,.81,.062],[s*.052,.793,.047],[s*.061,.732,.023]],9)
+    oval(root,'#173e43',s*.025,.759,.078,.008,.011,.005,12)
+    oval(root,'#e7fff4',s*.023,.763,.082,.0027,.003,.002,7)
+    cord(root,dark,.0034,[[s*.013,.776,.079],[s*.026,.779,.076],[s*.037,.776,.071]],5)
+    cord(root,copper,.014,[[0,.801,.063],[s*.039,.793,.062],[s*.061,.772,.044],
+      [s*.064,.739,.017],[s*.041,.714,-.037]],11)
+    cord(root,mint,.006,[[0,.8,.073],[s*.035,.791,.074],[s*.055,.781,.061],[s*.071,.747,.021]],9)
   }
-  cord(root,dark,.003,[[-.014,.744,.066],[0,.741,.068],[.014,.744,.066]],5)
-  turn(root,0,0,[[.795,.077,copper],[.801,.084,mint],[.817,.082,dark],
-    [.822,.086,mint],[.835,.074,mint],[.852,.052,copper],[.86,0,mint]],24,1,.935)
+  cord(root,dark,.0027,[[-.015,.728,.073],[0,.724,.077],[.015,.728,.073]],6)
+  turn(root,0,0,[[.791,.077,copper],[.797,.088,mint],[.801,.083,mint],[.803,.081,dark],
+    [.821,.08,'#184e53'],[.823,.087,mint],[.828,.086,mint],[.837,.074,copper],[.852,.052,copper],[.86,0,mint]],32)
+  for(let i=0;i<25;i++) {
+    const a=tau*(i+.5)/25
+    turn(root,.081*sin(a),.081*cos(a),[[.799,.005,copper],[.818,.004,mint],[.824,.008,mint]],6)
+  }
   for(let i=-3;i<=3;i++) {
-    const a=.47*i
-    const ray=part(root,new T.ConeGeometry(.017,.074,8),mint,.108*sin(a),.81+.108*cos(a),-.009)
-    ray.rotation.z=-a
+    const a=.497*i
+    const ray=part(root,new T.ConeGeometry(.016,.088,6),mint,.104*sin(a),.802+.104*cos(a),-.043)
+    ray.rotation.set(-.31,0,-a,'ZXY')
   }
   return root
 }
@@ -202,9 +291,14 @@ function fuji() {
     return [radius*sin(a),y+line+notch*y**8,.91*radius*cos(a)]
   },([y,,c],a)=>blend(c,y>.67 ? '#96b1d5' : '#304465',(.94-gully(a,y))*(y>.67?.15:.265)))
   // A red lakeside torii amid blossom-laden boughs.
+  sewn(root,[[1,.12,'#c0c36d'],[.96,.126,'#9adbd3'],[.89,.127,'#5bbabf'],[.6,.128,'#388ba7'],[0,.128,'#387498']],36,
+    ([r,y],a)=>[.046+.341*r*sin(a),y,.46+.113*r*cos(a)*(1+.09*cos(6*a))],row=>row[2])
   for(const s of sides) {
-    turn(root,.18+s*.086,.47,[[.098,.014,shadow],[.164,.014,'#863b2d'],[.371,.012,'#d85331']],8)
+    turn(root,.18+s*.086,.47,[[.125,.041,'#b9eee0'],[.13,.037,'#85d2ce'],[.13,.023,'#2f3c48'],
+      [.181,.019,'#272939'],[.186,.018,'#e26036'],[.371,.012,'#d85331']],10)
   }
+  cord(root,'#eda849',.005,[[.097,.283,.476],[.18,.26,.476],[.263,.283,.476]],9)
+  for(const i of [-1,0,1]) slab(root,ivory,.18+i*.045,.234+.008*abs(i),.476,.011,.029,.006,.001).rotation.z=.22
   slab(root,'#d34b2e',.18,.287,.47,.251,.02,.029)
   slab(root,'#963124',.18,.346,.47,.282,.024,.037)
   cord(root,'#303946',.017,[[.016,.383,.47],[.085,.366,.47],[.18,.364,.47],
@@ -225,15 +319,19 @@ function colosseum() {
   const root=joint(null,'Colosseum')
   const clay='#c78454', limestone='#efb974', sun='#ffe2a6', shadow='#8f513a'
   island(root,.588,.493,['#8e5b42','#bc794c','#ffe0a1','#ce9052'],.96,.01)
-  const count=14
+  const count=22
   const at=(u,y,r)=>[r*sin(tau*u/count),y,.833*r*cos(tau*u/count)]
-  const bays=[2,2,2,2,3,3,3,3,3,3,3,3,2,2]
+  const block=(c,u,y,r,w,h,d)=>slab(root,c,...at(u,y,r),w,h,d,.004).rotation.y=
+    Math.atan2(.833*sin(tau*u/count),cos(tau*u/count))
+  const tiers=[[0,count],[1.5,19.5],[5.5,16.5],[7.5,14.5]]
   // Each opening is a continuous arch with a rounded reveal and dark inner soffit.
-  const arch=[[-.36,0],[-.36,.107],[-.31,.143],[-.18,.171],[0,.183],
-    [.18,.171],[.31,.143],[.36,.107],[.36,0]]
+  const arch=[[-.36,0],[-.36,.119],[-.333,.143],[-.256,.164],[-.138,.178],[0,.183],
+    [.138,.178],[.256,.164],[.333,.143],[.36,.119],[.36,0]]
   for(let i=0;i<count;i++) {
-    for(let level=0;level<bays[i];level++) {
+    for(let level=0;level<3;level++) {
+      if(i<tiers[level][0] || i>tiers[level][1]) continue
       const y=.119+.232*level, r=.553-.011*level
+      const tint=blend(clay,limestone,.27+.22*sin(7*i+4*level))
       patch(root,arch,[[.431,shadow],[r-.014,clay],[r,sun],[r-.006,limestone]],([x,v],[d])=>{
         const k=d===r ? 1.063 : d===r-.006 ? 1.09 : 1
         return at(i+x*k,y+k*v,d)
@@ -244,46 +342,75 @@ function colosseum() {
           const k=front ? 1.09 : 1
           return at(i+T.MathUtils.lerp(x*k,edge,t),y+T.MathUtils.lerp(v*k,v===0 ? 0 : .207,t),
             front ? r-.006 : .431)
-        },(_,t)=>front ? (t ? clay : limestone) : (t ? shadow : clay))
+        },(_,t)=>front ? (t ? tint : limestone) : (t ? shadow : clay))
       }
-      const [x,,z]=at(i+.5,y,r-.008)
-      turn(root,x,z,[[y,.021,clay],[y+.021,.015,clay],
-        [y+.184,.014,limestone],[y+.19,.022,sun],[y+.205,.022,limestone]],6)
-      if (level===2 && i>=5 && i<11) {
-        const block=slab(root,limestone,...at(i,y+.226,r-.047),.244,.128,.101,.009)
-        block.rotation.y=tau*i/count
-        slab(root,shadow,...at(i,y+.25,r),.053,.068,.014).rotation.y=tau*i/count
+      block(limestone,i,y+.174,r-.003,.024,.032,.017)
+      const [x,,z]=at(i+.5,y,r-.005)
+      const cap=.016+.002*level
+      turn(root,x,z,[[y,.019,clay],[y+.019,.019,limestone],[y+.025,.014,sun],[y+.032,.012,clay],
+        [y+.168,.011,limestone],[y+.173,.014,clay],[y+.189,cap,sun],[y+.202,cap,limestone]],8)
+      if (level===2 && i>=tiers[3][0] && i<=tiers[3][1]) {
+        block(limestone,i,y+.226,r-.059,.16,.13,.108)
+        block(sun,i+.5,y+.231,r-.006,.022,.117,.023)
+        if(i%2) block('#774732',i,y+.263,r-.001,.042,.051,.016)
+        for(const t of [-.27,0,.27]) block(sun,i+t,.906,r,.019,.024,.02)
       }
     }
   }
   // Broken outer wall, moulded ledges and shrinking tiers down to the arena.
   function course(from,to,rows) {
-    patch(root,steps((to-from)*4),rows,(t,[y,r])=>at(from+(to-from)*t,y,r),(_,row)=>row[2])
+    patch(root,steps(Math.ceil((to-from)*4)),rows,(t,[y,r])=>at(from+(to-from)*t,y,r),(_,row)=>row[2])
   }
   for(let i=0;i<4;i++) {
     const y=.319+i*.232,r=.548-i*.011
+    const [from,to]=tiers[i]
     if(i===3) {
-      course(4.5,10.5,[[.919,.526,clay],[.943,.541,sun],[.987,.541,limestone],
+      course(from,to,[[.919,.526,clay],[.943,.541,sun],[.987,.541,limestone],
         [1,.525,sun],[1,.421,sun],[.987,.417,clay],[.915,.417,shadow]])
     } else {
-      course(i===2 ? 3.5 : 0,i===2 ? 11.5 : count,[[y,.434,shadow],[y,r,clay],[y+.012,r+.018,sun],
+      course(from,to,[[y,.434,shadow],[y,r,clay],[y+.012,r+.018,sun],
         [y+.025,r+.018,limestone],[y+.032,r,sun],[y+.032,.431,limestone],[y,.431,shadow]])
     }
-  }
-  for(const [u,y,h] of [[3.5,.579,.243],[11.5,.579,.243],[4.5,.812,.181],[10.5,.812,.181]]) {
-    slab(root,limestone,...at(u,y,.483),.058,h,.124).rotation.y=u*tau/count
+    if(i===0) continue
+    // Exposed brick cores under missing travertine, stepping down on both torn edges.
+    for(const s of sides) {
+      const edge=s<0 ? from : to, base=y-.2
+      block(clay,edge,base,.476,.043,i===3 ? .181 : .232,.122)
+      for(let j=0;j<6;j++) {
+        const height=(i===3 ? .164 : .22)*(1-j/6)**1.4
+        block(j%2 ? '#bf7047' : '#d08652',edge+s*(.17+.246*j),base,.48,
+          .039+.006*cos(j),height,.092+.02*sin(4*j+i))
+      }
+    }
   }
   const seats=[]
   for(let i=0;i<5;i++) {
-    const y=.116+i*.063, r=.207+i*.046
-    seats.push([y,r,shadow],[y+.045,r,clay],[y+.053,r+.011,sun],[y+.062,r+.046,limestone])
+    const y=.122+i*.059, r=.239+i*.039
+    seats.push([y,r,shadow],[y+.045,r,clay],[y+.053,r+.011,sun],[y+.059,r+.039,limestone])
   }
+  seats.push([.119,.437,shadow])
   course(0,count,seats.reverse())
-  for(let i=0;i<8;i++) {
-    const a=tau*i/8
-    slab(root,'#c67d50',.32*sin(a),.24,.27*cos(a),.039,.023,.384,.005)
-      .rotation.set(-.95,a,0,'YXZ')
+  for(let i=0;i<10;i++) {
+    const stair=[]
+    for(let j=0;j<10;j++) {
+      const y=.18+j*.0295, r=.237+j*.0195
+      stair.push([y-.031,r,shadow],[y,r,clay],[y,r+.0195,'#db9b67'])
+    }
+    course(i*2.2-.19,i*2.2+.19,stair.reverse())
   }
+  // A partial arena floor leaves the spine and side passages of the hypogeum visible.
+  turn(root,0,0,[[.116,.24,shadow],[.136,.24,'#834835'],[.136,0,'#5a3128']],44,1,.833)
+  for(const s of sides) {
+    for(const z of [.031,.101]) slab(root,limestone,0,.132,z*s,z>.1 ? .41 : .478,.04,.017,.003)
+    for(let i=-3;i<=3;i++) {
+      const x=i*.053, d=.833*Math.sqrt(.238**2-x*x)-.035
+      slab(root,i%2 ? clay : limestone,x,.132,s*(.035+d*.5),.017,.033,d,.003)
+    }
+  }
+  course(-9,-2,[[.132,.239,shadow],[.181,.239,sun]])
+  fan(root,steps(28).map(t=>at(-9+7*t,.181,.239)),[0,.181,0],sun,'#e09a5b')
+  for(const u of [-9,-2]) patch(root,u===-9 ? [0,.239] : [.239,0],[.135,.181],
+    (r,y)=>at(u,y,r),()=>clay)
   return root
 }
 
@@ -291,7 +418,7 @@ function bridge() {
   const root=joint(null,'Bridge')
   const red='#d03f26', shade='#983327', orange='#fa7240', cream='#ffce83'
   island(root,.798,.376,sea,.78,.018)
-  slab(root,shade,0,.351,0,1.532,.052,.217,.014)
+  slab(root,shade,0,.389,0,1.532,.015,.218,.004)
   slab(root,'#4d5b68',0,.397,0,1.56,.018,.219)
   for(let i=-7;i<=7;i++) slab(root,cream,i*.098,.416,0,.048,.003,.007)
   for(const s of sides) {
@@ -314,6 +441,7 @@ function bridge() {
     turn(root,.665*s,0,[[.037,.076,'#766251'],[.12,.118,'#ab7a53'],[.184,.115,'#ce945f'],
       [.268,.103,'#d7a26e'],[.297,.098,'#94a347'],[.33,.074,'#b6c44c'],[.354,.068,'#907658'],
       [.355,0,shadow]],20,.66,1.54)
+    slab(root,shade,.664*s,.331,0,.094,.062,.22,.006)
     slab(root,orange,.71*s,.405,0,.069,.091,.251,.009,.014)
     const z=.123*s
     const sag=x=>abs(x)<.383 ? .511+.45*(x/.383)**2 : .961-1.88*(abs(x)-.383)+1.26*(abs(x)-.383)**2
@@ -325,8 +453,14 @@ function bridge() {
       const x=i*.061
       if (abs(i)!==6) cord(root,red,.005,[[x,.423,z],[x,sag(x),z]],1)
     }
+    // Open web of the deck stiffening truss between the anchorages.
+    for(let i=0;i<34;i++) {
+      const x=(i-17)*.042
+      cord(root,red,.005,[[x,i%2 ? .393 : .352,z],[x+.042,i%2 ? .352 : .393,z]],1)
+    }
     cord(root,red,.013,[[-.77,.424,z],[.77,.424,z]],1)
-    cord(root,orange,.007,[[-.76,.367,z],[.76,.367,z]],1)
+    for(const y of [.352,.395]) cord(root,orange,.007,[[-.76,y,z],[.76,y,z]],1)
+    slab(root,cream,0,.415,s*.087,1.536,.003,.004)
   }
   for(const s of sides) {
     cord(root,'#c2ebe2',.007,[[-.31,.12,.241*s],[-.227,.123,.216*s],[-.165,.121,.235*s]],6)
@@ -340,7 +474,10 @@ function bridge() {
   slab(boat,'#38879a',0,.087,.019,.106,.033,.12)
   slab(boat,'#ffb031',0,.118,.019,.124,.017,.133)
   turn(boat,0,-.063,[[.063,.023,red],[.147,.019,red],[.149,.021,shade],[.17,.021,shade],[.17,0,shade]],10)
-  for(const s of sides) cord(boat,ivory,.008,[[0,.007,.142],[s*.086,.01,.015],[s*.128,.006,-.133]],7)
+  for(const s of sides) {
+    for(const z of [-.035,.021,.074]) slab(boat,ivory,s*.052,.087,z,.008,.033,.008)
+    cord(boat,ivory,.008,[[0,.007,.142],[s*.086,.01,.015],[s*.128,.006,-.133]],7)
+  }
   return root
 }
 
@@ -377,16 +514,35 @@ function sugarloaf() {
   const cable=t=>[-.394+.753*t,.517+.462*t-.044*sin(PI*t),.226]
   for(const [x,y] of [[-.394,.517],[.359,.979]]) {
     cord(root,'#384854',.009,[[x,y,.135],[x,y,.237]],1)
+    for(const s of sides) {
+      cord(root,'#fcd78f',.008,[[x+s*.061,y-.05,.141],[x+s*.029,y,.219],[x,y,.226]],2)
+      slab(root,ivory,x+s*.036,y-.041,.153,.009,.038,.009)
+    }
   }
   cord(root,'#394650',.008,steps(14).map(cable),16)
+  cord(root,'#435963',.004,steps(14).map(t=>{
+    const [x,y,z]=cable(t)
+    return [x,y-.009*sin(PI*t),z-.036]
+  }),16)
   const car=joint(root,'Cabin',...cable(.08))
-  for(const s of sides) cord(car,'#4b463a',.009,[[0,0,0],[.035*s,-.063,0]],1)
-  oval(car,'#51473c',0,0,0,.024,.018,.014,8)
-  slab(car,'#ea412a',0,-.185,0,.172,.132,.129,.029)
-  slab(car,'#214a65',0,-.139,0,.176,.079,.136,.023)
-  slab(car,'#ffce61',0,-.073,0,.189,.023,.143)
-  slab(car,ivory,0,-.141,0,.176,.012,.137)
-  for(const x of [-.049,.049]) slab(car,ivory,x,-.141,0,.008,.071,.139)
+  const steel='#2a4351'
+  for(const s of sides) {
+    cord(car,steel,.007,[[.011*s,0,0],[.033*s,-.063,0]],1)
+    const wheel=part(car,new T.CylinderGeometry(.013,.013,.046,10),steel,.018*s,.009*s,-.015)
+    wheel.rotation.x=PI/2
+    oval(car,'#ffbc36',.018*s,.009*s,.01,.007,.007,.003,8)
+  }
+  // The Bondinho has panoramic wraparound windows and a flared, bright skirt.
+  const body=[[-.185,0,steel],[-.185,.69,steel],[-.179,.78,'#c3491d'],[-.16,.95,'#ff8923'],
+    [-.15,.987,'#ffc334'],[-.146,1,ivory],[-.139,1,ivory],[-.136,1,'#123548'],[-.102,.966,'#246884'],
+    [-.089,.94,'#56b0bc'],[-.085,.927,steel],[-.082,.948,ivory],[-.075,1,ivory],
+    [-.068,.949,'#ffbc35'],[-.061,.668,'#ffdf7a'],[-.06,0,steel]]
+  const shell=(r,y,a)=>[.094*r*soft(sin(a),.64),y,.072*r*soft(cos(a),.64)]
+  sewn(car,body,32,([y,r],a)=>shell(r,y,a),([,,c],a)=>blend(c,steel,.19*cos(4*a+.3)**4))
+  for(let i=0;i<12;i++) {
+    const a=i*PI/6
+    cord(car,ivory,.0035,[shell(.999,-.144,a),shell(.94,-.079,a)],1)
+  }
   return root
 }
 
@@ -449,6 +605,19 @@ function victoria() {
     z+k*(.022*sin(11*t+y)+.015*cos(37*t)+.006*sin(101*t+y))]
   patch(river,steps(64),flow,stream,(t,[,y,,c,k])=>blend(c,'#237d9c',
     k*(.124+.109*sin(69*t+y)+.192*cos(13*t+y)**6)))
+  // Livingstone Island divides the brink; two white shoulders fan out beneath it.
+  const split=.365
+  for(const s of sides) {
+    patch(river,steps(4),flow.slice(5,15),(u,row)=>{
+      const t=split+s*(.048+.069*row[1])+(u-.5)*(.044+.036*sin(4*row[1]))
+      const [x,y,z]=stream(t,row)
+      return [x,y+.007*sin(PI*u),z+.01*sin(PI*u)]
+    },(u,row)=>blend(row[3],foam,sin(PI*u)*row[4]))
+  }
+  turn(root,-.08,-.112,[[.679,.036,basalt],[.777,.074,'#795954'],[.803,.066,'#9d774e'],
+    [.822,.051,'#62823a'],[.832,0,'#a4bf43']],13,.82,.99)
+  for(let i=0;i<4;i++) oval(root,i%2 ? '#628335' : '#91a839',-.116+.023*i,
+    .825+.01*sin(4*i),-.119+.015*cos(i),.025,.03,.031,8)
   for(let i=0;i<15;i++) {
     const t=(i+.48)/15
     const [x,,z]=stream(t,flow[5])
@@ -504,39 +673,64 @@ function petra() {
   for(let i=0;i<4;i++) {
     slab(treasury,i===3 ? apricot : rose,0,.114+i*.023,.214-i*.022,.616-i*.013,.026,.209)
   }
-  for(const s of sides) {
-    for(const y of [.201,.573]) {
-      slab(treasury,shade,.218*s,y,.14,.141,.19,.032)
-      slab(treasury,'#b76245',.218*s,y+.012,.157,.081,.159,.013)
-    }
+  function relief(x,y,z,h) {
+    turn(treasury,x,z,[[y,.21*h,ochre],[y+.1*h,.22*h,rose],[y+.5*h,.119*h,apricot],
+      [y+.73*h,.185*h,rose],[y+.787*h,.086*h,apricot]],10,1,.53)
+    oval(treasury,'#ed9c69',x,y+.897*h,z,.117*h,.132*h,.099*h,8)
+    for(const s of sides) oval(treasury,rose,x+.172*s*h,y+.63*h,z-.002,.063*h,.183*h,.078*h,8).rotation.z=s*.68
   }
-  slab(treasury,rose,0,.196,.146,.195,.231,.051)
-  slab(treasury,dark,0,.197,.173,.131,.206,.021)
-  slab(treasury,apricot,0,.401,.185,.196,.022,.018)
+  for(const s of sides) {
+    for(const [x,y,w,h] of [[.239,.206,.128,.219],[.213,.575,.164,.17]]) {
+      slab(treasury,shade,x*s,y,.14,w,h,.032)
+      slab(treasury,'#b66149',x*s,y+.012,.157,w*.69,h-.025,.013)
+      relief(s*x,y+.021,.168,h-.045)
+    }
+    slab(treasury,rose,s*.083,.201,.155,.023,.189,.052)
+    slab(treasury,ochre,s*.116,.2,.144,.027,.22,.035)
+  }
+  slab(treasury,dark,0,.197,.143,.143,.196,.013)
+  slab(treasury,'#3a2430',0,.197,.151,.117,.179,.009)
+  slab(treasury,rose,0,.382,.162,.177,.021,.048)
+  slab(treasury,apricot,0,.401,.172,.196,.011,.048)
   function column(x,y,z,h,r) {
     const rows=[[0,1.3,shade],[.04,1.32,apricot],[.083,.94,rose],[.116,1,apricot],[.143,.82,rose],
       [.817,.74,'#efa477'],[.84,.95,ochre],[.906,1.22,apricot],[.962,1,rose],[1,1.39,apricot]]
-    turn(treasury,x,z,rows.map(([v,k,c])=>[y+h*v,r*k,c]),8)
+    turn(treasury,x,z,rows.map(([v,k,c])=>[y+h*v,r*k,c]),16)
+    slab(treasury,apricot,x,y+h-.007,z,r*2.7,.009,r*2.7,.002)
+    for(const s of sides) oval(treasury,'#ffb57d',x+s*r*.77,y+.907*h,z+r*.82,
+      r*.44,r*.42,r*.36,7)
   }
   for(const s of sides) {
-    for(const x of [.124,.21,.287]) column(s*x,.204,.203,.225,.031)
-    for(const x of [.166,.279]) column(s*x,.57,.188,.174,.026)
+    for(const x of [.113,.197,.283]) column(s*x,.204,x>.2 ? .195 : .23,.225,.029)
+    for(const x of [.145,.282]) column(s*x,.57,.212,.174,.026)
   }
-  for(const [y,w,h,c] of [[.426,.651,.031,rose],[.455,.676,.017,apricot],
-    [.525,.622,.031,ochre],[.552,.65,.024,apricot]]) slab(treasury,c,0,y,.171,w,h,.156)
+  for(const [y,w,h,c] of [[.426,.643,.019,rose],[.444,.66,.009,apricot],
+    [.453,.647,.013,ochre],[.465,.668,.009,apricot],[.534,.622,.021,ochre],
+    [.553,.645,.011,rose],[.563,.652,.013,apricot]]) slab(treasury,c,0,y,.171,w,h,.147,.003)
+  slab(treasury,rose,0,.425,.208,.468,.04,.134,.003)
+  slab(treasury,apricot,0,.463,.211,.502,.012,.153,.002)
+  for(let i=-6;i<=6;i++) slab(treasury,apricot,.034*i,.451,.277,.014,.012,.012,.002)
   // Pediment below, broken pediment either side of the round temple above.
+  fan(treasury,[[-.242,.474,.267],[.242,.474,.267]],[0,.537,.267],'#b85b43',ochre)
   for(const s of sides) {
-    slab(treasury,rose,.219*s,.743,.17,.177,.037,.125)
-    slab(treasury,apricot,.138*s,.492,.243,.304,.022,.039).rotation.z=-s*.243
-    slab(treasury,apricot,.216*s,.806,.188,.209,.033,.139).rotation.z=-s*.531
-    slab(treasury,apricot,.218*s,.776,.193,.194,.019,.131)
-    column(s*.054,.571,.229,.177,.023)
-    column(s*.087,.571,.183,.177,.02)
+    slab(treasury,rose,.215*s,.743,.179,.196,.04,.146)
+    slab(treasury,apricot,.119*s,.505,.218,.258,.014,.146,.002).rotation.z=-s*.248
+    oval(treasury,rose,s*.061,.495,.269,.046,.011,.012,8).rotation.z=-s*.164
+    slab(treasury,apricot,.216*s,.828,.184,.226,.019,.152,.003).rotation.z=-s*.45
+    slab(treasury,apricot,.215*s,.779,.184,.205,.013,.151,.002)
+    fan(treasury,sides.map(t=>[s*.216+t*.095,.783,.237]),[s*.121,.875,.237],ochre,rose)
+    patch(treasury,s>0 ? [.05,.237] : [.237,.05],[.783,.875],(z,y)=>[s*.121,y,z],z=>z>.1 ? rose : shade)
+    slab(treasury,rose,s*.296,.785,.168,.037,.109,.038,.003,.014)
+    column(s*.056,.571,.249,.177,.021)
+    column(s*.093,.571,.19,.177,.019)
   }
-  oval(treasury,apricot,0,.493,.211,.043,.028,.026,8)
-  turn(treasury,0,.172,[[.569,.07,shade],[.643,.071,ochre],[.74,.072,shade],[.748,.106,rose],
-    [.768,.109,apricot],[.777,.092,ochre],[.843,.025,rose],[.847,.031,apricot],
-    [.861,.02,rose],[.887,.029,apricot],[.906,.017,rose],[.919,0,apricot]],16)
+  oval(treasury,apricot,0,.499,.273,.023,.02,.016,12)
+  relief(0,.588,.245,.131)
+  turn(treasury,0,.181,[[.569,.085,shade],[.585,.086,rose],[.595,.07,shade],[.643,.071,ochre],
+    [.74,.072,shade],[.748,.106,rose],[.76,.107,ochre],[.766,.113,apricot],[.779,.113,apricot],
+    [.784,.101,ochre],[.846,.03,rose],[.851,.035,apricot],[.86,.033,rose],
+    [.865,.014,ochre],[.878,.025,rose],[.892,.031,apricot],[.904,.028,rose],
+    [.911,.016,ochre],[.916,.022,apricot],[.922,.012,rose],[.933,0,apricot]],24)
   for(const [x,y,r] of [[-.31,.126,.04],[-.375,.123,.062],[.344,.114,.047],[.406,.098,.035]]) {
     oval(root,rose,x,y,.247,r,r*.71,r*.88,8)
   }
@@ -557,12 +751,21 @@ function uluru() {
     const u=a+.07*v+.021*sin(3*a+6*v)
     return .08*(1+sin(11*u))+.29*sin(8*u+4)**6+.82*cos(5*u-.4)**12+.49*sin(13*u+4)**6
   }
+  // Dark mineral streaks below shallow, rain-scoured hollows.
+  const runoff=(a,v)=>cos(7*a+.56*v+.21*sin(5*a+3*v))**18*(.55+.45*cos(4*a))*T.MathUtils.smoothstep(.93-v,0,.26)
   sewn(cliff,profile,112,([v,r],a)=>{
-    const k=r*(1+.027*cos(6*a)+.043*sin(3*a)-.141*groove(a,v))
+    const k=r*(1+.027*cos(6*a)+.043*sin(3*a)-.141*groove(a,v)-.029*runoff(a,v))
     const dip=r*(.082*sin(a+.68)+.042*cos(3*a+2)+.027*sin(6*a)+.038*groove(a,v))
     return [.739*k*soft(sin(a),.68)-.079*v,.096+(v-.096)*(1-dip),
       .448*k*soft(cos(a),.71)+.042*sin(a*3)*r]
-  },([v,,c],a)=>blend(c,'#772f37',groove(a,v)*(.63-.28*v)+.067*cos(a*8+v)))
+  },([v,,c],a)=>blend(c,'#722b32',groove(a,v)*(.63-.28*v)+.067*cos(a*8+v)+.4*runoff(a,v)))
+  for(const [x,z] of [[-.32,.404],[.534,.316]]) {
+    for(const s of sides) {
+      cord(root,'#684534',.009,[[x,.119,z],[x,.174,z],[x+s*.037,.213,z+.016*s]],4)
+      oval(root,'#54643c',x+s*.036,.208,z+.016*s,.055,.027,.04,9)
+    }
+    oval(root,'#87944c',x-.01,.23,z,.053,.034,.038,9)
+  }
   for(let i=0;i<22;i++) {
     const a=tau*i/22
     const x=.696*soft(sin(a),.75),z=.46*soft(cos(a),.75)
