@@ -115,10 +115,11 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       near(pack,0,.15) || limbs.some(({ear})=>near(ear,0,.09))
   }
   function hello() {
-    if (!gestures.hello()) return false
+    const variant=gestures.hello()
+    if (variant===undefined) return
     waveSide=Math.sin(yaw)>0 ? -1 : 1
     gazeTime=0
-    return true
+    return variant
   }
   const powder = new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshStandardMaterial({color:0xfff9ed}),14)
   powder.count=0
@@ -163,6 +164,12 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const dry=reduced || gestures.current ? 0 : Math.sin(shake*31)*Math.sin(shake*Math.PI/.68)
     const adjust=reduced ? 0 : pulse(gestures.progress('strap'))
     const waveAge=gestures.progress('hello'), wave=pulse(waveAge)
+    const peekAge=gestures.progress('peek'), peek=pulse(peekAge)
+    const hide=smoothstep(peekAge,.12,.32)*(1-smoothstep(peekAge,.44,.56))
+    const reveal=smoothstep(peekAge,.44,.6)*(1-smoothstep(peekAge,.71,.96))
+    const twirlAge=gestures.progress('twirl'), twirl=pulse(twirlAge)
+    const spin=reduced ? 0 : smoothstep(twirlAge,.1,.85)
+    const hop=reduced ? 0 : Math.sin(Math.PI*spin)**2
     const stretchAge=gestures.progress('stretch'), stretch=pulse(stretchAge)
     const warmAge=gestures.progress('warm'), warm=pulse(warmAge)
     const patAge=gestures.progress('pat'), pat=pulse(patAge)
@@ -181,18 +188,20 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const bounce = Math.abs(Math.cos(step))*walk
     const y = earth.radius + here.elevation
     const wading = Math.min(.39,here.depth*.82)
-    model.position.y = y - lerp(wading,.47 - .025*bob,floating)
-    model.rotation.y = yaw
+    model.position.y = y - lerp(wading,.47 - .025*bob,floating) + (.125*hop+.035*reveal*amplitude)*(1-.8*floating)
+    const peekTurn=waveSide*Math.acos(Math.cos(yaw))*peek
+    model.rotation.y = yaw + waveSide*spin*2*Math.PI + peekTurn*(reduced ? .28 : .76)
     const glance=waveSide*Math.min(2.72,Math.acos(Math.cos(yaw)))
-    const twist=wave*glance*(reduced ? .2 : .54)
+    const twist=wave*glance*(reduced ? .2 : .54) + peekTurn*.24
     body.position.y = .22 + bounce*.018 + .006*bob + .041*stretch*amplitude
-    body.rotation.x = floating*.55 + walk*.08 + amplitude*(.08*warm-.09*stretch)
+    body.rotation.x = floating*(.55-.44*peek-.26*twirl) + walk*.08 + amplitude*(.08*warm-.09*stretch+.08*hide)
     body.rotation.y = twist-amplitude*(.82*warm+.67*stretch)
-    body.rotation.z=.11*dry-.06*adjust-.08*waveSide*wave*amplitude
-    head.rotation.x = -.04 - floating*.5 + .035*bob + amplitude*(.24*warm+.18*pat-.39*stretch-.43*wave)
+    body.rotation.z=.11*dry-.06*adjust-.08*waveSide*wave*amplitude+.09*reveal+.14*twirl*waveSide
+    head.rotation.x = -.04 - floating*(.5-.42*peek-.25*twirl) + .035*bob +
+      amplitude*(.24*warm+.18*pat-.39*stretch-.43*wave-.24*twirl) + .19*hide-.48*reveal
     const idleLook=lerp(.17*Math.sin(time*1.7)-.28*(1-stride)+.48*adjust,gaze*.83,look)+.24*dry
-    head.rotation.y = lerp(idleLook,glance*.46,wave)-amplitude*(.6*pat+.1*warm+.65*stretch)
-    head.rotation.z = waveSide*wave*.13+amplitude*(.12*stretch-.13*warm)
+    head.rotation.y = lerp(lerp(idleLook,glance*.46,wave),.13*waveSide*reveal,peek)-amplitude*(.6*pat+.1*warm+.65*stretch)
+    head.rotation.z = waveSide*(wave*.13-.19*reveal+.16*twirl)+amplitude*(.12*stretch-.13*warm)
     const open=smoothstep(stretchAge,.12,.4)*(1-smoothstep(stretchAge,.57,.84))
     yawn.visible=open>0
     if (yawn.visible) yawn.scale.set(.019,.024*open,.01)
@@ -204,12 +213,12 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       mist.material.opacity=.88*puff
     }
     pack.position.y = .215 + .014*bounce + .022*adjust
-    knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob + .27*wind
+    knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob + .27*wind - waveSide*.3*hop
     foot.set(0,earth.radius,.12).applyAxisAngle(up,yaw).normalize().applyQuaternion(pose)
     balance=damp(balance,T.MathUtils.smoothstep(Math.abs(ground.sample(foot).elevation-here.elevation),.03,.13),8,dt)
     tail.forEach((link,i) => {
       link.rotation.x = i===0 ? -.59+floating*.7 : .088
-      link.rotation.y = .095*Math.sin(step-i*.75)*stride + .06*Math.cos(time*2-i*.4) - .075*turn
+      link.rotation.y = .095*Math.sin(step-i*.75)*stride + .06*Math.cos(time*2-i*.4) - .075*turn + waveSide*.24*hop
     })
     if (here.depth > .025) wet = 1
     else wet = Math.max(0,wet-distance)
@@ -224,6 +233,18 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       const swing = Math.sin(step)*side
       arm.rotation.x = swing*.51*walk + floating*(.55+.65*Math.sin(step+time*2)*side) - (side===1?adjust*2.3:0)
       arm.rotation.z = side*(.45+.72*floating+.85*walk*balance+.15*dry)
+      arm.scale.y=1+.37*hide
+      if (peek) {
+        // Bring the paws up in front of her muzzle, then open to either side.
+        arm.rotation.x=lerp(arm.rotation.x,-1.14,peek)
+        arm.rotation.x=lerp(arm.rotation.x,-2.47,hide)
+        arm.rotation.z=lerp(arm.rotation.z,-side*.17,peek)
+        arm.rotation.z=lerp(arm.rotation.z,side*1.93,reveal)
+      }
+      if (twirl) {
+        arm.rotation.x=lerp(arm.rotation.x,-.12,twirl)
+        arm.rotation.z=lerp(arm.rotation.z,side*(1.69+.29*hop),twirl)
+      }
       if (side===waveSide && wave) {
         arm.rotation.x=lerp(arm.rotation.x,-.17,wave)
         arm.rotation.z=lerp(arm.rotation.z,side*(2.32-.12*floating+amplitude*.29*Math.sin(21*waveAge)),wave)
@@ -248,7 +269,8 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
           wake=.8
         }
       }
-      ear.rotation.x = .08*bob + side*.12*bounce + .15*wind + side*.16*look + .34*warm-.18*stretch
+      ear.rotation.x = .08*bob + side*.12*bounce + .15*wind + side*.16*look + .34*warm-.18*stretch +
+        amplitude*(.38*hide-.26*reveal+.28*hop)
       const advance = Math.asin(swing) * (.18 / Math.PI) * walk
       foot.set(side*.046,earth.radius,advance).applyAxisAngle(up,yaw)
       const contact = ground.sample(normal.copy(foot).normalize().applyQuaternion(pose))
@@ -257,7 +279,7 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       const offset = T.MathUtils.clamp(floor-here.elevation+wading,-.095,.095)
       leg.position.y = .257 + offset*(1-floating) + lift
       leg.position.z = advance
-      leg.rotation.x = floating*(1.05+.28*swing)+.17*stretch*amplitude
+      leg.rotation.x = floating*(1.05+.28*swing)+.17*stretch*amplitude+(side===waveSide ? .65 : -.2)*hop
       if (mode === 'walk' && !contact.depth && (contact.soft || wet) && Math.cos(previous)*side > 0 && Math.cos(step)*side <= 0) {
         foot.y += contact.elevation+.008
         marks.leave(pose,foot,yaw,false,wet>0)

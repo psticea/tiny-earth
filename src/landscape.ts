@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { frame, normal } from './travel.ts'
-import { animals, earth, landmarks } from './world.ts'
+import { animals, earth, homes, landmarks } from './world.ts'
 
 const { smoothstep, lerp } = MathUtils
 const { radius } = earth
@@ -11,14 +11,28 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
   const relief = new Float32Array(heights.length * 3)
   const local = new Vector3()
   const stride = columns+1
-  // Ease just the clearing under large quadrupeds. Preserve the original
-  // coastline and curve the soil to meet the four feet on their tangent plane.
-  for (const site of animals) {
-    if (site.name!=='elephant' && site.name!=='bison' && site.name!=='bear') continue
+  // Southern Alps follow the South Island diagonally. Taper to the existing
+  // shoreline instead of widening the island or covering Cook Strait.
+  for (let j=Math.floor(131*rows/180);j<=137*rows/180;j++) {
+    const lat=90-j*180/rows
+    for (let i=Math.floor(346*columns/360);i<=355*columns/360;i++) {
+      const k=j*stride+i
+      const lon=i*360/columns-180
+      const across=lon-(170.4+1.24*(lat+43.65))
+      const along=lat+43.65
+      const crest=.25+.14*Math.exp(-along*along/.85)+.035*Math.cos(along*5)
+      heights[k]+=crest*Math.exp(-across*across/.94-along*along/5)*smoothstep(heights[k],.005,.05)
+    }
+  }
+  // Ease the soil under buildings and animal clearings without extending the coast.
+  for (const site of [...animals,...homes]) {
+    const house='city' in site
+    if (!house && site.name!=='elephant' && site.name!=='bison' && site.name!=='bear' && site.name!=='kiwi') continue
+    const size=house ? site.clearance-.15 : site.height
     const u=Math.round((site.lon+180)/360*columns), v=Math.round((90-site.lat)/180*rows)
     const base=heights[v*stride+u]
     const inverse=frame(site.lat,site.lon,-site.rotation).invert()
-    const extent=Math.ceil(site.height*1.5*rows/(Math.PI*radius))
+    const extent=Math.ceil(size*1.5*rows/(Math.PI*radius))
     const dx=Math.ceil(extent/Math.cos(MathUtils.degToRad(site.lat)))
     for (let j=v-extent;j<=v+extent;j++) {
       for (let i=u-dx;i<=u+dx;i++) {
@@ -26,7 +40,7 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
         if (heights[k]===0) continue
         local.copy(normal(90-j/rows*180,i/columns*360-180)).applyQuaternion(inverse).multiplyScalar(radius)
         const {x,z}=local
-        const falloff=1-smoothstep(Math.hypot(x*1.5,z)/site.height,.7,1.36)
+        const falloff=1-smoothstep(Math.hypot(house ? x : x*1.5,z)/size,house ? .96 : .7,1.36)
         heights[k]=lerp(heights[k],base+(x*x+z*z)/(2*radius),falloff*smoothstep(heights[k],0,.018))
       }
     }
@@ -37,7 +51,7 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
     const fall=name==='niagara'||name==='victoria'
     const coastal=name==='liberty'||name==='sugarloaf'||name==='bridge'||name==='sydney'
     const volcanic=name==='fuji'||name==='uluru'||name==='machu'||name==='torres'
-    const narrow=name==='torres'||name==='borobudur'||name==='castillo'
+    const narrow=name==='torres'||name==='borobudur'||name==='castillo'||name==='colosseum'
     const inverse=frame(lat,lon,-site.rotation).invert()
     const u=(lon+180)/360*columns, v=(90-lat)/180*rows
     const center=Math.round(v)*stride+Math.round(u)

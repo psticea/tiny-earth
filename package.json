@@ -11,7 +11,8 @@
     "atlas": "node tools/atlas.mjs",
     "map": "node tools/map.mjs",
     "materials": "node tools/materials.mjs",
-    "models": "node tools/models.mjs && node tools/trees.mjs && node tools/animals.mjs && node tools/landmarks.mjs && node tools/forest.mjs && node tools/places.mjs && node tools/wildlife.mjs && node tools/forest-animals.mjs && node tools/ocean-animals.mjs && node tools/discoveries.mjs"
+    "homes": "node tools/homes-americas.mjs && node tools/homes-africa.mjs && node tools/homes-asia.mjs && node tools/homes-eurasia.mjs",
+    "models": "node tools/models.mjs && node tools/trees.mjs && node tools/animals.mjs && node tools/landmarks.mjs && node tools/forest.mjs && node tools/places.mjs && node tools/wildlife.mjs && node tools/forest-animals.mjs && node tools/ocean-animals.mjs && node tools/discoveries.mjs && node tools/kiwi.mjs && npm run homes"
   },
   "dependencies": {
     "three": "^0.187.0"

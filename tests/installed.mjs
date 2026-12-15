@@ -1,7 +1,15 @@
 // Run after the production build. The dev server intentionally has no worker.
 import assert from 'node:assert/strict'
+import { readdir, stat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
+
+const files=await readdir('dist',{recursive:true,withFileTypes:true})
+const sizes=await Promise.all(files.filter(file=>file.isFile()).map(file=>stat(join(file.parentPath,file.name))))
+const packaged=sizes.reduce((total,file)=>total+file.size,0)
+console.log('Packaged bytes',packaged)
+assert.ok(packaged<=17000000,'Complete build exceeds 17 MB')
 
 const server=await preview({base:'/tiny-earth/',preview:{host:'127.0.0.1',port:0}})
 let browser
@@ -25,10 +33,11 @@ try {
     }
   })
   console.log('Transfer bytes',download)
-  assert.ok(download.first>0 && download.first<8000000 && download.full<25000000)
+  assert.ok(download.first>0 && download.first<8000000 && download.full<=17000000)
   await page.locator('#settings').tap()
   await page.locator('#mute').tap()
   await page.locator('#explore-names').tap()
+  await page.locator('#zoom-close').tap()
   await page.getByRole('button',{name:'Română'}).tap()
   await page.context().setOffline(true)
   const response=await page.reload({waitUntil:'networkidle'})
@@ -36,6 +45,7 @@ try {
   await page.waitForSelector('main canvas:nth-of-type(2)')
   assert.deepEqual(errors,[])
   assert.equal(await page.locator('#mute').getAttribute('aria-checked'),'false')
+  assert.equal(await page.locator('#zoom-close').getAttribute('aria-pressed'),'true')
   assert.equal(await page.locator('#place').textContent(),'Germania')
   assert.equal(await page.locator('html').getAttribute('lang'),'ro')
   assert.ok(await page.evaluate(async()=> (await document.fonts.load('900 16px Nunito','Română și Franța')).length>=2))

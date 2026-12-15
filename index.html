@@ -33,12 +33,18 @@
         </svg>
       </button>
       <section id="options" aria-label="World settings" hidden>
-        <div id="language" role="group" aria-label="Language">
+        <div id="language" class="choices" role="group" aria-label="Language">
           <button lang="en" aria-pressed="true">English</button>
           <button lang="ro" aria-pressed="false">Română</button>
         </div>
         <button id="mute" role="switch" aria-checked="true">Sound</button>
         <button id="cycle" role="switch" aria-checked="false">Day and night</button>
+        <div id="zoom-heading">Explore zoom</div>
+        <div id="explore-zoom" class="choices" role="group" aria-labelledby="zoom-heading">
+          <button id="zoom-wide" value="wide" aria-pressed="false">Wide</button>
+          <button id="zoom-normal" value="normal" aria-pressed="true">Normal</button>
+          <button id="zoom-close" value="close" aria-pressed="false">Close</button>
+        </div>
         <div class="layers">
           <span></span><span id="globe-heading">Globe</span><span id="explore-heading">Explore</span>
           <span id="borders-heading">Borders</span>

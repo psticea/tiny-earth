@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import sharp from 'sharp'
 import { terrain } from '../src/surface.ts'
 import { frame, Journey, jump, normal } from '../src/travel.ts'
-import { animals, cottages, earth, landmarks } from '../src/world.ts'
+import { animals, homes, earth, landmarks } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { nightAt, sunlight } from '../src/daylight.ts'
 
@@ -42,15 +42,20 @@ test('opposite hemispheres exchange daylight and all latitudes get a night', ()=
   }
 })
 
-test('isolated cottages sit on dry land and globe jumps land beside them',()=>{
-  for (const site of cottages) {
+test('homes sit on dry ground in their own countries and globe jumps land beside them',async ()=>{
+  const places=JSON.parse(await readFile('public/places.json','utf8'))
+  const countries={mexico:'Mexico',buenosaires:'Argentina',lagos:'Nigeria',kinshasa:'DR Congo',
+    moscow:'Russia',tehran:'Iran',dhaka:'Bangladesh',shanghai:'China'}
+  assert.deepEqual(homes.map(site=>site.name).sort(),Object.keys(countries).sort())
+  for (const site of homes) {
+    assert.equal(placeAt(places,site.lat,site.lon),countries[site.name])
     const center=normal(site.lat,site.lon)
     assert.equal(sample(center).depth,0,site.city)
     const pose=frame(site.lat-3,site.lon,0)
     jump(pose,center)
     const landing=new Vector3(0,1,0).applyQuaternion(pose)
     assert.ok(Math.abs(landing.angleTo(center)*earth.radius-site.clearance)<1e-6,site.city)
-    for (const other of cottages) {
+    for (const other of homes) {
       if (other===site) continue
       assert.ok(center.angleTo(normal(other.lat,other.lon))*earth.radius>2,site.city)
     }
@@ -60,15 +65,15 @@ test('isolated cottages sit on dry land and globe jumps land beside them',()=>{
 test('all groves and encounters are on the correct surface and within scale', () => {
   assert.ok(earth.woods.length>=120 && earth.woods.length<=160)
   assert.equal(earth.meadows.length,27)
-  assert.equal(new Set(animals.map(a=>a.id)).size,20)
-  assert.equal(new Set(animals.map(a=>a.name)).size,15)
+  assert.equal(new Set(animals.map(a=>a.id)).size,21)
+  assert.equal(new Set(animals.map(a=>a.name)).size,16)
   assert.equal(new Set(landmarks.map(a=>a.name)).size,19)
   for (const name of ['panda','elephant','kangaroo','penguin','dolphin']) {
     const pair = animals.filter(a=>a.name===name)
     assert.equal(pair.length,2)
     assert.ok(normal(pair[0].lat,pair[0].lon).angleTo(normal(pair[1].lat,pair[1].lon))*earth.radius > .8)
   }
-  assert.equal(new Set(earth.woods.map(tree=>tree.family==='cherry'?'oak':tree.family)).size,8)
+  assert.equal(new Set(earth.woods.map(tree=>tree.family==='cherry'?'oak':tree.family)).size,9)
   for (const site of [...earth.woods,...animals,...landmarks]) {
     const {depth} = sample(normal(site.lat,site.lon))
     if ('immersion' in site) assert.ok(depth>.76)
@@ -80,6 +85,23 @@ test('all groves and encounters are on the correct surface and within scale', ()
   for (const [lat,lon] of earth.meadows) {
     assert.equal(sample(normal(lat,lon)).depth,0,`flowers underwater at ${lat}, ${lon}`)
   }
+})
+
+test('Rome does not bridge the Italian seas or erase the heel, toe and islands',()=>{
+  for (const [lat,lon] of [[41.89,12.49],[40.1,18.14],[38.4,16],[37.6,14.1],[39.2,9.1]]) {
+    assert.equal(sample(normal(lat,lon)).depth,0,`missing Italian land at ${lat},${lon}`)
+  }
+  for (const [lat,lon] of [[41,11],[43,15],[40,13],[44,13],[41.25,9.8]]) {
+    assert.ok(sample(normal(lat,lon)).depth>.05,`filled coast at ${lat},${lon}`)
+  }
+})
+
+test('New Zealand has a walkable alpine ridge across Cook Strait from the kiwi',()=>{
+  const kiwi=animals.find(site=>site.name==='kiwi')
+  assert.ok(kiwi.lat>-41 && kiwi.lon>174 && !sample(normal(kiwi.lat,kiwi.lon)).depth)
+  assert.ok(sample(normal(-41.22,174.5)).depth>0)
+  assert.ok(sample(normal(-43.6,170.2)).elevation>.4)
+  assert.ok(earth.woods.some(tree=>tree.family==='fern' && tree.lat<-41 && tree.lon>166))
 })
 
 test('the Amazon and Nile are shallow channels that follow land elevation', () => {

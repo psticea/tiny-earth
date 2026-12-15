@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { earth, encounters } from './world.ts'
+import { earth, encounters, homes } from './world.ts'
 import { normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { regionAt } from './regions.ts'
@@ -30,7 +30,7 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
   const grass = batch('Tuft'), gravel = batch('Pebbles'), stones = batch('Pebbles',true)
   const moss = batch('Moss'), mushrooms = batch('Mushrooms'), rock = batch('Outcrop')
   const beds = [grass,gravel,stones,moss,mushrooms,rock]
-  const clearings = encounters.map(site => ({
+  const clearings = [...encounters,...homes].map(site => ({
     center: normal(site.lat,site.lon),
     limit: Math.cos(('clearance' in site ? site.clearance : .38)/radius),
   }))

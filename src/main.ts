@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Journey, frame, jump, normal } from './travel.ts'
-import { animals, earth, encounterId, encounters, landmarks, type Encounter, type ModelName } from './world.ts'
+import { animals, earth, encounterId, encounters, homes, landmarks, type Encounter, type ModelName } from './world.ts'
 import { controls } from './input.ts'
 import { surface } from './surface.ts'
 import { rig } from './mouse.ts'
@@ -32,6 +32,7 @@ const camera = new T.PerspectiveCamera(46, 1, 0.08, 150)
 const world = new T.Group()
 const journey = new Journey()
 let magnification = 1
+let exploreZoom = 1
 const sun = new T.DirectionalLight(0xffedd0, 2.25)
 sun.target.position.set(0,radius,0)
 sun.position.set(-6, radius+9, 3)
@@ -72,6 +73,11 @@ function rotate(dx: number, dy: number) {
 function aim(dt: number, elevation: number) {
   zoom = T.MathUtils.clamp(zoom + (wide ? 1 : -1) * dt / (reduced.matches ? .1 : .85), 0, 1)
   const t = T.MathUtils.smootherstep(zoom, 0, 1)
+  const lens = T.MathUtils.lerp(exploreZoom,1,t)
+  if (camera.zoom!==lens) {
+    camera.zoom=lens
+    camera.updateProjectionMatrix()
+  }
   const angle = Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * Math.min(1,camera.aspect) * .88 * magnification)
   const far = radius / Math.sin(angle)
   world.quaternion.copy(pose).invert()
@@ -127,6 +133,7 @@ async function startGame() {
   ])
   const audio=sound(mute)
   const options=settings()
+  exploreZoom=options.exploreZoom()
   const illuminate=daylight(ground.solar.value,sun,sky)
   let weather: ReturnType<typeof import('./atmosphere.ts').atmosphere> | undefined
   world.add(ground.mesh)
@@ -136,11 +143,11 @@ async function startGame() {
   function approach(site: Encounter) {
     const offset = 'clearance' in site ? Math.max(1.12,site.clearance+.58) : Math.max(1.02,site.height*2.15)
     const ocean='immersion' in site
-    const axis=new T.Vector3(1,0,.38).normalize()
+    const axis=new T.Vector3(1,0,'sideView' in site ? site.sideView : .38).normalize()
     const candidate=new T.Quaternion()
     const back=new T.Quaternion()
     // Islands can have no dry approach at the preferred distance.
-    const distances=site.name==='borobudur' ? [.84,.76,.69,.61] : [offset,1.36,1.53,1.76,.94,.84]
+    const distances='distance' in site ? [site.distance,.76,.69,.61] : [offset,1.36,1.53,1.76,.94,.84]
     const bearings = [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]
     if ('approach' in site) bearings.unshift(site.approach)
     for (const distance of distances) {
@@ -164,7 +171,12 @@ async function startGame() {
   if (import.meta.env.DEV && check) {
     const destination = encounters.find(s => encounterId(s) === check)
     if (destination) approach(destination)
+    const home=homes.find(site=>site.name===check)
     const bearing=Number(new URLSearchParams(location.search).get('bearing'))
+    if (home) {
+      pose.copy(frame(home.lat,home.lon,bearing-home.rotation))
+      pose.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,.55).normalize(),1.1/radius))
+    }
     if (destination && bearing) {
       pose.copy(frame(destination.lat,destination.lon,bearing))
       pose.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),1.65/radius))
@@ -175,6 +187,7 @@ async function startGame() {
       arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-3,37],
       himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[36,138.5],
       taiga:[56,-102], southern:[-61,-135],
+      alpsnz:[-46.1,169.6],
     }
     if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
   }
@@ -211,8 +224,9 @@ async function startGame() {
   const { move } = journey
   function explore(site: Encounter | 'mouse') {
     if (site==='mouse') {
-      if (animate.hello()) {
-        audio.react('mouse',0)
+      const greeting=animate.hello()
+      if (greeting!==undefined) {
+        audio.react('mouse',greeting)
         reactionAge=0
       }
       return
@@ -265,6 +279,8 @@ async function startGame() {
     const wind=reduced.matches?0:Math.sin(time*.73+position.x*5)*.55+.38
     const here = animate(pose,move,distance,dt,time,wind,reduced.matches,following)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
+    const lens=options.exploreZoom()
+    exploreZoom=reduced.matches || Math.abs(lens-exploreZoom)<.001 ? lens : T.MathUtils.damp(exploreZoom,lens,10,dt)
     const t = aim(dt,height)
     if (following && journey.bump) explore(journey.bump)
     illuminate(options.cycle(),dt,position,t)
@@ -310,7 +326,7 @@ async function startGame() {
       canvas.dataset.frame = JSON.stringify({
         pose: pose.toArray(), world: world.quaternion.toArray(),
         facing: player.getWorldDirection(point).toArray(), gesture:animate.gestures.current ?? null,
-        zoom, magnification, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
+        zoom, magnification, lens:camera.zoom, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
         elevation: here.elevation, targets,region:regionAt(lat,lon,here.depth,here.elevation),lowPower,
       })
     }
@@ -320,26 +336,32 @@ async function startGame() {
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   const {atmosphere}=await import('./atmosphere.ts')
   weather=atmosphere(document.querySelector('main')!,{world,camera,ground})
-  await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','cottage'] as const).map(async family => {
+  await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','fern'] as const).map(async family => {
     props.addScenery(family,await load(family))
   }))
   const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed,
-    {forestReaction},{oceanReaction},{discoveryReaction}] = await Promise.all([
+    {forestReaction},{oceanReaction},{discoveryReaction},{kiwiReaction}] = await Promise.all([
     import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./places.ts'),import('./understory.ts'),load('understory'),
-    import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./discoveries.ts'),
+    import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./discoveries.ts'),import('./kiwi.ts'),
   ])
   detail=addUnderstory(world,ground,bed)
   // Limit simultaneous decodes and reuse the same mesh data for each pair.
-  const queue=[...new Set(animals.map(site=>site.name)),...landmarks.map(site=>site.name)]
+  const queue=[...new Set(animals.map(site=>site.name)),...landmarks.map(site=>site.name),...homes.map(site=>site.name)]
   async function populateNext() {
     for (let name=queue.shift();name;name=queue.shift()) {
       if (name==='tower') continue
       const source=await load(name)
+      const home=homes.find(site=>site.name===name)
+      if (home) {
+        props.addHome(home,source)
+        continue
+      }
       for (const site of encounters.filter(site=>site.name===name)) {
         if ('height' in site) {
           const model = source.clone()
           const species=site.name
-          const react=species==='bear'||species==='lemur' ? forestReaction(species,model)
+          const react=species==='kiwi' ? kiwiReaction(model)
+            : species==='bear'||species==='lemur' ? forestReaction(species,model)
             : species==='manta'||species==='whale' ? oceanReaction(species,model)
             : species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
             ? animalReaction(species,model) : wildlifeReaction(species,model)

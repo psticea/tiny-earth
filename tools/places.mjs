@@ -578,42 +578,10 @@ function uluru() {
   return root
 }
 
-function cottage() {
-  const root=joint(null,'Cottage')
-  const glass=joint(root,'Windows')
-  const plaster='#ffdfac', wood='#744134', tile='#b74936'
-  slab(root,'#927768',0,0,0,.89,.2,.68,.032)
-  slab(root,plaster,0,.165,0,.86,.47,.65,.035)
-  sewn(root,[[.59,.42],[.63,.42],[.956,.02]],12,([y,w],a)=>
-    [w*soft(sin(a),.13),y,.319*soft(cos(a),.13)],plaster)
-  for (const s of sides) {
-    const roof=slab(root,tile,s*.232,.736,0,.666,.096,.816,.03)
-    roof.rotation.z=-s*.66
-    for (const x of [-.252,.252]) {
-      slab(root,wood,x,.277,s*.328,.193,.231,.047,.02)
-      slab(glass,ivory,x,.302,s*.354,.143,.178,.015)
-      slab(root,wood,x,.3,s*.365,.018,.18,.018)
-      slab(root,'#c27e55',x,.268,s*.346,.213,.027,.081)
-    }
-    slab(root,wood,s*.432,.283,0,.04,.234,.22)
-    slab(glass,ivory,s*.455,.306,0,.02,.183,.17)
-    slab(root,wood,s*.47,.3,0,.012,.2,.019)
-    slab(root,'#337167',0,.164,s*.33,.167,.312,.043,.027)
-    oval(root,brass,.045,.302,s*.355,.019,.019,.014,8)
-  }
-  slab(root,'#db6943',0,.935,0,.124,.083,.835,.033)
-  slab(root,'#96513c',.236,.74,-.17,.123,.29,.137,.018)
-  slab(root,'#c87756',.236,1.008,-.17,.157,.063,.166,.016)
-  return root
-}
+export { slab, turn, patch }
 
-await exportModel('cottage',cottage)
-await exportModel('taj',taj)
-await exportModel('liberty',liberty)
-await exportModel('fuji',fuji)
-await exportModel('colosseum',colosseum)
-await exportModel('bridge',bridge)
-await exportModel('sugarloaf',sugarloaf)
-await exportModel('victoria',victoria)
-await exportModel('petra',petra)
-await exportModel('uluru',uluru)
+if (import.meta.main) {
+  for (const [name,create] of Object.entries({taj,liberty,fuji,colosseum,bridge,sugarloaf,victoria,petra,uluru})) {
+    await exportModel(name,create)
+  }
+}

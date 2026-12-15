@@ -134,8 +134,26 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
   }
   switch (name) {
     case 'mouse':
-      note(0,587,.024,.21,'flute',.035,693,754)
-      note(.2,740,.02,.32,'flute',.052,587,865)
+      if (v===0) {
+        note(0,587,.024,.21,'flute',.035,693,754)
+        note(.2,740,.02,.32,'flute',.052,587,865)
+      } else if (v===1) {
+        air(.18,1200,.032,.38,.06,420)
+        note(.84,494,.021,.34,'flute',.025,784,930)
+        note(1.04,740,.017,.27,'flute',.035,659,813)
+      } else {
+        air(.12,480,.044,.87,.32,1820)
+        chimes([2,4,5],.21,'felt',.022)
+      }
+      break
+    case 'kiwi':
+      if (variant%2) {
+        for (const t of [.27,.64]) note(t,243,.023,.14,'wood',.015,136)
+        air(1.17,1900,.036,.6,.14,630)
+      } else {
+        for (const t of [.52,.83]) air(t,1250,.06,.22,.025,430)
+        note(1.34,1190,.016,.49,'flute',.08,920,1450)
+      }
       break
     case 'bear':
       if (variant%2) {

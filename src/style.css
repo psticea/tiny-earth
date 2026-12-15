@@ -26,10 +26,9 @@ body {
 }
 main {
   position: relative;
-  margin: auto;
   height: 100vh;
   height: 100dvh;
-  width: min(100vw, 56.25dvh);
+  width: 100%;
   overflow: hidden;
   background:
     url('./sky.svg') center top / 100% 39% no-repeat,
@@ -98,18 +97,23 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   touch-action: manipulation;
 }
 #options button:disabled { opacity: .6; cursor: default; }
-#language {
+#zoom-heading {
+  padding: 10px 0 3px;
+  border-top: 1px solid #d6cdb6;
+}
+#explore-zoom { font-size: .9375rem; margin-bottom: 12px; }
+.choices {
   display: flex;
   gap: 4px;
   margin: 4px 0 6px;
   background: #e9e7d3;
   border-radius: 14px;
 }
-#options #language button {
+#options .choices button:not([hidden]) {
   justify-content: center;
   border-radius: inherit;
 }
-#options #language [aria-pressed=true] {
+#options .choices button[aria-pressed=true] {
   background: #227466;
   color: white;
 }
@@ -234,12 +238,10 @@ main:has(.stick.engaged) .stick:not(.engaged) { opacity: .16; }
   border-width: 1.5px;
   box-shadow: 0 2px 4px #28516240;
 }
-@media (display-mode: fullscreen), (display-mode: standalone) {
-  main { width: 100vw; }
+@media (orientation: landscape) {
+  main { background-size: auto 39%, auto, auto; background-repeat: repeat-x, no-repeat, no-repeat; }
 }
-:fullscreen main { width: 100vw; }
 @media (pointer: coarse), (any-pointer: coarse) and (max-width: 1100px) {
-  main { width: 100vw; }
   #globe[aria-pressed=false] ~ .stick { display: block; }
 }
 @media (orientation: landscape) and (max-height: 500px) {

@@ -1,5 +1,6 @@
-type Gesture = 'hello' | 'stretch' | 'warm' | 'pat' | 'strap'
-const durations = { hello:1.65, stretch:2.45, warm:2.05, pat:1.85, strap:1.7 }
+const greetings = ['hello','peek','twirl'] as const
+type Gesture = typeof greetings[number] | 'stretch' | 'warm' | 'pat' | 'strap'
+const durations = { hello:1.65, peek:1.8, twirl:1.55, stretch:2.45, warm:2.05, pat:1.85, strap:1.7 }
 
 // Gestures are accents on the current gait, never a movement state or a queue.
 export class Gestures {
@@ -9,6 +10,11 @@ export class Gestures {
   private quiet = 0
   private warmTime = 0
   private warmed = false
+  private nextGreeting = 0
+
+  private get greeting() {
+    return greetings.some(name=>this.current===name)
+  }
 
   private start(gesture: Gesture, age=0) {
     this.current = gesture
@@ -17,9 +23,11 @@ export class Gestures {
   }
 
   hello() {
-    if (this.current==='hello') return false
-    this.start('hello')
-    return true
+    if (this.greeting) return
+    const variant=this.nextGreeting
+    this.start(greetings[variant])
+    this.nextGreeting=(this.nextGreeting+1)%greetings.length
+    return variant
   }
 
   interrupt() {
@@ -39,7 +47,7 @@ export class Gestures {
     this.rest = moving ? 0 : before+dt
     if (this.current) {
       this.age += dt
-      if (this.age>=durations[this.current] || (moving && this.current!=='hello')) this.interrupt()
+      if (this.age>=durations[this.current] || (moving && !this.greeting)) this.interrupt()
       return
     }
     this.quiet += dt

@@ -1,10 +1,11 @@
-type Family = 'oak' | 'conifer' | 'canopy' | 'palm' | 'birch' | 'acacia' | 'baobab' | 'eucalyptus' | 'cherry'
+type Family = 'oak' | 'conifer' | 'canopy' | 'palm' | 'birch' | 'acacia' | 'baobab' | 'eucalyptus' | 'cherry' | 'fern'
 
 function grove(family: Family, locations: [number,number,number][]) {
   return locations.map(([lat,lon,height]) => ({ family,lat,lon,height }))
 }
 
 export const newTrees = [
+  ...grove('fern', [[-40.45,175.7,.30],[-42.1,173.6,.29],[-45.72,168.45,.26]]),
   ...grove('birch', [
     [58,-119,.33], [61,-133,.43], [58,-111,.39], [51,-93,.32], [49,-73,.45],
     [57,-64,.31], [60,11,.35], [62,23,.46], [58,36,.4], [54,59,.34],
@@ -30,6 +31,7 @@ export const newTrees = [
     [38,-94,.38], [32,-89,.46], [31,116,.33], [37,128,.38],
   ]),
   ...grove('conifer', [
+    [-43.6,171.9,.32],
     [62,-156,.36], [51,-124,.44], [46,-117,.49], [58,-99,.32], [51,-88,.47],
     [54,32,.37], [64,62,.42], [56,88,.49], [51,104,.39], [60,143,.44],
   ]),

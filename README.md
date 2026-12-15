@@ -12,8 +12,10 @@ Launch from the icon for a view without browser bars. System bars may remain
 visible on some devices. Let the first online visit finish loading before
 playing offline.
 
-A full-screen mobile toy. Steer with either translucent corner joystick or the
-**arrow keys** on PC. Tap the ground or water to walk or swim there.
+Tiny Earth fills the browser window on desktop and mobile. A wider window
+shows more of the world to either side of the mouse. Steer with either
+translucent corner joystick on touchscreens or the **arrow keys** on PC.
+Tap the ground or water to walk or swim there.
 The coral dot marks your destination until you arrive or take over. The
 view stays steady until you stop and swipe to turn. Tap the Eiffel
 Tower to light it. Use the globe
@@ -27,11 +29,12 @@ wildflower patches on the grass and wind ripples in the sand.
 At Niagara and Victoria Falls the river runs over the lip, through spray
 and into a shallow channel. Walk through the outflow to see the ripples.
 
-Tap the mouse for a wave, even while she's on her way somewhere. If you
+Tap the mouse for a wave, then peekaboo and a happy twirl, even while
+she's on her way somewhere. If you
 pause she may warm her paws in the cold, stretch after a long rest, or pat
 the surface of the ocean to make little ripples.
 
-The world has **138 trees, 19 landmarks and 20 animals across 15 species**. Walk or swim
+The world has **142 trees, 19 landmarks and 21 animals across 16 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
 Bumping into an animal while walking or swimming also makes it react.
 It responds once per contact, so you can stay beside it without restarting
@@ -53,6 +56,8 @@ tiles of Samarkand's Registan, startle a little flock at Borobudur in Java
 or part the clouds around Torres del Paine in Patagonia. Look for the brown
 bear in Alaska and the ring-tailed lemur in Madagascar. Swim beside a manta
 ray in the Indian Ocean or watch a humpback lift its flukes in the South Pacific.
+In New Zealand, find a brown kiwi on the North Island, then cross Cook Strait
+to walk the Southern Alps. Look for silver tree ferns on both islands.
 
 The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
 Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
@@ -65,9 +70,15 @@ installation help and place names change immediately, even offline.
 
 Open **Settings** in the upper left to switch sound and **Day and night**
 on or off. Daylight stays steady unless you enable the four-minute cycle.
-Watch dusk travel across the globe. Most of the land stays dark, but a dozen
-small cottages, including one in Bucharest, light their windows at night.
+Watch dusk travel across the globe. Most of the land stays dark. Look for
+warm windows in eight individually sculpted homes: Mexico City, Buenos Aires,
+Lagos, Kinshasa, Moscow, Tehran, Dhaka and Shanghai. Each reflects a local
+residential style, from a flat-roofed courtyard to a tiled lane house.
 Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torch.
+
+Under **Explore zoom**, choose **Wide** to see more of the journey,
+**Normal** for the default view or **Close** to see small details. The
+setting is independent of pinch and scroll zoom on the globe.
 
 Set **Borders** and **Names** separately for **Globe** (both on by default)
 and **Explore** (both off). Zoom in on the globe to see large countries,
@@ -87,18 +98,19 @@ Optional map lettering and fine borders should stay quieter than the scenery.
 Map and setting labels use the self-hosted Latin and Latin Extended subsets of
 [Nunito](https://github.com/googlefonts/nunito), distributed by Fontsource
 under the [SIL Open Font License](public/nunito/LICENSE).
-Frame the mouse from behind at about 15% of portrait height. Keep the bronze
+At Normal zoom, frame the mouse from behind at about 15% of portrait height. Keep the bronze
 tower clear of her ears and leave the lower third free for the player's thumb.
 One standing mouse is one unit; Earth is 20 across. Landmarks are balanced
 by visual mass: the Eiffel Tower is one unit high and the broad Colosseum
-is half a unit. The tallest Himalayan peak rises one unit. Tree crowns top out at
+is about 0.4 units. Its outer masonry overhangs the water so Italy keeps
+its boot-shaped coast. The tallest Himalayan peak rises one unit. Tree crowns top out at
 0.5 units. Size wildlife by silhouette and volume: the elephants are broad,
 the reindeer stands tall, and the low manta spreads wide wings.
 
 ## Development
 
 Use Node 24+ and `npm ci`, then `npm run dev`. Open the printed URL in a
-portrait viewport. `npm test` exercises travel; `npm run build` type-checks
+browser tab. `npm test` exercises travel; `npm run build` type-checks
 and bundles the site. `npx playwright install chromium --only-shell` and
 `npm run test:mobile` run touch and keyboard checks in Chromium, not on real phones.
 
@@ -108,7 +120,9 @@ The production bundle uses relative URLs so it can live under `/tiny-earth/`
 or at the root of a custom domain. No application server is needed.
 
 `npm run materials` rebuilds the seamless painted terrain detail map.
-`npm run models` rebuilds the packaged GLBs. In development use `?viewer=mouse`
+`npm run models` rebuilds the packaged GLBs. Use `npm run homes` for the
+eight city homes alone. In development use `?check=shanghai` to start beside
+a house or `?viewer=mouse`
 to inspect a model and `?check=dolphin` to start beside an encounter. Replace
 the name with another model or encounter ID from `src/world.ts`.
 `npm run atlas` downloads and caches the following [public-domain Natural
@@ -123,7 +137,7 @@ Earth data](https://www.naturalearthdata.com/about/terms-of-use/) in `.cache`:
 `npm run map` builds the optional overlays from the same
 [Natural Earth release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).
 `map.png` packs 1:50m land boundaries and approximate conventional continental
-divides. Cottage sites in `src/world.ts` are based on selected 1:50m populated
+divides. Home sites in `src/world.ts` are based on selected 1:50m populated
 places, adjusted for the simplified terrain. `places.json` stores half-degree
 rows from 1:110m countries and 1:50m marine polygons. Romanian region names
 come from Node's `Intl.DisplayNames` and `tools/romanian.mjs` at generation

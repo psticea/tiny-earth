@@ -24,6 +24,20 @@ export function settings() {
     if (target instanceof HTMLCanvasElement) event.stopPropagation()
   }, true)
 
+  const zoomKey='tiny-earth:explore-zoom'
+  const levels=panel.querySelectorAll<HTMLButtonElement>('#explore-zoom button')
+  let zoom=1
+  function selectZoom(value:string | null) {
+    const level=value==='wide' || value==='close' ? value : 'normal'
+    zoom={wide:.76,normal:1,close:1.4}[level]
+    for (const choice of levels) choice.setAttribute('aria-pressed',String(choice.value===level))
+  }
+  try { selectZoom(localStorage.getItem(zoomKey)) } catch { /* Private browsing. */ }
+  for (const choice of levels) choice.addEventListener('click',()=>{
+    selectZoom(choice.value)
+    try { localStorage.setItem(zoomKey,choice.value) } catch { /* Keep the session choice. */ }
+  })
+
   function option(id: string) {
     const control = panel.querySelector<HTMLButtonElement>(`#${id}`)!
     const key = `tiny-earth:${id}`
@@ -41,6 +55,7 @@ export function settings() {
     return () => enabled
   }
   return {
+    exploreZoom: () => zoom,
     cycle: option('cycle'),
     globe: { borders: option('globe-borders'), names: option('globe-names') },
     explore: { borders: option('explore-borders'), names: option('explore-names') },

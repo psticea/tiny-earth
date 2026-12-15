@@ -1,5 +1,8 @@
 import { test, expect } from '@playwright/test'
 import { encounterId, encounters } from '../src/world.ts'
+import { placeAt } from '../src/geography.ts'
+import { readFile } from 'node:fs/promises'
+import { Quaternion, Vector3 } from 'three'
 
 test.use({viewport:{width:390,height:844}})
 
@@ -40,6 +43,12 @@ for (const site of encounters) {
     await expect.poll(async ()=>(await targets()).length,{timeout:20000}).toBe(encounters.length)
     await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
     const landing=JSON.parse(await canvas.getAttribute('data-frame'))
+    if (name==='kiwi'||name==='colosseum') {
+      const places=JSON.parse(await readFile('public/places.json','utf8'))
+      const p=new Vector3(0,1,0).applyQuaternion(new Quaternion().fromArray(landing.pose))
+      expect(placeAt(places,Math.asin(p.y)*180/Math.PI,Math.atan2(p.x,p.z)*180/Math.PI))
+        .toBe(name==='kiwi'?'New Zealand':'Italy')
+    }
     if ('immersion' in site) expect(landing.swim).toBeGreaterThan(.95)
     else expect(landing.depth).toBe(0)
     const target = (await targets()).find(site=>site.name===name)

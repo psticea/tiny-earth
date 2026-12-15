@@ -43,7 +43,24 @@ async function mask(name, layer, blur) {
   ctx.fillRect(0,0,360,180)
   await draw(name,layer)
   if (name === 'land') await draw('lakes','50m_lakes','black')
-  return sharp(canvas.toBuffer('image/png')).removeAlpha().greyscale().resize(size).blur(blur).raw().toBuffer()
+  const input=sharp(canvas.toBuffer('image/png')).removeAlpha().greyscale().resize(size)
+  const pixels=await input.clone().blur(blur).raw().toBuffer()
+  if (name==='land') {
+    // Keep the heel, toe and narrow straits of Italy from blurring together.
+    const crisp=await input.blur(.46).raw().toBuffer()
+    for (let j=0;j<height;j++) {
+      const lat=90-(j+.5)*180/height
+      if (lat<35 || lat>46) continue
+      for (let i=0;i<width;i++) {
+        const lon=(i+.5)*360/width-180
+        const weight=Math.min(1,lon-6,21-lon,lat-35,46-lat)
+        if (weight<=0) continue
+        const k=j*width+i
+        pixels[k]=Math.round(pixels[k]+weight*(crisp[k]-pixels[k]))
+      }
+    }
+  }
+  return pixels
 }
 const coast = await mask('land','50m_land',1.2)
 const offshore = await mask('shelf','10m_bathymetry_K_200',3)

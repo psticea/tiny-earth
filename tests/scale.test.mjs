@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { Box3, Quaternion, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { animals, earth, landmarks } from '../src/world.ts'
+import { animals, earth, homes, landmarks } from '../src/world.ts'
 import { frame, normal } from '../src/travel.ts'
 import { terrain } from '../src/surface.ts'
 
@@ -24,7 +24,7 @@ test('all exported encounters are grounded and sized relative to the standing mo
       const scale = new Vector3(obstacle.width,obstacle.rise,obstacle.depth)
       const size = bounds.getSize(new Vector3()).multiply(scale)
       if (asset==='colosseum') {
-        assert.ok(Math.abs(size.y-.5)<1e-5 && size.x>size.y*1.6)
+        assert.ok(size.y<=.5 && size.x>size.y*1.6)
       }
       // A broad solid should not dominate the mouse in the elevated follow view.
       assert.ok(size.x*size.y*size.z<.38,`${asset} has an oversized envelope`)
@@ -41,16 +41,48 @@ test('all exported encounters are grounded and sized relative to the standing mo
   }
 })
 
-test('the narrow coastal sites fit the existing dry land without extending it', async ()=>{
+test('each city home has separate window glass, a dry footprint and enough clearance',async()=>{
   const {data,info}=await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   const {sample}=terrain(data,info.width,info.height)
-  for (const site of landmarks.filter(s=>['torres','borobudur','castillo'].includes(s.name))) {
+  const models=new Set()
+  for (const home of homes) {
+    const file=earth.assets[home.name]
+    assert.ok(!models.has(file),`duplicate home ${file}`)
+    models.add(file)
+    const bytes=await readFile(`public/${file}`)
+    const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+    const bounds=new Box3().setFromObject(scene,true)
+    assert.ok(Math.abs(bounds.min.y)<1e-5 && Math.abs(bounds.max.y-1)<1e-5,home.city)
+    const glass=scene.getObjectByName('Windows')
+    assert.ok(glass?.children.some(child=>child.isMesh),home.city)
+    const rotation=frame(home.lat,home.lon,-home.rotation)
+    const v=new Vector3()
+    let reach=0
+    scene.traverse(mesh=>{
+      if (!mesh.isMesh) return
+      const a=mesh.geometry.attributes.position
+      for (let i=0;i<a.count;i++) {
+        v.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld).multiplyScalar(home.scale)
+        reach=Math.max(reach,Math.hypot(v.x,v.z))
+        if (v.y>home.scale*.08) continue
+        v.setY(earth.radius).applyQuaternion(rotation).normalize()
+        assert.equal(sample(v).depth,0,`${home.city} extends over water`)
+      }
+    })
+    assert.ok(reach+.18<=home.clearance,`${home.city} needs clearance ${reach+.18}`)
+  }
+})
+
+test('coastal sites fit dry land except the seaward edge of the Colosseum', async ()=>{
+  const {data,info}=await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const {sample}=terrain(data,info.width,info.height)
+  for (const site of landmarks.filter(s=>['torres','borobudur','castillo','colosseum'].includes(s.name))) {
     const bytes=await readFile(`public/${earth.assets[site.name]}`)
     const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
     scene.updateMatrixWorld()
     const rotation=frame(site.lat,site.lon,-site.rotation)
     const v=new Vector3()
-    let feet=0
+    let feet=0,wet=0
     scene.traverse(mesh=>{
       if (!mesh.isMesh) return
       const a=mesh.geometry.attributes.position
@@ -59,10 +91,12 @@ test('the narrow coastal sites fit the existing dry land without extending it', 
         if (v.y>.045) continue
         feet++
         v.set(v.x*site.width,earth.radius,v.z*site.depth).applyQuaternion(rotation).normalize()
-        assert.equal(sample(v).depth,0,`${site.name} foundation extends over water`)
+        if (sample(v).depth>0) wet++
       }
     })
     assert.ok(feet>0)
+    if (site.name==='colosseum') assert.ok(wet>0 && wet<feet/2)
+    else assert.equal(wet,0,`${site.name} foundation extends over water`)
   }
 })
 

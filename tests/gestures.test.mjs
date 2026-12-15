@@ -35,9 +35,9 @@ test('the water pat happens once while afloat and a greeting never stacks or loc
   const gestures=new Gestures()
   gestures.update(5.1,true,false,false,1)
   assert.equal(gestures.current,'pat')
-  assert.ok(gestures.hello())
+  assert.equal(gestures.hello(),0)
   gestures.update(.5,true,true,false,1)
-  assert.ok(!gestures.hello())
+  assert.equal(gestures.hello(),undefined)
   assert.ok(gestures.progress('hello')>0)
   gestures.update(1.3,true,true,false,1)
   assert.equal(gestures.current,undefined)
@@ -45,4 +45,16 @@ test('the water pat happens once while afloat and a greeting never stacks or loc
   assert.equal(gestures.current,'pat')
   gestures.update(.1,true,true,false,1)
   assert.equal(gestures.current,undefined)
+})
+
+test('each completed tap gets a different greeting, even while travelling',()=>{
+  const gestures=new Gestures()
+  for (const [i,expected] of ['hello','peek','twirl','hello'].entries()) {
+    assert.equal(gestures.hello(),i%3)
+    gestures.update(.4,true,true,false,1)
+    assert.equal(gestures.current,expected)
+    assert.equal(gestures.hello(),undefined)
+    gestures.update(2,true,true,false,1)
+    assert.equal(gestures.current,undefined)
+  }
 })

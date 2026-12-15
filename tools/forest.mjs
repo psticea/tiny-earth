@@ -172,6 +172,34 @@ function understory() {
   return root
 }
 
-for (const [name,create] of Object.entries({birch,acacia,baobab,eucalyptus,cherry,understory})) {
+function fern() {
+  const root=joint(null,'SilverFern')
+  stem(root,[[0,.09],[.07,.067],[.49,.045,.012],[.6,.071],[.68,.052],[.72,0]],
+    (y,a)=>blend('#533832','#bf8858',.33+.13*sin(7*a+43*y)+.18*cos(74*y)))
+  for (let i=0;i<10;i++) {
+    const angle=i*2.4, length=.6-i*.017, rise=.9+i*.094
+    const arc=t=>radial(angle,length*t,.64+length*t*(rise-1.2*t))
+    cord(root,'#799544',.011,[arc(0),arc(.33),arc(.68),arc(1)],7)
+    for (let j=1;j<=7;j++) {
+      const t=j/8, r=.12*Math.sin(t*PI)**.6
+      for (const side of [-1,1]) {
+        const blade=sewn(root,[0,.27,.65,1],6,(u,a)=>{
+          const width=Math.sin(u*PI)**.6
+          return [side*r*u,.013*width*cos(a)-.052*u*u,.095*u+.048*width*sin(a)]
+        },(u,a)=>blend('#185644',cos(a)>0 ? '#aed56b' : '#96bbb0',.21+.72*u))
+        blade.position.set(...arc(t))
+        blade.rotation.y=angle
+      }
+    }
+  }
+  const curl=Array.from({length:19},(_,i)=>{
+    const a=i*.36,r=.092-.0038*i
+    return [.04+r*sin(a),.91-r*cos(a),.025]
+  })
+  cord(root,'#b2ca5a',.019,[[0,.64,0],[.006,.762,.022],...curl],24)
+  return root
+}
+
+for (const [name,create] of Object.entries({birch,acacia,baobab,eucalyptus,cherry,understory,fern})) {
   await exportModel(name,create)
 }

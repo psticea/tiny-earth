@@ -11,7 +11,7 @@ export const landmarks = [
   { name:'taj', lat:27.17, lon:78.04, rotation:-12, clearance:.68, width:.63, rise:.61, depth:.57 },
   { name:'liberty', lat:40.55, lon:-73.8, rotation:24, clearance:.49, width:.66, rise:.82, depth:.66 },
   { name:'fuji', lat:35.36, lon:138.73, rotation:8, clearance:.67, width:.61, rise:.55, depth:.57 },
-  { name:'colosseum', lat:41.89, lon:12.49, rotation:-23, clearance:.64, width:.74, rise:.5, depth:.66 },
+  { name:'colosseum', lat:41.89, lon:12.49, rotation:-38, approach:94, sideView:1.06, distance:.76, clearance:.56, width:.59, rise:.395, depth:.50 },
   { name:'bridge', lat:37.82, lon:-122.48, rotation:18, clearance:.8, width:.76, rise:.55, depth:.62 },
   { name:'sugarloaf', lat:-22.95, lon:-43.16, rotation:-12, clearance:.67, width:.63, rise:.59, depth:.61 },
   { name:'victoria', lat:-16.65, lon:28.25, rotation:12, clearance:.59, width:.61, rise:.49, depth:.61 },
@@ -19,7 +19,7 @@ export const landmarks = [
   { name:'uluru', lat:-25.34, lon:131.03, rotation:-23, clearance:.70, width:.61, rise:.43, depth:.57 },
   { name:'castillo', lat:19.36, lon:-89.22, rotation:-20, approach:45, clearance:.47, width:.226, rise:.27, depth:.226 },
   { name:'registan', lat:39.65, lon:66.97, rotation:0, clearance:.81, width:.39, rise:.46, depth:.38 },
-  { name:'borobudur', lat:-7.46, lon:110.9, rotation:-5, approach:75, clearance:.425, width:.208, rise:.245, depth:.114 },
+  { name:'borobudur', lat:-7.46, lon:110.9, rotation:-5, approach:75, distance:.84, clearance:.425, width:.208, rise:.245, depth:.114 },
   { name:'torres', lat:-50.82, lon:-72.74, rotation:110, approach:-165, clearance:.61, width:.55, rise:.65, depth:.46 },
 ] as const
 
@@ -41,6 +41,7 @@ export const footprints = {
   lemur: {halfWidth:.65,rear:.92,front:.70},
   manta: {halfWidth:1.59,rear:1.59,front:1.59},
   whale: {halfWidth:1.37,rear:2.34,front:1.90},
+  kiwi: {halfWidth:.48,rear:.65,front:1.14},
 }
 
 export const animals = [
@@ -64,23 +65,27 @@ export const animals = [
   { id:'lemur', name:'lemur', lat:-22.5, lon:45.68, rotation:-124, approach:155, height:.36 },
   { id:'manta', name:'manta', lat:-8, lon:72, rotation:-23, height:.29, immersion:.398 },
   { id:'whale', name:'whale', lat:-18, lon:-150, rotation:34, height:.34, immersion:.504 },
+  { id:'kiwi', name:'kiwi', lat:-38.46, lon:175.7, rotation:-49, approach:100, sideView:1.45, distance:.56, height:.29 },
 ] as const
 
 export type Encounter = typeof landmarks[number] | typeof animals[number]
 export const encounters = [...landmarks,...animals]
 export const encounterId = (site: Encounter) => 'id' in site ? site.id : site.name
 export type Tree = typeof newTrees[number]['family']
-export type ModelName = Tree | Encounter['name'] | 'mouse' | 'flowers' | 'understory' | 'cottage'
+export type ModelName = Tree | Encounter['name'] | Home['name'] | 'mouse' | 'flowers' | 'understory'
 
-// A few dry city sites, far enough apart to leave long stretches unlit.
-export const cottages = [
-  {city:'Córdoba',lat:37.88,lon:-4.77}, {city:'Bucharest',lat:44.44,lon:26.1},
-  {city:'Kazan',lat:55.75,lon:49.12}, {city:'Harbin',lat:45.75,lon:126.65},
-  {city:'Hyderabad',lat:17.4,lon:78.48}, {city:'Dallas',lat:32.77,lon:-96.39},
-  {city:'Mexico City',lat:19.44,lon:-99.13}, {city:'Brasília',lat:-15.78,lon:-47.92},
-  {city:'Buenos Aires',lat:-34.79,lon:-59.03}, {city:'Bamako',lat:12.65,lon:-8},
-  {city:'Kinshasa',lat:-4.33,lon:15.31}, {city:'Johannesburg',lat:-26.53,lon:27.83},
-].map(site=>({...site,scale:.31,clearance:.36}))
+// Keep urban miniatures clear of landmarks and on the dry side of the toy coastline.
+export const homes = [
+  {name:'mexico',city:'Mexico City',lat:19.44,lon:-99.13,rotation:-16,scale:.28,clearance:.44},
+  {name:'buenosaires',city:'Buenos Aires',lat:-34.21,lon:-59.03,rotation:23,scale:.29,clearance:.46},
+  {name:'moscow',city:'Moscow',lat:55.75,lon:37.61,rotation:18,scale:.34,clearance:.46},
+  {name:'tehran',city:'Tehran',lat:35.07,lon:51.62,rotation:-20,scale:.27,clearance:.49},
+  {name:'lagos',city:'Lagos',lat:7.45,lon:3.39,rotation:8,scale:.31,clearance:.45},
+  {name:'kinshasa',city:'Kinshasa',lat:-4.33,lon:15.51,rotation:-23,scale:.27,clearance:.47},
+  {name:'dhaka',city:'Dhaka',lat:23.73,lon:90.41,rotation:11,scale:.34,clearance:.48},
+  {name:'shanghai',city:'Shanghai',lat:31.12,lon:120.43,rotation:-10,scale:.28,clearance:.46},
+] as const
+export type Home = typeof homes[number]
 
 function grove(family: Tree, locations: [number,number,number][]) {
   return locations.map(([lat,lon,height]) => ({ family,lat,lon,height }))
@@ -94,7 +99,8 @@ export const earth = {
   start: { lat: 51.7, lon: 8, heading: 178 },
   assets: {
     surface: 'earth.png',
-    cottage: 'cottage.glb',
+    mexico:'mexico.glb', buenosaires:'buenosaires.glb', moscow:'moscow.glb', tehran:'tehran.glb',
+    lagos:'lagos.glb', kinshasa:'kinshasa.glb', dhaka:'dhaka.glb', shanghai:'shanghai.glb',
     mouse: 'mouse.glb',
     tower: 'tower.glb',
     oak: 'oak.glb',
@@ -117,6 +123,7 @@ export const earth = {
     llama:'llama.glb', bison:'bison.glb', sloth:'sloth.glb', reindeer:'reindeer.glb',
     fennec:'fennec.glb', turtle:'turtle.glb',
     bear:'bear.glb', lemur:'lemur.glb', manta:'manta.glb', whale:'whale.glb',
+    fern:'fern.glb', kiwi:'kiwi.glb',
     castillo:'castillo.glb', registan:'registan.glb', borobudur:'borobudur.glb', torres:'torres.glb',
     birch:'birch.glb', acacia:'acacia.glb', baobab:'baobab.glb', eucalyptus:'eucalyptus.glb',
     cherry:'cherry.glb', understory:'understory.glb',

@@ -3,6 +3,22 @@ import { Quaternion, Vector3 } from 'three'
 
 test.use({isMobile:false,hasTouch:false,viewport:{width:1280,height:800}})
 
+test('desktop fills the browser without fullscreen or a portrait frame',async ({page},info)=>{
+  await page.goto('/?check',{waitUntil:'networkidle'})
+  const canvas=page.locator('main > canvas').first()
+  await expect(canvas).toHaveAttribute('data-frame',/pose/)
+  for (const [width,height] of [[1280,800],[1920,1080],[1000,670]]) {
+    await page.setViewportSize({width,height})
+    await expect.poll(()=>canvas.boundingBox()).toEqual({x:0,y:0,width,height})
+    await expect(page.locator('.stick.left')).toBeHidden()
+    await expect(page.locator('.stick.right')).toBeHidden()
+    await expect.poll(()=>canvas.evaluate(el=>el.width/el.height)).toBeCloseTo(width/height,2)
+    if (width===1280) await page.screenshot({path:info.outputPath('window.png')})
+  }
+  await page.mouse.click(820,520)
+  await expect(page.locator('#destination')).toBeVisible()
+})
+
 test('PC arrows steer relative to the screen, release, and stop in overview', async ({page}) => {
   const canvas = page.locator('main > canvas').first()
   const frame = async () => JSON.parse(await canvas.getAttribute('data-frame'))

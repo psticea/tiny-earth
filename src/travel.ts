@@ -1,7 +1,7 @@
 // Wander toward a silhouette, tap to bring it to life, then follow the coast or
 // cross the horizon. Recognizing coastlines helps with navigation; no end state.
 import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
-import { cottages, earth, encounters, footprints, type animals } from './world.ts'
+import { homes, earth, encounters, footprints, type animals } from './world.ts'
 
 export function normal(lat: number, lon: number) {
   return new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - lat), MathUtils.degToRad(lon))
@@ -20,7 +20,7 @@ const axis = new Vector3()
 const up = new Vector3(0,1,0)
 const from = new Vector3()
 const to = new Vector3()
-const obstacles = [...encounters,...cottages].map(site => {
+const obstacles = [...encounters,...homes].map(site => {
   const center = normal(site.lat,site.lon)
   if ('clearance' in site) return {site,center, radius:site.clearance, reach:site.clearance}
   const profile = footprints[site.name]
