@@ -1,4 +1,7 @@
 import { test, expect } from '@playwright/test'
+import { PerspectiveCamera, Quaternion, Raycaster, Sphere, Vector2, Vector3 } from 'three'
+import { frameCamera } from '../src/camera.ts'
+import { earth } from '../src/world.ts'
 import { capture } from './capture.mjs'
 
 for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]) {
@@ -373,6 +376,54 @@ test('Explore zoom changes framing without moving the player, interfering with t
   expect((await frame()).moving).toBe(true)
   await expect(dot).toBeVisible()
   expect((await dot.boundingBox()).x).toBeGreaterThan(first.x)
+})
+
+test('Explore touch turns track the surface at every zoom and stop on release',async ({page})=>{
+  const width=393,height=852
+  await page.setViewportSize({width,height})
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=ocean')
+  await expect(page.locator('#settings')).toBeVisible()
+  const canvas=page.locator('canvas').first()
+  const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
+  const cdp=await page.context().newCDPSession(page)
+  const touch=(type,dx=0,y=310)=>cdp.send('Input.dispatchTouchEvent',{
+    type,touchPoints:type==='touchEnd' ? [] : [{x:width/2+dx,y}],
+  })
+  const camera=new PerspectiveCamera(46,width/height,.08,150)
+  const ray=new Raycaster()
+  const ocean=new Sphere(new Vector3(),earth.radius)
+  await page.clock.fastForward(100)
+  for(const [level,lens] of [['wide',.76],['normal',1],['close',1.4],['detail',1.8]]) {
+    await page.locator('#settings').tap()
+    await page.locator(`#zoom-${level}`).tap()
+    await page.locator('#settings').tap()
+    await page.clock.fastForward(1200)
+    const start=await frame()
+    expect(start.lens).toBeCloseTo(lens,3)
+    // Follow the exact sea-level point under the initial finger, not just the yaw.
+    frameCamera(camera,earth.radius,start.lens,0,1)
+    ray.setFromCamera(new Vector2(0,1-2*310/height),camera)
+    const patch=ray.ray.intersectSphere(ocean,new Vector3()).applyQuaternion(new Quaternion().fromArray(start.pose))
+    await touch('touchStart')
+    for (const dx of [60,0,-40]) {
+      await touch('touchMove',dx,dx===60 ? 310 : 338)
+      // Chromium can coalesce touch moves until the next compositor frame.
+      await expect.poll(async()=>{
+        await page.clock.fastForward(40)
+        const current=await frame()
+        const screen=patch.clone().applyQuaternion(new Quaternion().fromArray(current.world)).project(camera)
+        return Math.abs(screen.x*width/2-dx)
+      },{message:level}).toBeLessThan(2)
+    }
+    await touch('touchEnd')
+    await page.clock.fastForward(70)
+    const released=await frame()
+    expect(released.moving).toBe(false)
+    await page.clock.fastForward(400)
+    expect((await frame()).pose).toEqual(released.pose)
+  }
 })
 
 test('Explore pinch steps once per gesture, saves the level and leaves taps and travel alone',async ({page})=>{

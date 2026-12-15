@@ -17,7 +17,9 @@ shows more of the world to either side of the mouse. Steer with either
 translucent corner joystick on touchscreens or the **arrow keys** on PC.
 Tap the ground or water to walk or swim there.
 The coral dot marks your destination until you arrive or take over. The
-view stays steady until you stop and swipe to turn. On desktop, press
+view stays steady until you stop and swipe to turn. On touchscreens, drag
+across the ground ahead for fine control or near the mouse for a wider turn.
+On desktop, press
 **Space** to swing the camera behind the mouse and see the path ahead.
 This works while moving or stopped and does not turn on automatic follow.
 You start near Ioannina in northwestern Greece, looking north. Tap Peleș

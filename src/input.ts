@@ -9,7 +9,8 @@ type Actions = {
   hit: (x:number,y:number) => Target | undefined
   explore: (site:Target) => void
   select: (x:number,y:number) => void
-  look: (dx:number) => void
+  touchTurnRate: (x:number,y:number) => number
+  look: (angle:number) => void
   recenter: () => void
   rotate: (dx:number,dy:number) => void
   zoom: (factor:number) => void
@@ -25,6 +26,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   const anchor = new Vector2(), last = new Vector2()
   let gesture: 'stick'|'rotate'|'pinch'|'look'|'moving'|'button'|'ignore' = 'ignore'
   let dragged = false
+  let turnRate = 0
   let exploreSpan = 0
   let picked: Target | undefined
 
@@ -108,7 +110,12 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     if (gesture==='rotate') {
       canvas.classList.add('rotating')
       actions.rotate(point.x-last.x,point.y-last.y)
-    } else if (gesture==='look' && !journey.moving) actions.look(point.x-last.x)
+    } else if (gesture==='look' && !journey.moving) {
+      // Lock the gain at first drag so a curved swipe can retrace its turn.
+      if (!turnRate) turnRate=e.pointerType==='touch'
+        ? actions.touchTurnRate(anchor.x,anchor.y) : Math.PI/canvas.clientWidth
+      actions.look((point.x-last.x)*turnRate)
+    }
     last.copy(point)
   }
   for (const target of [canvas,button,...sticks] as HTMLElement[]) {
@@ -131,6 +138,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       last.copy(anchor)
       pointers.set(e.pointerId,anchor.clone())
       dragged=false
+      turnRate=0
       picked=undefined
       if (target===button) gesture='button'
       else if (target.classList.contains('stick')) {

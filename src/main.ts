@@ -219,13 +219,27 @@ async function startGame() {
   const position = new T.Vector3()
   let reactionAge=Infinity
   const ray = new T.Raycaster()
+  function groundHit(x:number,y:number) {
+    const rect = canvas.getBoundingClientRect()
+    ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
+    return ray.intersectObject(ground.mesh)[0]
+  }
+  function touchTurnRate(x:number,y:number) {
+    // A turn sweeps the touched patch around the mouse. Project its radius
+    // into CSS pixels; a swipe in the sky uses the distance to the horizon.
+    const hit=groundHit(x,y)
+    const patch=hit?.point ?? ray.ray.at(Math.sqrt(camera.position.lengthSq()-radius*radius),point)
+    const orbit=Math.hypot(patch.x,patch.z)
+    const depth=-point.copy(patch).applyMatrix4(camera.matrixWorldInverse).z
+    const pixels=orbit*canvas.clientHeight*camera.projectionMatrix.elements[5]/(2*depth)
+    // Near her feet the orbit collapses. Limit the turn to a quarter per screen.
+    return 1/Math.max(pixels,canvas.clientWidth*2/Math.PI,canvas.clientHeight*.3)
+  }
   function choose(x: number, y: number) {
     // A tap can arrive before the next render after a drag or pinch.
     aim(0,height)
     world.updateMatrixWorld()
-    const rect = canvas.getBoundingClientRect()
-    ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
-    const [hit] = ray.intersectObject(ground.mesh)
+    const hit=groundHit(x,y)
     if (!wide) {
       if (hit) journey.walkTo(pose,world.worldToLocal(hit.point))
       return
@@ -286,10 +300,11 @@ async function startGame() {
     hit:(x,y) => animate.hit(camera,canvas,x,y) ? 'mouse' : props.hit(camera,canvas,x,y),
     stepZoom:options.stepZoom,
     zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
-    look:dx=>{
-      if (!dx) return
+    touchTurnRate,
+    look:angle=>{
+      if (!angle) return
       remainingTurn=0
-      pose.multiply(inverse.setFromAxisAngle(up,dx*Math.PI/canvas.clientWidth)).normalize()
+      pose.multiply(inverse.setFromAxisAngle(up,angle)).normalize()
       animate.faceForward()
     },
   })
