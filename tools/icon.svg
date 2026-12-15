@@ -1,38 +1,51 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 512 512" width="512" height="512">
+  <title>Bow and a butterfly above Tiny Earth</title>
   <defs>
-    <linearGradient id="sky" x2="0" y2="1">
-      <stop stop-color="#83cce2"/><stop offset="1" stop-color="#fff2ce"/>
-    </linearGradient>
-    <radialGradient id="linen" cx=".35" cy=".28" r=".79">
-      <stop stop-color="#fff0d6"/><stop offset="1" stop-color="#d1a884"/>
-    </radialGradient>
-    <radialGradient id="water" cx=".43" cy=".03" r=".9">
-      <stop stop-color="#71d9cd"/><stop offset="1" stop-color="#175d93"/>
-    </radialGradient>
-    <clipPath id="globe"><circle cx="256" cy="604" r="280"/></clipPath>
-    <g id="ear">
-      <circle r="80" fill="url(#linen)"/>
-      <circle r="58" fill="#efa89a"/>
-      <circle r="64" fill="none" stroke="#ffedd6" stroke-width="3" stroke-dasharray="8 6"/>
-    </g>
+    <path id="earth" d="M-86 604C-41 226 494 185 593 572L593 680H-86Z"/>
+    <clipPath id="disc"><use xlink:href="#earth"/></clipPath>
   </defs>
-  <path fill="url(#sky)" d="M0 0h512v512H0z"/>
-  <use href="#ear" x="135" y="203"/><use href="#ear" x="377" y="203"/>
-  <path fill="#507da1" d="M143 423Q148 295 256 290Q364 295 369 423Z"/>
-  <path fill="url(#linen)" d="M147 237C147 80 365 80 365 237Q365 288 290 351Q256 380 222 351Q147 288 147 237Z"/>
-  <path d="M158 205Q231 131 351 200" stroke="#f28260" fill="none" stroke-width="30"/>
-  <path d="M216 156Q106 182 130 109Q149 70 216 156M215 154Q222 36 273 79Q311 127 215 154" fill="#ff976d"/>
-  <path d="M149 116Q166 110 192 139M244 94L234 123M165 201Q233 136 345 197" fill="none" stroke="#ffe4b9" stroke-width="9" stroke-dasharray="7 12"/>
-  <circle cx="216" cy="151" r="25" fill="#f37355"/>
-  <g fill="#493128">
-    <ellipse cx="202" cy="244" rx="10" ry="14"/><ellipse cx="310" cy="244" rx="10" ry="14"/>
-    <ellipse cx="256" cy="294" rx="21" ry="15"/>
+  <rect x="-100" y="-100" width="712" height="712" fill="#92dfde"/>
+  <path fill="#fffae0" d="M-90 356Q-34 286 19 317Q43 264 105 318L99 387H-90ZM379 315Q393 287 429 289Q446 239 493 256Q526 209 613 222V328Z"/>
+  <g fill="#ffdcaa" stroke="#392537" stroke-width="9" stroke-linecap="round" stroke-linejoin="round">
+    <!-- The far ear and the two loose ends of her kerchief. -->
+    <path d="M209 157C183 57 288 35 310 99Q323 140 278 167Z"/>
+    <path fill="#ff6249" d="M152 158C109 126 80 136 54 88Q110 66 155 119Q131 49 186 27Q220 73 173 142Z"/>
+    <path d="M174 303C133 264 125 184 189 135Q252 84 309 143Q360 203 395 193
+      Q389 241 339 270Q309 288 304 334L193 368Z"/>
+    <path fill="#e5a679" stroke="none" d="M173 217Q198 302 269 303Q295 303 318 283L295 337L193 355Z"/>
+    <path fill="#28678a" d="M101 386Q112 298 171 276L227 329L198 389Z"/>
+    <path fill="#ff6043" d="M92 189C134 115 211 65 279 114C213 126 164 196 152 261L106 226Z"/>
+    <path stroke="#fff1c8" stroke-width="8" stroke-dasharray="6 16" fill="none" d="M157 196Q191 130 247 114"/>
+    <path d="M164 239C108 301 28 245 39 174C49 104 144 95 169 163Q183 200 164 239Z"/>
+    <path fill="#f78b78" stroke="none" d="M143 218C107 261 47 212 71 167C94 126 160 151 145 199Q137 184 117 186Q139 197 143 218Z"/>
+    <path d="M270 168Q278 156 291 160" fill="none" stroke-width="6"/>
+    <ellipse cx="286" cy="198" rx="13" ry="17" transform="rotate(-16 286 198)" fill="#392537" stroke="none"/>
+    <ellipse cx="249" cy="233" rx="24" ry="14" transform="rotate(-14 249 233)" fill="#f78b78" stroke="none"/>
+    <path fill="none" d="M299 237Q316 267 354 240" stroke-width="8"/>
+    <path fill="#392537" d="M373 192C376 178 417 171 412 192C407 219 379 223 373 192Z"/>
+    <!-- A tiny visitor balanced on the tip of her nose. -->
+    <g stroke-width="7">
+      <path fill="#ff6740" d="M388 166C318 162 311 91 350 98Q378 103 388 166Z"/>
+      <path fill="#ffb62e" d="M388 166C368 95 432 60 441 103Q447 144 388 166Z"/>
+      <path fill="#ff6941" d="M388 166C430 115 470 145 439 167Q413 184 388 166Z"/>
+      <path fill="none" d="M398 177L376 151Q362 137 356 143"/>
+      <circle cx="410" cy="113" r="9" fill="#fff5b7" stroke="none"/>
+    </g>
+    <use xlink:href="#earth" fill="#148cba" stroke="none"/>
+    <g clip-path="url(#disc)" stroke="none">
+      <path fill="#126a9e" d="M-49 487Q132 593 310 483Q461 393 598 462V653H-49Z"/>
+      <path fill="#b3d952" d="M-51 458L77 326L160 322L176 357L145 379L142 400Q128 411 105 401L99 411L124 436
+        Q145 419 166 435L182 453Q243 460 204 490L186 499L170 537L138 565Q155 512 119 480L110 454L73 430L24 449Z
+        M241 270L290 329L273 352L296 357L315 337L343 363L371 336L404 369L383 382L338 373L318 386L299 373L269 378
+        Q220 418 254 437L291 438L315 499Q338 521 367 462L375 437L404 409L380 414L360 391L391 401L418 391L447 431
+        L465 410L512 476L570 416L550 249Z"/>
+      <path fill="none" stroke="#fff1b4" stroke-width="6" d="M128 361Q193 319 292 323"/>
+      <path fill="none" stroke="#70dce0" stroke-width="7" d="M161 397l22-5M179 410l26-5M403 473l22-5"/>
+    </g>
+    <use xlink:href="#earth" fill="none" stroke="#153f59"/>
+    <path d="M153 359C142 332 165 300 193 301Q227 302 227 334C225 369 166 385 153 359Z"/>
+    <path d="M176 367l-2-14M198 362l-3-14" stroke="#ad674d" stroke-width="5"/>
+    <path d="M330 341C330 314 362 310 382 328Q399 348 381 365Q352 380 330 341Z"/>
+    <path d="M352 362l4-12M368 367l4-12" stroke="#ad674d" stroke-width="5"/>
   </g>
-  <path fill="none" stroke="#704334" stroke-width="6" stroke-linecap="round" d="M256 305v17m-22-9q22 20 44 0"/>
-  <g clip-path="url(#globe)">
-    <path fill="url(#water)" d="M0 320h512v192H0z"/>
-    <path fill="#98be5d" stroke="#f8e4a2" stroke-width="8" d="M30 346Q186 295 202 376L175 397Q199 424 132 452L112 523H21ZM305 349L355 290L515 396L497 490Q398 515 413 451L354 420Q274 409 305 349"/>
-  </g>
-  <ellipse fill="url(#linen)" cx="166" cy="350" rx="33" ry="28"/>
-  <ellipse fill="url(#linen)" cx="346" cy="350" rx="33" ry="28"/>
 </svg>

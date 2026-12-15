@@ -192,6 +192,8 @@ then publishes only the contents of `dist/` to GitHub Pages.
 The production bundle uses relative URLs so it can live under `/tiny-earth/`
 or at the root of a custom domain. No application server is needed.
 
+`node tools/icons.mjs` renders the app icons from `tools/icon.svg`, including
+the extra space for Android masks. The opening globe is a separate game capture.
 `npm run materials` rebuilds the terrain detail map and Bow's woven fabric tile.
 `npm run models` rebuilds the individual GLBs in `public/`. The production
 build losslessly compresses each one to `.glb.zlib` in `dist/` before creating
