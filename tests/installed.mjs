@@ -38,7 +38,8 @@ try {
   await page.route('**/birch.glb.zlib',route=>++requests===1
     ? route.fulfill({status:503}) : route.continue())
   await page.route('**/reindeer.glb.zlib',async route=>{
-    assert.ok(await page.locator('#opening img').isVisible())
+    const image=await page.locator('#opening img').boundingBox()
+    assert.ok(image && Math.abs(image.y+image.height/2-852/2)<1,'Loading globe must align with the live globe')
     assert.ok(await page.locator('#settings').isHidden())
     await route.continue()
   })

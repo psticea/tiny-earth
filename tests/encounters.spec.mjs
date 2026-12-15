@@ -3,7 +3,7 @@ import { encounterId, encounters } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { readFile } from 'node:fs/promises'
 import { Quaternion, Vector3 } from 'three'
-import { capture } from './capture.mjs'
+import { capture, finishOpening } from './capture.mjs'
 
 test.use({viewport:{width:390,height:844}})
 
@@ -18,6 +18,7 @@ test('steering into a bison starts one reaction and holding contact lets it fini
   await page.goto('/?check=bison')
   const canvas=page.locator('canvas').first()
   const bison=async()=>JSON.parse(await canvas.getAttribute('data-frame')).targets.find(t=>t.name==='bison')
+  await page.locator('#settings').waitFor()
   await expect(canvas).toHaveAttribute('data-frame',/bison/)
   await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
   const stick=await page.locator('.stick.left').boundingBox()
@@ -48,7 +49,7 @@ for (const site of encounters) {
       const value=await canvas.getAttribute('data-frame')
       return value ? JSON.parse(value).targets : []
     }
-    await expect(page.locator('#settings')).toBeVisible()
+    await finishOpening(page)
     await expect.poll(async ()=>{
       await page.clock.fastForward(100)
       return (await targets()).length

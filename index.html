@@ -17,7 +17,10 @@
   </head>
   <body>
     <main inert>
-      <div id="opening"><img src="./opening.webp" alt="" fetchpriority="high" width="960" height="960"></div>
+      <picture id="opening">
+        <source media="(max-aspect-ratio: 3/4)" srcset="./opening-portrait.webp">
+        <img src="./opening.webp" alt="" fetchpriority="high" width="960" height="960">
+      </picture>
       <div id="night" aria-hidden="true"></div>
       <canvas aria-label="Tap to walk or explore. Swipe while still to look around. Press Space to look ahead from behind the mouse. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel."></canvas>
       <button id="globe" aria-label="Globe overview" aria-pressed="false">

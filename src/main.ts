@@ -20,6 +20,7 @@ import { discoveryReaction, santaReaction } from './discoveries.ts'
 import { placeReaction } from './places.ts'
 
 const host = document.querySelector('main')!
+const cover = document.querySelector<HTMLElement>('#opening')!
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
 const pin = document.querySelector<HTMLElement>('#pin')!
@@ -55,16 +56,18 @@ let zoom = 0
 let wide = false
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
 
+function centerGlobe() {
+  magnification = 1
+  const p = point.copy(up).applyQuaternion(pose)
+  latitude = T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(p.y, -1, 1))) * .49
+  longitude = T.MathUtils.radToDeg(Math.atan2(p.x, p.z))
+  overview.copy(frame(latitude, longitude, 0))
+}
+
 function toggle() {
   if (zoom !== 0 && zoom !== 1) return
   wide = !wide
-  if (wide) {
-    magnification = 1
-    const p = point.copy(up).applyQuaternion(pose)
-    latitude = T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(p.y, -1, 1))) * .49
-    longitude = T.MathUtils.radToDeg(Math.atan2(p.x, p.z))
-    overview.copy(frame(latitude, longitude, 0))
-  }
+  if (wide) centerGlobe()
   button.setAttribute('aria-pressed', String(wide))
 }
 
@@ -83,7 +86,7 @@ function aim(dt: number, elevation: number) {
     .slerp(inverse.copy(overview).invert(), T.MathUtils.smoothstep(t,.32,1))
   const base = radius + elevation
   frameCamera(camera,base,exploreZoom,t,magnification)
-  pin.hidden = t < .92
+  pin.hidden = host.inert || t < .92
   if (!pin.hidden) {
     point.copy(up).applyQuaternion(pose).applyQuaternion(world.quaternion)
     pin.hidden = point.dot(camera.position) <= base
@@ -139,6 +142,7 @@ async function startGame() {
         dressMouse(model,name)
       }
       inspect(renderer, scene, camera, model)
+      cover.remove()
       host.inert=false
       return
     }
@@ -370,7 +374,7 @@ async function startGame() {
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
-    names(world.quaternion,t,magnification,options.globe.names(),options.explore.names(),lat,lon)
+    names(world.quaternion,t,magnification,!host.inert && options.globe.names(),options.explore.names(),lat,lon)
     const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,
       active:reactionAge<2.2,gesturing:!!animate.gestures.current,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
@@ -471,7 +475,18 @@ async function startGame() {
     await Promise.all([populateNext(queue),populateNext(queue),populateNext(queue)])
   }
   await populateAll(opening)
+  // Warm the Explore shaders behind the still globe, before the first camera move.
   render(0)
+  if (!reduced.matches) {
+    centerGlobe()
+    zoom=1
+    render(0)
+  }
+  cover.remove()
+  while (zoom>0) {
+    const now=await new Promise<number>(resolve=>requestAnimationFrame(resolve))
+    render(now)
+  }
   host.inert=false
   renderer.setAnimationLoop(render)
   await populateAll(distant)
@@ -484,6 +499,7 @@ setupLanguage()
 appActions()
 startGame().catch(error => {
   console.error(error)
+  cover.remove()
   host.inert=false
   const output = document.querySelector('output')!
   output.hidden = false

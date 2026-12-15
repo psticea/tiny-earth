@@ -22,8 +22,9 @@ across the ground ahead for fine control or near the mouse for a wider turn.
 On desktop, press
 **Space** to swing the camera behind the mouse and see the path ahead.
 This works while moving or stopped and does not turn on automatic follow.
-The in-game globe briefly fills the loading screen, then zooms into
-northwestern Greece near Ioannina, looking north. Tap Peleș
+The loading image stays still until the live globe is ready. The camera then
+uses the same move as returning from Globe to Explore, landing in northwestern
+Greece near Ioannina, looking north. Tap Peleș
 Castle ahead on the right or walk up to it to light its windows.
 Look for its square clock tower, dark timber balconies and octagonal turret.
 Use the globe button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
@@ -179,9 +180,9 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm test` runs the fast simulation, asset and audio tests.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
-- `npm run test:mobile` is the default browser regression: 39 representative
+- `npm run test:mobile` is the default browser regression: 40 representative
   cases covering touch, desktop, settings, three phone widths and 18 encounters.
-- `npm run test:full` runs all 75 browser cases, including the `@extended`
+- `npm run test:full` runs all 76 browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
   passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.

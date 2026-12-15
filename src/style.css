@@ -39,27 +39,17 @@ main {
   position: absolute;
   inset: 0;
   z-index: 5;
-  display: grid;
-  place-items: center;
   background: inherit;
   pointer-events: none;
 }
 #opening img {
-  width: min(100%, 100dvh, 900px);
-  height: auto;
-  transform-origin: 50% 29%;
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  width: min(100vw, 100dvh);
+  height: min(100vw, 100dvh);
 }
-main[inert] > :not(#opening) { visibility: hidden; }
-main:not([inert]) #opening { opacity: 0; visibility: hidden; }
-@media (prefers-reduced-motion: no-preference) {
-  main:not([inert]) #opening {
-    transition: opacity .23s .15s ease-out, visibility 0s .38s;
-  }
-  main:not([inert]) #opening img {
-    transform: scale(3.2);
-    transition: transform .38s cubic-bezier(.42,0,.5,1);
-  }
-}
+main[inert] > :not(#opening,canvas,#night) { visibility: hidden; }
 #night {
   position: absolute;
   inset: 0;
