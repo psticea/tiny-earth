@@ -29,7 +29,17 @@ function towerReaction(tower: T.Group) {
   if (!lattice) throw new Error('Missing tower lattice')
   lattice.add(lamps)
   const matrix = new T.Matrix4()
+  const spark = new T.Mesh(new T.OctahedronGeometry(1),new T.MeshBasicMaterial({color:0xfff4a1}))
+  spark.raycast=()=>{}
+  spark.position.y=.49
+  lattice.add(spark)
   return (elapsed: number) => {
+    spark.visible=elapsed>1.15 && elapsed<2.2
+    if (spark.visible) {
+      const r=.052*Math.sin(Math.PI*(elapsed-1.15)/1.05)
+      spark.scale.set(r,r*1.63,r)
+      spark.rotation.y=elapsed*4
+    }
     lamps.visible = elapsed < 2.2
     if (!lamps.visible) return
     for (let i=0; i<33; i++) {
@@ -46,13 +56,15 @@ function towerReaction(tower: T.Group) {
   }
 }
 
-type Reaction = (elapsed: number, time: number) => void
+type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number) => void
 type Site = {
   anchor: T.Group
   model: T.Group
   update: Reaction
   elapsed: number
   height: number
+  variant: number
+  attention: number
 }
 
 // Extend the rounded rim of each landmark down to the sampled hillside.
@@ -135,7 +147,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     }
     anchor.add(model)
     world.add(anchor)
-    sites.set(site,{ anchor, model, update, elapsed: Infinity, height: scale })
+    sites.set(site,{ anchor, model, update, elapsed: Infinity, height: scale, variant:-1, attention:0 })
   }
 
   plant('oak',oak)
@@ -147,6 +159,11 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   const projection = new T.Matrix4()
   const frustum = new T.Frustum()
   const treeBounds = new T.Sphere(new T.Vector3(),.6)
+  const player = new T.Vector3(), observer = new T.Vector3()
+  const local = new T.Quaternion()
+  const bent = new T.Matrix4()
+  const tilt = new T.Matrix4()
+  const volume = new T.Sphere()
 
   function hit(camera: T.Camera, canvas: HTMLCanvasElement, x: number, y: number) {
     const bounds = canvas.getBoundingClientRect()
@@ -179,8 +196,10 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     return picked
   }
 
-  function update(dt: number, time: number, camera: T.Camera, eye: T.Vector3, wide: boolean) {
+  function update(dt: number,time: number,camera: T.Camera,eye: T.Vector3,wide: boolean,
+    position:T.Vector3, wind:number, reduced:boolean) {
     world.updateMatrix()
+    player.copy(position).multiplyScalar(earth.radius)
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(world.matrix)
     frustum.setFromProjectionMatrix(projection)
     const front = point.copy(eye).normalize()
@@ -194,7 +213,12 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       for (const matrix of matrices) {
         const origin = treeBounds.center.setFromMatrixPosition(matrix)
         if (front.dot(origin) < earth.radius*horizon || !frustum.intersectsSphere(treeBounds)) continue
-        batch.setMatrixAt(count++,matrix)
+        const distance=origin.distanceTo(player)
+        const angle=batch.name==='flowers' ? .86*(1-T.MathUtils.smoothstep(distance,.09,.35)) :
+          wind*.027*Math.sin(time*1.65+origin.x*5+origin.z)
+        if (!reduced && !wide && distance<3.5) {
+          batch.setMatrixAt(count++,bent.copy(matrix).multiply(tilt.makeRotationZ(angle)))
+        } else batch.setMatrixAt(count++,matrix)
       }
       batch.count = count
       batch.visible = count > 0
@@ -204,8 +228,15 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     for (const [location,site] of sites) {
       site.elapsed += dt
       const anchor = site.anchor
-      anchor.visible = anchor.position.dot(front) > earth.radius*horizon
-      if (anchor.visible) site.update(site.elapsed,time + location.lon*.1)
+      volume.center.copy(anchor.position)
+      volume.radius=site.height*2
+      anchor.visible = anchor.position.dot(front) > earth.radius*horizon && frustum.intersectsSphere(volume)
+      if (!anchor.visible) continue
+      observer.copy(player).sub(anchor.position).applyQuaternion(local.copy(anchor.quaternion).invert())
+      const interest=1-T.MathUtils.smoothstep(observer.length(),.55,1.9)
+      const turn=T.MathUtils.clamp(Math.atan2(observer.x,observer.z),-1,1)
+      site.attention=T.MathUtils.damp(site.attention,interest*turn,4,dt)
+      site.update(site.elapsed,reduced?0:time + 20 + location.lon*.1,Math.max(0,site.variant),reduced,site.attention)
     }
   }
 
@@ -213,7 +244,10 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     contact, addEncounter, plant, hit, update, sites,
     explore(site: Encounter) {
       const target = sites.get(site)
-      if (target) target.elapsed = 0
+      if (!target) throw new Error('Encounter is not loaded')
+      target.elapsed = 0
+      target.variant++
+      return target.variant
     },
   }
 }

@@ -1,7 +1,7 @@
 import * as T from 'three'
 
 type Animal = 'elephant' | 'panda' | 'kangaroo' | 'penguin' | 'dolphin'
-type Pose = (elapsed: number, time: number) => void
+type Pose = (elapsed: number, time: number, variant: number, reduced: boolean, attention: number) => void
 const { sin, cos, PI } = Math
 const { clamp, smootherstep } = T.MathUtils
 
@@ -59,12 +59,29 @@ function gesture(name: Animal, model: T.Group): Pose {
       const trunk = joint('Trunk'), bend = weights('Trunk')
       const head = joint('ElephantHead'), brush = joint('Brush')
       const left = joint('Fan-1'), right = joint('Fan1')
-      return (t,time) => {
-        const lift = smootherstep(t,0,.89)-smootherstep(t,1.04,2)
+      const spray=new T.InstancedMesh(new T.SphereGeometry(1,6,4),new T.MeshBasicMaterial({color:0xa3eeff}),18)
+      spray.raycast=()=>{}
+      spray.frustumCulled=false
+      model.add(spray)
+      const matrix=new T.Matrix4()
+      return (t,time,variant,reduced,attention) => {
+        const lift = (smootherstep(t,0,.74)-smootherstep(t,1.18,2))*(variant===2 ? 1.1 : 1)
+        spray.visible=variant===1 && t>.42 && t<1.89
+        if (spray.visible) {
+          spray.count=reduced?5:18
+          for (let i=0;i<spray.count;i++) {
+            const age=clamp((t-.42-i*.035)/.85,0,1)
+            const d=.65+age*(.76+.2*cos(i)), a=attention*.55+.16*sin(4*i)
+            const r=.047*sin(PI*age)
+            matrix.makeScale(r,r*1.38,r).setPosition(d*sin(a),.84+.64*sin(PI*age)-.8*age,d*cos(a))
+            spray.setMatrixAt(i,matrix)
+          }
+          spray.instanceMatrix.needsUpdate=true
+        }
         const curl = 3*(lift + (1-lift)*(.055+.048*sin(time*1.6)))
         for (let i=0;i<bend.length;i++) bend[i] = Math.max(0,1-Math.abs(curl-i-1))
         trunk.rotation.z = .14*sin(time*1.31) + .16*lift
-        head.rotation.set(.024*sin(time*1.04)-.18*lift,.075*sin(time*.79),.04*lift)
+        head.rotation.set(.024*sin(time*1.04)-(variant===2?.38:.18)*lift,.075*sin(time*.79)+attention*.32,.04*lift)
         left.rotation.y = .09*sin(time*1.21)+.29*pulse(t,.03,.58,1.71)
         right.rotation.y = -.09*sin(time*1.21+.34)-.29*pulse(t,.1,.67,1.8)
         brush.rotation.z = .2*sin(time*1.96)+.37*lift
@@ -72,12 +89,23 @@ function gesture(name: Animal, model: T.Group): Pose {
     }
     case 'panda': {
       const paw = joint('Wave'), head = joint('PandaHead'), resting = joint('RestingArm')
-      return (t,time) => {
-        const wave = smootherstep(t,0,.56)-smootherstep(t,1.41,2)
+      const bamboo = joint('Bamboo')
+      return (t,time,variant,reduced,attention) => {
+        const amount = smootherstep(t,0,.56)-smootherstep(t,1.41,2)
+        const wave = variant===0 ? amount : 0
+        const nibble = variant===1 ? amount : 0
+        const roll = variant===2 ? amount : 0
+        bamboo.scale.setScalar(.0001+nibble)
+        bamboo.visible=nibble>0
+        bamboo.position.y=.5+.11*nibble+.023*sin(18*t)
+        bamboo.rotation.z=-.3+.18*cos(12*t)
+        model.rotation.x=-(reduced?.4:1.39)*roll
+        model.position.z=.28*roll
+        model.position.y=.41*sin(-model.rotation.x)
         const sway = sin(3.4*PI*(t-.53))
-        paw.rotation.set(-.22*wave,.22*wave*sway,wave*(2.29+.29*sway))
-        head.rotation.set(.04*cos(time*1.32)-.07*wave,.15*sin(time*.86)+.14*wave,.16*wave)
-        resting.rotation.z = -.018*sin(time*1.95)
+        paw.rotation.set(-.22*wave-1.15*nibble-.72*roll,.22*wave*sway,wave*(2.29+.29*sway))
+        head.rotation.set(.04*cos(time*1.32)-.07*wave+nibble*(.24+.11*sin(18*t)),.15*sin(time*.86)+.14*wave+attention*.5,.16*wave)
+        resting.rotation.set(-1.2*nibble-.84*roll,0,-.018*sin(time*1.95))
       }
     }
     case 'kangaroo': {
@@ -86,19 +114,27 @@ function gesture(name: Animal, model: T.Group): Pose {
       const legs = [joint('Hock-1'),joint('Hock1')]
       const arms = [joint('RooArm-1'),joint('RooArm1')]
       const ears = [joint('RooEar-1'),joint('RooEar1')]
-      return (t,time) => {
+      const joey=joint('Joey')
+      return (elapsed,time,variant,reduced,attention) => {
+        const t = variant===0 ? elapsed : 2
+        const scratch = variant===1 ? pulse(elapsed,0,.55,2) : 0
+        const peek = variant===2 ? pulse(elapsed,0,.7,2) : 0
+        joey.visible=peek>0
+        joey.scale.setScalar(.0001+peek)
+        joey.rotation.y=.41*sin(5*elapsed)
         const u = clamp((t-.29)/.86,0,1)
-        const hop = 4*u*(1-u)
+        const hop = 4*u*(1-u)*(reduced?.4:1)
         const crouch = pulse(t,0,.202,.36) + pulse(t,1.11,1.26,1.71)
         const push = pulse(t,.29,.464,.81)
         model.scale.y = 1-.08*crouch
         model.position.y = hop*.78
         model.rotation.x = -.14*sin(2*PI*u)
         tail.rotation.x = .3*push + .14*hop
-        head.rotation.set(.038*sin(time*1.7) + .24*crouch - .12*hop,.17*sin(time*1.24),0)
+        head.rotation.set(.038*sin(time*1.7) + .24*crouch - .12*hop+.58*peek,.17*sin(time*1.24)+.45*attention,-scratch*.4)
         for (let i=0;i<2;i++) {
           legs[i].rotation.x = .91*push - .23*pulse(t,.701,.94,1.15)
           arms[i].rotation.x = -.09*sin(time*1.66+i) - .49*hop + .24*crouch
+          if (i===1) arms[i].rotation.x -= scratch*(2.7+.19*sin(elapsed*19))
           ears[i].rotation.set(-.065*sin(time*2+i) - .47*push + .22*pulse(t,1.18,1.45,2),
             .24*sin(time*1.77+3*i),0)
         }
@@ -106,15 +142,20 @@ function gesture(name: Animal, model: T.Group): Pose {
     }
     case 'penguin': {
       const head = joint('PenguinHead'), left = joint('Wing-1'), right = joint('Wing1')
-      return (t,time) => {
-        const dive = smootherstep(t,0,.48) - smootherstep(t,1.27,2)
+      return (t,time,variant,reduced,attention) => {
+        const amount=smootherstep(t,0,.48) - smootherstep(t,1.27,2)
+        const dive = variant===0 ? amount : 0
+        const waddle=variant===1 ? amount : 0
+        const flap=variant===2 ? amount : 0
+        model.rotation.z=.19*waddle*sin(t*14)
         const angle = 1.51*dive
         model.rotation.x = angle
         // Roll from the toes to the breast, keeping the beak clear of the ice.
         model.position.y = .23*sin(angle) - .023*sin(2*angle) + .012*(1-cos(angle))
-        model.position.z = .88*(smootherstep(t,.08,1.22)-smootherstep(t,1.27,2))
-        head.rotation.set(-1.42*dive+.04*sin(time*2),.29*sin(time*1.13)*(1-dive),0)
-        const spread = dive*(1.06+.11*sin(11*t))
+        model.position.z = (reduced?.25:1)*(variant===0 ? .88*(smootherstep(t,.08,1.22)-smootherstep(t,1.27,2)) : .48*waddle)
+        model.position.x = .1*waddle*attention
+        head.rotation.set(-1.42*dive+.04*sin(time*2),(.29*sin(time*1.13)+.41*attention)*(1-dive),0)
+        const spread = dive*(1.06+.11*sin(11*t)) + flap*(.72+.52*sin(16*t))
         left.rotation.set(.31*dive,0,-spread-.04*sin(time*2.8))
         right.rotation.set(.31*dive,0,spread+.04*sin(time*2.8+.41))
       }
@@ -124,7 +165,10 @@ function gesture(name: Animal, model: T.Group): Pose {
       const left = joint('Flipper-1'), right = joint('Flipper1')
       const level = dolphin.position.y
       const spray = splash(model)
-      return (t,time) => {
+      return (elapsed,time,variant,reduced,attention) => {
+        const t=variant===0 ? elapsed : 2
+        const swim=variant===2 ? pulse(elapsed,0,1.1,2) : 0
+        const spin=variant===1 ? pulse(elapsed,0,.91,2) : 0
         const u = clamp((t-.18)/1.19,0,1)
         const leap = 4*u*(1-u)
         const dive = pulse(t,.74,1.24,1.71)
@@ -132,10 +176,12 @@ function gesture(name: Animal, model: T.Group): Pose {
         const stroke = .44*sin(time*3.1)*(1-leap)+.72*leap*cos(2*PI*u)
         flex[0] = Math.max(0,-stroke)
         flex[1] = Math.max(0,stroke)
-        dolphin.position.y = level + .056 + .049*sin(time*3.1-1) + 1.29*leap - dip
-        dolphin.position.z = -.5*pulse(t,0,.25,.84) + .58*pulse(t,.84,1.29,2)
+        dolphin.position.y = level + .056 + .049*sin(time*3.1-1) + (reduced?.55:1.29)*leap - dip + .54*spin
+        dolphin.position.z = -.5*pulse(t,0,.25,.84) + .58*pulse(t,.84,1.29,2) + .48*swim
+        dolphin.position.x = .22*swim*attention
         const pitch = -.1-.043*cos(time*3.1) - .78*pulse(t,0,.373,.8) + 1.09*dive
-        dolphin.rotation.set(pitch,.11*sin(time*.92),.055*sin(time*1.86)+.21*leap)
+        const roll = variant===1 && !reduced ? 2*PI*smootherstep(elapsed,.1,1.8) : .4*spin
+        dolphin.rotation.set(pitch,.11*sin(time*.92)+.12*attention,.055*sin(time*1.86)+.21*leap+roll)
         left.rotation.z = .14*sin(time*3.1-.4)+.25*leap
         right.rotation.z = -left.rotation.z
         spray(t)
@@ -154,7 +200,7 @@ export function animalReaction(name: Animal, model: T.Group): Pose {
     else if (node.morphTargetInfluences) bends.push({weights:node.morphTargetInfluences,from:[]})
   })
   let last = 2, restarting = false
-  return (elapsed,time) => {
+  return (elapsed,time,variant,reduced,attention) => {
     const t = Math.min(2,elapsed)
     if (t < last && last < 2) {
       restarting = true
@@ -165,7 +211,7 @@ export function animalReaction(name: Animal, model: T.Group): Pose {
         from.scale.copy(node.scale)
       }
     }
-    pose(t,time)
+    pose(t,time,variant%3,reduced,attention)
     if (t >= .17) restarting = false
     if (restarting) {
       const weight = 1-smootherstep(t,0,.17)

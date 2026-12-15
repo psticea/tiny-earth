@@ -26,9 +26,23 @@ function particles(parent: T.Object3D, count: number, material: T.Material, deta
 }
 
 function sand(model: T.Group): Reaction {
+  const carving=new T.Group()
+  const stone=new T.Mesh(new T.BoxGeometry(.34,.23,.045),new T.MeshStandardMaterial({color:0xffcf83}))
+  const ink=new T.MeshStandardMaterial({color:0x975131})
+  const eye=new T.Mesh(new T.TorusGeometry(.077,.012,6,24),ink)
+  eye.scale.set(1.55,.66,1)
+  eye.position.z=.028
+  const pupil=new T.Mesh(new T.SphereGeometry(.03,10,8),ink)
+  pupil.position.z=.025
+  carving.add(stone,eye,pupil)
+  model.add(carving)
   const grains = particles(model,104,new T.MeshBasicMaterial(),6)
   for (let i=0;i<grains.mesh.count;i++) grains.mesh.setColorAt(i,new T.Color(['#fff3be','#ffcf6e','#f6a144'][i%3]))
-  return elapsed => {
+  return (elapsed) => {
+    const rise=smoothstep(elapsed,.1,.64)*(1-smoothstep(elapsed,1.55,2))
+    carving.visible=rise>0
+    carving.position.set(.08,.075+.21*rise,.53)
+    carving.rotation.x=-.4
     grains.show(elapsed<2)
     if (elapsed>=2) return
     const burst = smoothstep(elapsed,0,.12)*(1-smoothstep(elapsed,1.55,2))
@@ -91,6 +105,7 @@ function faceCamera(parent: T.Group, mesh: T.Mesh, lift: number) {
 }
 
 function rainbow(model: T.Group): Reaction {
+  const stream=particles(model,18,new T.MeshBasicMaterial({color:0xc5ffff,transparent:true,opacity:.56}))
   const colors = ['#a378eb','#71a4fc','#65e6ce','#ffe882','#ffac59','#ff7369']
   const bands = new T.RingGeometry(.35,.512,48,colors.length-1,0,PI)
   const tint = new T.BufferAttribute(new Float32Array(bands.attributes.position.count*4),4)
@@ -102,7 +117,12 @@ function rainbow(model: T.Group): Reaction {
   const arc = new T.Mesh(bands,new T.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}))
   faceCamera(model,arc,.76)
   const spray = particles(model,24,new T.MeshBasicMaterial({color:'#e6ffff'}))
-  return elapsed => {
+  return (elapsed,time) => {
+    stream.show(true)
+    for(let i=0;i<18;i++){
+      const f=(time*1.35+i*.619)%1
+      stream.place(i,.36*sin(i*2.4),.16+.65*(1-f*f),.068+f*.12,.007,.055*sin(PI*f),.009)
+    }
     arc.visible = elapsed<2
     spray.show(arc.visible)
     if (!arc.visible) return

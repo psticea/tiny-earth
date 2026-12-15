@@ -32,6 +32,14 @@ for (const site of encounters) {
     await tap()
     await page.clock.fastForward(290)
     expect(await active()).toEqual([name])
+    if ('height' in site) {
+      expect((await targets()).find(t=>t.name===name).variant).toBe(1)
+      await tap()
+      await page.clock.fastForward(720)
+      expect((await targets()).find(t=>t.name===name).variant).toBe(2)
+      expect(await active()).toEqual([name])
+      await page.screenshot({path:info.outputPath('variation.png')})
+    }
     expect(errors).toEqual([])
   })
 }

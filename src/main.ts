@@ -128,6 +128,8 @@ async function startGame() {
     if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
   }
   const animate = rig(player,world,ground)
+  const position = new T.Vector3()
+  let reactionAge=Infinity
   const ray = new T.Raycaster()
   function choose(x: number, y: number) {
     // A tap can arrive before the next render after a drag or pinch.
@@ -157,7 +159,11 @@ async function startGame() {
   const { move } = journey
   const rotateKeys = controls(canvas,button,journey,{
     mode: () => canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
-    toggle, rotate, select:choose, explore:props.explore,
+    toggle, rotate, select:choose, explore:site=>{
+      props.explore(site)
+      reactionAge=0
+      animate.lookAt(props.sites.get(site)!.anchor.getWorldPosition(point))
+    },
     hit:(x,y) => props.hit(camera,canvas,x,y),
     zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
     look:dx=>{
@@ -177,14 +183,17 @@ async function startGame() {
     time += dt
     rotateKeys(dt)
     const distance = canMove() ? journey.step(pose,dt) : 0
-    const here = animate(pose,move,distance,dt,time)
+    position.copy(up).applyQuaternion(pose)
+    reactionAge+=dt
+    const wind=reduced.matches?0:Math.sin(time*.73+position.x*5)*.55+.38
+    const here = animate(pose,move,distance,dt,time,wind,reduced.matches)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const t = aim(dt,height)
     player.visible = t < .32
     props.contact.visible = player.visible && here.depth < .08
     props.contact.position.y = radius + here.elevation + .009
     const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
-    props.update(dt,time,camera,eye,t>.5)
+    props.update(dt,time,camera,eye,t>.5,position,wind,reduced.matches)
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5)
     renderer.render(scene, camera)
@@ -193,10 +202,10 @@ async function startGame() {
       const top = point.set(0,bounds.max.y,0).project(camera).y
       const bottom = point.set(0,bounds.min.y,0).project(camera).y
       const targets = []
-      for (const [site,{anchor,height,elapsed}] of props.sites) {
+      for (const [site,{anchor,height,elapsed,variant}] of props.sites) {
         point.set(0,.5,0).applyMatrix4(anchor.matrixWorld).project(camera)
         targets.push({name:encounterId(site), x:(1+point.x)*canvas.clientWidth/2, y:(1-point.y)*canvas.clientHeight/2,
-          height, active:elapsed<2})
+          height, variant, active:elapsed<2})
       }
       canvas.dataset.frame = JSON.stringify({
         pose: pose.toArray(), world: world.quaternion.toArray(),

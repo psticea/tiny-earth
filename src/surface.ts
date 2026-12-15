@@ -67,7 +67,7 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
       depth,
       river,
       swim: smoothstep(depth, .46, .76),
-      soft: shore < .72 || elevation > .37 || channel(u,v,2) > .46,
+      soft: shore < .72 || elevation > .37 || channel(u,v,2) > .46 || channel(u,v,3)<.985,
     }
   }
   return { geometry, sample, columns, rows, positions }

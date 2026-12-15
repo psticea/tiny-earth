@@ -151,6 +151,12 @@ function elephant() {
 
 function panda() {
   const root=joint(null,'Panda')
+  const bamboo=joint(root,'Bamboo',0,.5,.405)
+  cord(bamboo,'#75a734',.022,[[-.35,-.18,0],[0,0,0],[.28,.14,0]])
+  for(const s of sides) {
+    oval(bamboo,'#a7c849',s*.20,.11*s+.045,0,.102,.032,.018,10).rotation.z=s*.93
+    oval(bamboo,'#ced870',s*.115,.06*s,0,.012,.026,.025,8).rotation.z=.45
+  }
   const dark='#292733', light='#544f51', white='#fff2d8', shade='#d2baa0'
   const black = (x,y,z,a) => blend(dark,light,.34+.23*cos(a)+.2*y)
   loft(root,[
@@ -220,6 +226,15 @@ function kangaroo() {
   const root=joint(null,'Kangaroo')
   const tan='#bc6138', rust='#8d4631', honey='#e69854', sand='#ffe3ae', brown='#56332b'
   const coat=(x,y,z,a)=>blend(tan,honey,.45+.28*cos(a)+.21*y)
+  oval(root,sand,0,.301,.128,.126,.103,.071,16)
+  const joey=joint(root,'Joey',0,.376,.206)
+  oval(joey,honey,0,.046,0,.078,.083,.066,16)
+  oval(joey,sand,0,.03,.051,.051,.037,.041)
+  oval(joey,brown,0,.042,.09,.021,.013,.01)
+  for(const side of sides) {
+    oval(joey,honey,side*.048,.14,-.018,.022,.066,.017).rotation.z=-side*.36
+    eye(joey,side,.042,.068,.049,.011,.4)
+  }
   loft(root,[
     [.082,-.119,0,0],[.122,-.094,.108,.113],[.203,-.083,.156,.192],
     [.287,-.051,.175,.214],[.36,-.018,.158,.196],[.441,.035,.13,.155],

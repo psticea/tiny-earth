@@ -67,12 +67,45 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   const marks = tracks(world)
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = 2.28, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
+  let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, still=0, balance=0
+  const powder = new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshStandardMaterial({color:0xfff9ed}),14)
+  const flake = new T.Matrix4()
+  body.add(powder)
+  powder.raycast=()=>{}
   function reset() {
-    wet = wake = stride = step = 0
-    floating = 0
+    wet = wake = stride = step = still = snow = gazeTime = shake = floating = 0
+    swam=false
   }
-  function animate(pose: T.Quaternion, move: T.Vector2, distance: number, dt: number, time: number) {
+  function lookAt(point:T.Vector3) {
+    const delta=Math.atan2(point.x,point.z)-yaw
+    gaze=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1,1)
+    gazeTime=1.5
+  }
+  function animate(pose: T.Quaternion, move: T.Vector2, distance: number, dt: number, time: number,
+    wind:number,reduced:boolean) {
     const here = ground.sample(normal.copy(up).applyQuaternion(pose))
+    const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
+    snow=damp(snow,cold?1:0,cold?.46:1.1,dt)
+    powder.visible=snow>.04
+    if (powder.visible) {
+      for (let i=0;i<powder.count;i++) {
+        const r=snow*(.012+.005*Math.sin(i*3))
+        const a=i*2.4
+        flake.makeScale(r*1.6,r*.8,r)
+        if (i<8) flake.setPosition(.068*Math.sin(a),.664+.012*Math.cos(a),.05*Math.cos(a))
+        else flake.setPosition(.088*Math.sin(a),.355,-.153+.023*Math.cos(a))
+        powder.setMatrixAt(i,flake)
+      }
+      powder.instanceMatrix.needsUpdate=true
+    }
+    still=distance?0:still+dt
+    gazeTime=Math.max(0,gazeTime-dt)
+    if (here.swim>.65) swam=true
+    if (swam && here.depth<.015) {swam=false; shake=.68}
+    shake=Math.max(0,shake-dt)
+    const dry=reduced?0:Math.sin(shake*31)*Math.sin(shake*Math.PI/.68)
+    const adjust=still>0 && !here.depth && !reduced ? Math.sin(Math.PI*T.MathUtils.clamp((still%13-5)/1.7,0,1)) : 0
+    const look=T.MathUtils.smoothstep(gazeTime,0,.45)*T.MathUtils.smoothstep(1.5-gazeTime,0,.15)
     const mode = here.swim > .5 ? 'swim' : distance ? 'walk' : 'idle'
     if (move.lengthSq()) target = Math.atan2(move.x,-move.y)
     const turn = Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))
@@ -91,9 +124,12 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     body.position.y = .22 + bounce*.018 + .006*bob
     body.rotation.x = floating*.55 + walk*.08
     head.rotation.x = -.04 - floating*.5 + .035*bob
-    head.rotation.y = .17*Math.sin(time*1.7) - .28*(1-stride)
-    pack.position.y = .215 + .014*bounce
-    knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob
+    head.rotation.y = lerp(.17*Math.sin(time*1.7)-.28*(1-stride)+.48*adjust,gaze*.83,look)+.24*dry
+    body.rotation.z=.11*dry-.06*adjust
+    pack.position.y = .215 + .014*bounce + .022*adjust
+    knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob + .27*wind
+    foot.set(0,earth.radius,.12).applyAxisAngle(up,yaw).normalize().applyQuaternion(pose)
+    balance=damp(balance,T.MathUtils.smoothstep(Math.abs(ground.sample(foot).elevation-here.elevation),.03,.13),8,dt)
     tail.forEach((link,i) => {
       link.rotation.x = i===0 ? -.59+floating*.7 : .088
       link.rotation.y = .095*Math.sin(step-i*.75)*stride + .06*Math.cos(time*2-i*.4) - .075*turn
@@ -107,9 +143,9 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     }
     for (const { side, arm, leg, ear } of limbs) {
       const swing = Math.sin(step)*side
-      arm.rotation.x = swing*.51*walk + floating*(.55+.65*Math.sin(step+time*2)*side)
-      arm.rotation.z = side*(.45+.72*floating)
-      ear.rotation.x = .08*bob + side*.12*bounce
+      arm.rotation.x = swing*.51*walk + floating*(.55+.65*Math.sin(step+time*2)*side) - (side===1?adjust*2.3:0)
+      arm.rotation.z = side*(.45+.72*floating+.85*walk*balance+.15*dry)
+      ear.rotation.x = .08*bob + side*.12*bounce + .15*wind + side*.16*look
       const advance = Math.asin(swing) * (.18 / Math.PI) * walk
       foot.set(side*.046,earth.radius,advance).applyAxisAngle(up,yaw)
       const contact = ground.sample(normal.copy(foot).normalize().applyQuaternion(pose))
@@ -127,5 +163,5 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     marks.update(dt)
     return here
   }
-  return Object.assign(animate,{reset,faceForward(){target=Math.PI}})
+  return Object.assign(animate,{reset,lookAt,faceForward(){target=Math.PI}})
 }
