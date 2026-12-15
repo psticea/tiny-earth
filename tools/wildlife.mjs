@@ -1,5 +1,5 @@
 import { CatmullRomCurve3, MathUtils, Vector3 } from 'three'
-import { joint, oval, cord, sewn, blend, exportModel } from './models.mjs'
+import { joint, oval, cord, sewn, blend, exportModel, storyEye } from './models.mjs'
 
 const { cos, sin, abs, PI } = Math
 const { smoothstep } = MathUtils
@@ -123,7 +123,7 @@ function llama() {
 function bison() {
   const root=joint(null,'Bison')
   const auburn='#aa6844', brown='#6b3c2c', dark='#402731'
-  const mane=(x,y,z,a)=>blend(dark,'#855037',.4+.11*sin(11*a+z*7)+.29*y-.17*cos(a))
+  const mane=(x,y,z,a)=>blend(dark,'#985b39',.33+.15*sin(17*a+z*7)+.43*y-.22*cos(a))
   skin(root,[
     [-.788,.531,0,0],[-.749,.54,.129,.15],[-.65,.535,.205,.214],
     [-.48,.498,.244,.238],[-.266,.5,.27,.25],[-.092,.543,.275,.271],[.197,.577,.184,.213],
@@ -133,7 +133,7 @@ function bison() {
     [-.411,.085,0,0],[-.34,.034,.205,.237],[-.268,.01,.275,.305],
     [-.148,.026,.319,.351],[.004,.059,.331,.383],[.134,.053,.314,.358],
     [.274,.018,.287,.302],[.385,.008,.19,.21],[.43,.019,0,0],
-  ],mane,false,36,3)
+  ],mane,false,54,3)
   legs(root,false,.136,-.534,.516,.057,(t,a)=>blend(dark,auburn,.18+.63*t+.11*cos(a)))
   legs(root,true,.172,.209,.491,.067,(t,a)=>blend(dark,brown,.26+.34*t+.14*cos(a)),true)
   const tail=joint(root,'BisonTail',0,.639,-.735)
@@ -147,24 +147,29 @@ function bison() {
   ],(x,y,z,a)=>blend(mane(x,y,z,a),'#97654e',smoothstep(z,.22,.34)),false,32,3)
   skin(head,[[-.367,.217,0,0],[-.309,.209,.066,.058],[-.245,.195,.093,.083],
     [-.146,.148,.137,.126],[-.044,.127,0,0]],mane,true,18)
-  for (let i=-2;i<=2;i++) {
-    oval(head,i%2 ? '#693e2d' : '#794532',i*.074,.222-.016*i*i,.153-.014*i*i,
-      .087,.075,.104,14).rotation.z=-.35*i
+  // Overlapping windswept locks follow the forehead down between the horns.
+  for(let i=-3;i<=3;i++) {
+    const x=.05*i,y=.182-.01*i*i,z=.196-.006*i*i
+    const lock=skin(head,[[-.061+.024*sin(4*i),.058,0,0,.038],[-.01,.042,.046,.042,.018],
+      [.041,.01,.054,.069,0],[.088,-.042,.049,.073,-.012],[.097,-.108,0,0,-.018]],
+    (x,y,z,a)=>blend('#542e29','#bb7844',.32+2*y+.17*cos(a)+.12*cos(5*a+i)),true,16)
+    lock.position.set(x,y,z)
   }
   oval(head,'#50353a',0,-.131,.358,.136,.082,.067,18)
-  eyes(head,.174,.012,.226,.022,1.05)
   for (const s of sides) {
+    storyEye(head,s,.174,.012,.226,.031,1.05,'#d89c6a')
     oval(head,ink,s*.073,-.124,.413,.025,.015,.009,10).rotation.set(0,s*.4,s*.5)
     oval(head,brown,s*.236,.065,-.019,.107,.047,.037).rotation.z=-s*.29
     taper(head,[
       [.177*s,.139,.089,.061],[.264*s,.143,.125,.058],[.335*s,.174,.143,.046],
       [.367*s,.235,.144,.031],[.362*s,.304,.154,.017],[.337*s,.356,.17,0],
     ],t=>blend('#ac8360',cream,smoothstep(t,.03,.63)),14,18)
-    for (let i=0;i<4;i++) {
-      const z=-.14+i*.093
-      taper(cape,[[s*.263,.021,z,.038],[s*.267,-.119,z-.012,.065],
-        [s*.238,-.221,z-.034,.043],[s*(.223+.017*sin(3*i)),-.279+.022*cos(4*i),z-.064,0]],
-      t=>blend('#64392c',dark,.09+.85*t))
+    for (let i=0;i<7;i++) {
+      const z=-.205+i*.076, reach=.3-.032*(i-3)**2/9
+      taper(cape,[[s*(reach-.075),.206,z,.03],[s*reach,.07,z-.014,.056],
+        [s*reach,-.104,z-.035,.055],[s*(reach-.047),-.204,z-.079,.042],
+        [s*(reach-.083),-.274+.036*cos(4*i),z-.12,0]],
+      (t,a)=>blend('#985435',dark,.27+.59*t-.13*cos(4*a+i)))
     }
   }
   return root
@@ -236,7 +241,7 @@ function reindeer() {
     [-.183,.384,.156,.151],[-.052,.369,.158,.146],[.083,.376,.153,.166],
     [.19,.39,.134,.168],[.266,.389,.105,.124],[.304,.382,0,0],
   ],(x,y,z,a)=>{
-    const fur=blend(hide,back,.19-.44*cos(a)+.045*sin(z*78+8*a))
+    const fur=blend(hide,back,.21-.38*cos(a)+.062*sin(z*48+8*a)+.13*cos(10*a))
     return blend(fur,pale,Math.max(smoothstep(cos(a),.52,.86),1-smoothstep(z,-.416,-.358)))
   },false,26,3)
   oval(root,cream,0,.454,-.403,.045,.068,.043).rotation.x=.44
@@ -252,17 +257,26 @@ function reindeer() {
   ],(x,y,z,a)=>blend(hide,blend(pale,cream,.37+.34*cos(a)+.11*sin(7*a+y*32)),
     smoothstep(cos(a)+.12*sin(y*29),-.48,.22)),true,22,3)
   const head=joint(neck,'DeerHead',0,.24,.143)
+  for(let i=-2;i<=2;i++) {
+    const x=i*.042, edge=abs(i)
+    taper(neck,[[x*.74,.18,.105,.018],[x,.115,.166-.015*edge,.041],
+      [x*1.11,.038,.166-.014*edge,.035],[x*1.04,-.103+.041*edge,.167-.017*edge,0]],
+    (t,a)=>blend('#d9b88d',cream,.66+.25*cos(a)+.09*sin(5*t+i)))
+  }
   skin(head,[
     [-.096,0,0,0],[-.065,.009,.067,.074],[-.015,.008,.093,.104],
     [.035,0,.089,.099],[.079,-.012,.077,.081],[.129,-.042,.059,.063],
     [.18,-.065,.055,.049],[.209,-.068,.049,.037],[.224,-.067,0,0],
   ],(x,y,z,a)=>{
     const stripe=smoothstep(cos(a),.38,.71)
-    return blend(blend(back,hide,.45+.31*sin(17*z)+.14*cos(5*a)),pale,stripe)
+    const blaze=1-smoothstep(abs(x),.014,.045)
+    const frost=Math.max(stripe,.76*blaze*smoothstep(y,-.034,.024)*smoothstep(z,.01,.069))
+    return blend(blend(back,hide,.45+.31*sin(17*z)+.14*cos(5*a)),pale,frost)
   },false,26,3)
   oval(head,'#443039',0,-.057,.21,.054,.034,.029,14)
-  eyes(head,.076,.009,.076,.014,.99)
   for (const s of sides) {
+    storyEye(head,s,.076,.009,.076,.021,.99,'#ffc984')
+    oval(head,ink,s*.027,-.049,.232,.009,.006,.005,8).rotation.y=s*.41
     cord(head,umber,.003,[[0,-.094,.215],[s*.033,-.093,.21],[s*.048,-.084,.196]],5)
     const ear=joint(head,`DeerEar${s}`,s*.071,.042,-.027)
     skin(ear,[[0,0,0,0,0],[.03,-.011,.033,.018,s*.021],[.071,-.016,.037,.016,s*.05],
@@ -316,8 +330,10 @@ function fennec() {
     return blend(blend(tint,soot,mask),cream,smoothstep(cos(a),-.07,.33))
   },false,36,3)
   oval(head,ink,0,-.038,.24,.041,.027,.022)
-  eyes(head,.105,.012,.147,.023,.8)
   for (const s of sides) {
+    storyEye(head,s,.105,.012,.147,.03,.8,'#ffe7bd')
+    for (let j=0;j<2;j++) cord(head,'#9d6140',.0025,[[.046*s,-.051+j*.012,.206],
+      [.102*s,-.057+j*.017,.209],[.154*s,-.069+j*.03,.191]],5)
     cord(head,soot,.003,[[0,-.072,.231],[.024*s,-.074,.219],[.054*s,-.073,.189]],5)
     const ear=joint(head,`Listen${s}`,s*.089,.083,-.039)
     // Concave concha, thick pale rim and the little soot-coloured mark at the tip.
@@ -338,26 +354,28 @@ function fennec() {
   }
   const tail=joint(body,'FoxTail',0,.021,-.291)
   const rows=[
-    [0,.051],[.061,.063],[.148,.078],[.207,.082],[.311,.094],[.407,.106],
-    [.548,.114],[.674,.113],[.746,.101],[.812,.083],[.87,.074],[.938,.048],[1,0],
+    [0,.035],[.061,.042],[.148,.055],[.207,.067],[.311,.09],[.407,.113],
+    [.548,.124],[.674,.109],[.746,.09],[.812,.069],[.87,.048],[.938,.027],[1,0],
   ]
   function brush(curl) {
     const path=new CatmullRomCurve3((curl ? [
       [0,0,0],[.183,-.048,-.087],[.303,-.053,.046],[.285,-.06,.326],
       [.146,-.059,.565],[-.073,-.08,.642],[-.28,-.082,.533],
     ] : [
-      [0,0,0],[.025,-.057,-.136],[.112,-.15,-.268],[.273,-.191,-.324],
-      [.42,-.163,-.294],[.51,-.081,-.22],[.525,.032,-.124],
+      [0,0,0],[.025,-.056,-.146],[.105,-.153,-.292],[.262,-.191,-.363],
+      [.389,-.14,-.349],[.472,-.022,-.324],[.521,.106,-.282],
     ]).map(p=>new Vector3(...p)))
     const samples=rows.flatMap(([t,r],i)=>i===0 ? [[t,r]] :
       [[(t+rows[i-1][0])/2,(r+rows[i-1][1])/2],[t,r]])
+    const frames=path.computeFrenetFrames(100,false)
     return sewn(tail,samples,18,([t,r],a)=>{
-      const axis=path.getTangentAt(t)
-      const normal=new Vector3(0,1,0).cross(axis).normalize()
-      const up=axis.cross(normal)
-      return path.getPointAt(t).addScaledVector(normal,r*cos(a))
-        .addScaledVector(up,r*sin(a)).toArray()
-    },([t],a)=>blend(blend(biscuit,sand,.48+.31*sin(a)),soot,smoothstep(t,.736,.822)))
+      const i=Math.round(t*100)
+      return path.getPointAt(t).addScaledVector(frames.normals[i],r*cos(a))
+        .addScaledVector(frames.binormals[i],r*sin(a)).toArray()
+    },([t],a)=>{
+      const coat=blend(ginger,sand,.59+.29*sin(a)+.12*cos(7*a+8*t))
+      return blend(coat,soot,smoothstep(t+.024*sin(6*a),.739,.83))
+    })
   }
   const tailMesh=brush(false), curled=brush(true)
   tail.remove(curled)

@@ -96,4 +96,13 @@ test('the Paris lights climb by day and echo back down at night',async()=>{
   }
   assert.ok(radius(.45,0)>radius(1.7,0))
   assert.ok(radius(1.7,1)>radius(2.3,1)*2)
+  const effects=model.getObjectByName('Tower').children.filter(o=>o.isInstancedMesh && o!==bulbs)
+  for(const reduced of [false,true]) {
+    for(const [tap,shape] of [[0,undefined],[1,'SphereGeometry'],[2,'OctahedronGeometry'],[3,undefined]]) {
+      react(.91,0,tap,reduced,0,0)
+      assert.deepEqual(effects.filter(o=>o.visible).map(o=>o.geometry.type),shape ? [shape] : [])
+      react(2.4,0,tap,reduced,0,0)
+      assert.ok(effects.every(o=>!o.visible))
+    }
+  }
 })

@@ -4,8 +4,12 @@ const release = prefix + version
 const urls = new Set(files.map(path=>new URL(path,scope).href))
 
 self.addEventListener('install',event=>{
-  event.waitUntil(caches.open(release).then(cache=>
-    cache.addAll([...urls].map(url=>new Request(url,{cache:'no-cache'})))))
+  event.waitUntil((async()=>{
+    const cache=await caches.open(release)
+    await cache.addAll([...urls].map(url=>new Request(url,{cache:'no-cache'})))
+    // The next navigation gets the complete release even with another tab open.
+    await self.skipWaiting()
+  })())
 })
 
 self.addEventListener('activate',event=>{

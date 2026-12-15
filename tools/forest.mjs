@@ -1,4 +1,4 @@
-import { blend, cord, exportModel, joint, oval, sewn } from './models.mjs'
+import { blend, cord, exportModel, joint, oval, sewn, sprig } from './models.mjs'
 
 const { sin, cos, PI } = Math
 const rows = Array.from({length:10}, (_,i) => i * PI / 9)
@@ -33,10 +33,16 @@ function birch() {
   })
   for (let i=0;i<6;i++) {
     const a = i*2.4, y = .48+.058*i
-    const end = radial(a,.114-.007*i,y+.046)
+    const end = radial(a,.158-.012*i,y+.073)
     const start = y-.21
     cord(root,'#dcd3b8',.013,[[.016*sin(9*start),start,0],radial(a,.076,y-.112),end],5)
-    leaves(root,end,.126,.18,.12,'#487240',i%2 ? '#b8d765' : '#d1d654',a)
+    leaves(root,end,.109,.136,.104,'#487240',i%2 ? '#b8d765' : '#d1d654',a)
+    for(const s of [-1,1]) {
+      const angle=a+s*.42
+      const twig=radial(angle,.222-.012*i,y-.044)
+      cord(root,'#715640',.007,[end,radial(angle,.204-.012*i,y+.039),twig],5)
+      sprig(root,twig,angle,.095,.039,.166,'#82a93d','#c9de5e')
+    }
   }
   leaves(root,[0,.834,0],.129,.174,.132,'#679241','#d5e476',.2)
   return root
@@ -47,17 +53,21 @@ function acacia() {
   stem(root,[[0,.082],[.08,.055],[.24,.047,-.022],[.39,.042,.017],[.59,.03,-.02],[.82,.017]],
     (y,a) => blend('#64392f','#be8052',.35+.2*cos(3*a-y*5)))
   for (let i=0;i<7;i++) {
-    const a = i*2*PI/7, y = .7+.061*sin(3*a+.7)
-    const fork = radial(a,.26,y-.16), tip = radial(a,.405,y)
+    const a = i*2*PI/7, y = .743+.041*sin(3*a+.7)
+    const fork = radial(a,.29,y-.18), tip = radial(a,.428,y)
     cord(root,'#855036',.029,[[.012,.37,0],radial(a,.11,.454),fork,tip],7)
     cord(root,'#905b3e',.016,[fork,radial(a+.24,.3,y-.059),radial(a+.26,.34,y)],5)
-    leaves(root,tip,.272,.114,.255,'#3b5b35',i%2 ? '#9cb344' : '#b2bd4b',a)
+    const sun=i%2 ? '#b9c555' : '#b1ba48'
+    leaves(root,tip,.244,.081,.227,'#485c32',sun,a)
+    leaves(root,radial(a+.32,.476,y+.038),.192,.075,.192,'#587239',sun,a+.8)
+    sprig(root,radial(a,.588,y+.024),a,.123,.04,.072,'#7e9135','#d6d85c')
   }
   for (let i=0;i<3;i++) {
     const a = i*2.1
     const top = radial(a,.164,.847+.021*cos(a))
     cord(root,'#835037',.019,[[-.018,.55,0],radial(a,.126,.68),top],5)
-    leaves(root,top,.312,.127,.284,'#506433','#c1cc58',a)
+    leaves(root,top,.304,.092,.294,'#506433','#c1cc58',a)
+    sprig(root,radial(a,.264,top[1]+.065),a,.122,.045,.065,'#8aa337','#e1df64')
   }
   return root
 }
@@ -75,8 +85,9 @@ function baobab() {
       [[.013,.47,0],radial(a,inner ? .055 : .148,.56),fork,tip],8)
     const bud = radial(a+.435,inner ? .101 : .262,tip[1]+.07)
     cord(root,'#a36844',.024,[fork,radial(a+.324,.194,tip[1]-.024),bud],5)
-    leaves(root,tip,.149,.114,.142,'#455829','#88ad3c',a)
-    leaves(root,bud,.111,.097,.123,'#59682e','#b3bc41',a+1)
+    leaves(root,tip,.139,.104,.132,'#455829','#88ad3c',a)
+    leaves(root,bud,.111,.087,.123,'#59682e','#b3bc41',a+1)
+    sprig(root,bud,a,.147,.043,.053,'#95ac35','#d2dc5c')
   }
   return root
 }
@@ -94,7 +105,7 @@ function eucalyptus() {
     leaves(root,branch,.139,.127,.142,'#214d48',i%2 ? '#8db875' : '#68af91',a)
     for (const side of [-1,1]) {
       const end = radial(a+.38*side,.315-.024*i,y-.068)
-      leaves(root,end,.064,.136,.077,'#23595b','#71a984',a+side)
+      sprig(root,end,a+.49*side,.136,.033,.256,'#215853','#87c497')
     }
   }
   leaves(root,[.023,.882,0],.178,.132,.153,'#366957','#a0c78c',2)
@@ -113,15 +124,16 @@ function cherry() {
     const start = high ? [.069,.443,0] : [-.025,.247,0]
     cord(root,'#77433a',.026,[start,radial(a-.18,r*.73,y-.157),tip],6)
     leaves(root,tip,.22,high ? .194 : .161,.204,'#b54867',high ? '#ffddd9' : '#ffadb7',a)
-    for (const offset of [-.145,.27]) {
+    for (const offset of [-.22,.21,.62]) {
       const b = a+offset
-      const flower = sewn(root,[[-.025,0],[0,.039],[.013,.042],[.014,.018],[.016,0]],15,
+      const flower = sewn(root,[[-.034,0],[0,.048],[.018,.05],[.01,.019],[.01,.011],[.014,0]],25,
         ([v,r],c) => {
-          const span = r*(1+.2*cos(5*c))
-          return [span*sin(c),v,span*cos(c)]
-        },([v,r]) => v>0 && r<.02 ? '#ffb655' : offset>0 ? '#ffdddc' : '#fff4ea')
-      flower.position.set(tip[0]+.195*sin(b),y+.061+.017*sin(9*b),tip[2]+.195*cos(b))
-      flower.rotation.set(1.11,b,0,'YXZ')
+          const span = r*(1+.24*cos(5*c))
+          return [span*sin(c),v+.16*r*cos(5*c),span*cos(c)]
+        },([v,r]) => v>0 && r<.012 ? '#ffad3e' : v<.001 ? '#ed7994' : offset>0 ? '#ffe0e5' : '#fff4ea')
+      const angle=offset>.5 ? .34 : 1.05+.34*sin(2*a+offset)
+      flower.position.set(tip[0]+.21*sin(b)*sin(angle),y+(high?.19:.158)*cos(angle),tip[2]+.2*cos(b)*sin(angle))
+      flower.rotation.set(angle,b,0,'YXZ')
     }
   }
   return root

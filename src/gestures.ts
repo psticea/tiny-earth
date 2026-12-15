@@ -1,16 +1,18 @@
 import type { Region } from './regions.ts'
-import type { Encounter } from './world.ts'
+import { landmarks, type Encounter } from './world.ts'
 
 const greetings = ['hello','peek','twirl'] as const
+const discoveries = ['point','clap','cheer'] as const
 const durations = {
   hello:1.65, peek:1.8, twirl:1.55, stretch:2.45, warm:2.05, pat:1.85, strap:1.7,
   waveBack:2, waddle:2.1, shake:2, blossom:2.45, butterfly:2.9, shield:1.65, sit:3.1,
+  point:1.75, clap:1.95, cheer:1.85,
 }
 type Gesture = keyof typeof durations
 type OceanView = ()=>number|undefined
 // Watch the mitten rise, the first penguin step or the arc of water
 // before answering. Anticipation is part of the same cancellable gesture.
-const anticipation: Partial<Record<Gesture,number>> = {waveBack:.42, waddle:.56, shake:.9}
+const anticipation: Partial<Record<Gesture,number>> = {waveBack:.42, waddle:.56, shake:.9,point:.12,clap:.19,cheer:.14}
 
 // Gestures are accents on the current gait, never a movement state or a queue.
 export class Gestures {
@@ -50,8 +52,9 @@ export class Gestures {
     this.interrupt()
     const action=variant%3
     if (name==='santa' && action===0) this.start('waveBack')
-    if (name==='penguin' && action===1) this.start('waddle')
-    if (name==='elephant' && action===1) this.start('shake')
+    else if (landmarks.some(site=>site.name===name)) this.start(discoveries[action])
+    else if (name==='penguin' && action===1) this.start('waddle')
+    else if (name==='elephant' && action===1) this.start('shake')
   }
 
   interrupt() {
@@ -62,7 +65,7 @@ export class Gestures {
   private landscape(region:Region, wind:number, oceanView?:OceanView): Gesture|undefined {
     if (region==='japan') return 'blossom'
     if (region==='meadows') return 'butterfly'
-    if (region==='sahara') return Math.abs(wind)>.5 ? 'shield' : undefined
+    if (region==='sahara') return Math.abs(wind)>.25 ? 'shield' : undefined
     if (this.sitCooldown) return
     const bearing=oceanView?.()
     if (bearing===undefined) return
@@ -91,20 +94,22 @@ export class Gestures {
       this.quiet=elapsed
     } else this.quiet += dt
     if (moving) return
+    // Show a local discovery before the generic backpack adjustment.
+    if (!depth && !cold && this.quiet>=3 && before<3.2 && this.rest>=3.2) {
+      const age=this.rest-3.2
+      const scene=this.landscape(region,wind,oceanView)
+      if (scene && age<durations[scene]) {
+        this.start(scene,age)
+        if (scene==='sit') this.sitCooldown=40
+        return
+      }
+    }
     if (cold && !this.warmed && this.rest>=2 && this.quiet>=2) {
       this.start('warm')
       this.warmed=true
     } else if (this.quiet>=4 && before<5 && this.rest>=5 && this.rest<5+durations.strap) {
       if (depth>.76) this.start('pat',this.rest-5)
       else if (!depth && !cold) this.start('strap',this.rest-5)
-    } else if (!depth && !cold && this.quiet>=3.5 && before<10.5 && this.rest>=10.5 && this.rest<10.5+durations.sit) {
-      // One opportunity per rest, leaving quiet space on both sides.
-      const age=this.rest-10.5
-      const scene=this.landscape(region,wind,oceanView)
-      if (scene && age<durations[scene]) {
-        this.start(scene,age)
-        if (scene==='sit') this.sitCooldown=40
-      }
     } else if (this.quiet>=3.2 && !depth && before<17 && this.rest>=17 && this.rest<17+durations.stretch) {
       this.start('stretch',this.rest-17)
     }

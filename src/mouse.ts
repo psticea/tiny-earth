@@ -199,6 +199,10 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const patAge=gestures.progress('pat'), pat=pulse(patAge)
     const amplitude=reduced ? .3 : 1
     const reply=pulse(gestures.progress('waveBack'))
+    const point=pulse(gestures.progress('point'))
+    const clapAge=gestures.progress('clap'), clap=pulse(clapAge)
+    const together=reduced ? 1 : .5-.5*Math.cos(6*Math.PI*clapAge)
+    const cheer=pulse(gestures.progress('cheer'))
     const waddleAge=gestures.progress('waddle'), waddle=pulse(waddleAge)
     const rock=waddle*(reduced ? .22 : Math.sin(waddleAge*22))
     const sprayAge=gestures.progress('shake'), spray=pulse(sprayAge)
@@ -228,7 +232,8 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const bounce = Math.abs(Math.cos(step))*walk
     const y = earth.radius + here.elevation
     const wading = Math.min(.39,here.depth*.82)
-    model.position.y = y - lerp(wading,.47 - .025*bob,floating) + (.125*hop+.035*reveal*amplitude)*(1-.8*floating)
+    model.position.y = y - lerp(wading,.47 - .025*bob,floating) +
+      (.125*hop+.035*reveal*amplitude+(reduced ? 0 : .085*cheer))*(1-.8*floating)
     const peekTurn=waveSide*Math.acos(Math.cos(yaw))*peek
     model.rotation.y = yaw + waveSide*spin*2*Math.PI + peekTurn*(reduced ? .28 : .76)
     const glance=waveSide*Math.min(2.72,Math.acos(Math.cos(yaw)))
@@ -245,8 +250,9 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     body.rotation.x+=.11*spray+.12*shield-.08*sit
     body.rotation.y+=.39*seaTurn+.28*shiver+.17*gaze*reply-.44*profile*pawSide*reach+
       .79*(1-profile)*windSide*(back ? 1 : -1)*shield
-    body.rotation.z+=.23*rock+.13*shiver-.1*pawSide*reach*amplitude
-    head.rotation.x+=.26*spray+.23*shield+.29*reach-.18*reply-.09*sit
+    body.rotation.z+=.23*rock+.13*shiver-.1*pawSide*reach*amplitude-.13*replySide*point
+    body.rotation.y+=.35*gaze*point+.24*clap*nearSide
+    head.rotation.x+=.26*spray+.23*shield+.29*reach-.18*reply-.09*sit-.31*point-.42*cheer+.14*clap*together
     head.rotation.y=lerp(head.rotation.y,.61*gestures.seaBearing,sit)
     head.rotation.y=lerp(head.rotation.y,pawSide*1.02,reach)+.24*shiver
     head.rotation.y=lerp(head.rotation.y,.27*windSide,shield)
@@ -303,6 +309,18 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
         arm.rotation.x=lerp(arm.rotation.x,(back ? 1 : -1)*.8*profile,reply)
         const sway=reduced ? 0 : .37*Math.sin((gestures.age-.62)*16)
         arm.rotation.z=lerp(arm.rotation.z,side*(2.18+sway),reply)
+      }
+      if (point && side===replySide) {
+        arm.rotation.x=lerp(arm.rotation.x,-1.94,point)
+        arm.rotation.z=lerp(arm.rotation.z,side*.83,point)
+      }
+      if (clap) {
+        arm.rotation.x=lerp(arm.rotation.x,-1.63,clap)
+        arm.rotation.z=lerp(arm.rotation.z,side*(.92-1.35*together),clap)
+      }
+      if (cheer) {
+        arm.rotation.x=lerp(arm.rotation.x,-.29,cheer)
+        arm.rotation.z=lerp(arm.rotation.z,side*2.38,cheer)
       }
       if (waddle) arm.rotation.z=lerp(arm.rotation.z,side*1.09-.23*rock,waddle)
       if (spray) arm.rotation.z=lerp(arm.rotation.z,side*(.83+.46*amplitude)+.21*shiver,spray)

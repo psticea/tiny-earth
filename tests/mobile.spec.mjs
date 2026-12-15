@@ -211,7 +211,7 @@ for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]
 
 for (const [region,gesture,delay] of [
   ['meadows','stretch',17000],['arctic','warm',2100],['ocean','pat',5100],
-  ['meadows','butterfly',10550],['japan','blossom',10550],['sahara','shield',10550],['shore','sit',10550],
+  ['meadows','butterfly',3250],['japan','blossom',3250],['sahara','shield',3250],['shore','sit',3250],
 ]) {
   const tag=gesture==='sit' ? ['@smoke'] : ['butterfly','pat'].includes(gesture) ? [] : ['@extended']
   test(`mouse ${gesture}, greeting and immediate travel in ${region}`,{tag},async ({page})=>{

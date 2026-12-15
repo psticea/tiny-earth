@@ -29,16 +29,16 @@ export const landmarks = [
 // Half-width and rear/front reach in model heights. Include the trunk,
 // flukes and the penguin's forward slide without blocking a large circle.
 export const footprints = {
-  elephant: { halfWidth: .64, rear: .93, front: 1.18 },
-  panda: { halfWidth: .62, rear: .62, front: .62 },
+  elephant: { halfWidth: .65, rear: .97, front: 1.2 },
+  panda: { halfWidth: .62, rear: .76, front: .77 },
   kangaroo: { halfWidth: .33, rear: 1.07, front: .58 },
-  penguin: { halfWidth: .39, rear: .39, front: 2 },
+  penguin: { halfWidth: .67, rear: .67, front: 2 },
   dolphin: { halfWidth: .65, rear: 1.97, front: 1.97 },
   llama: {halfWidth:.28,rear:.47,front:.78},
-  bison: {halfWidth:.44,rear:.94,front:1.05},
+  bison: {halfWidth:.47,rear:.94,front:1.05},
   sloth: {halfWidth:.53,rear:.78,front:.78},
-  reindeer: {halfWidth:.39,rear:.51,front:.97},
-  fennec: {halfWidth:.62,rear:.87,front:.62},
+  reindeer: {halfWidth:.41,rear:.51,front:.97},
+  fennec: {halfWidth:.62,rear:1.02,front:.68},
   turtle: {halfWidth:1.57,rear:1.72,front:1.94},
   bear: {halfWidth:.42,rear:.98,front:1.07},
   lemur: {halfWidth:.65,rear:.92,front:.70},
@@ -53,8 +53,8 @@ export const footprints = {
 }
 
 export const animals = [
-  { id:'elephant', name:'elephant', lat:-3.97, lon:38.03, rotation:80, height:.61 },
-  { id:'elephant-chobe', name:'elephant', lat:-19.45, lon:21.1, rotation:-38, approach:45, height:.51 },
+  { id:'elephant', name:'elephant', lat:-3.97, lon:38.03, rotation:-66, approach:12, sideView:.61, distance:1.22, height:.61 },
+  { id:'elephant-chobe', name:'elephant', lat:-19.45, lon:21.1, rotation:-12, approach:-30, sideView:.65, distance:1.35, height:.51 },
   { id:'panda', name:'panda', lat:27.55, lon:102.7, rotation:-18, height:.40 },
   { id:'panda-qinling', name:'panda', lat:33.7, lon:106.55, rotation:-28, height:.32 },
   { id:'kangaroo', name:'kangaroo', lat:-21, lon:142.8, rotation:-32, height:.53 },

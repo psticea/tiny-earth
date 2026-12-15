@@ -54,7 +54,7 @@ Give each encounter a unique, stable ID. Use latitude and longitude for placemen
 - **Cold paws:** On her first quiet pause in snow or on polar ice, she cups her paws and warms them with a little puff of breath. Her ears relax as she finishes. Do not repeat until she has spent time somewhere warmer. Cold is never a problem the player has to solve.
 - **Playing in the water:** After a few quiet seconds floating in deep water, she pats the surface with one paw and watches two small ripples spread from it. Do this once per rest, distinct from her regular wake.
 - **Answer a friend:** Wave back when Santa waves, try a penguin's waddle after seeing it, and shake off an elephant's spray. Time the response to the specific action, not every tap on that place. Use the existing tap or bump; don't take over steering, move her across the map or advance her own greeting sequence.
-- **React to the landscape:** Reach for a falling cherry blossom, offer a paw to a butterfly, shield her eyes from blowing desert sand and occasionally sit on dry ground to admire the ocean. Coordinate the petal, butterfly and wind with her pose. Let a quiet coastal pause be enough; never turn the camera or move her to a special spot.
+- **React to the landscape:** After about three seconds of quiet rest, reach for a falling cherry blossom, offer a paw to a butterfly, shield her eyes from blowing desert sand or occasionally sit on dry ground to admire the ocean. Give her room to sit without touching water. Favor these gestures over adjusting her backpack. Coordinate the petal, butterfly and wind with her pose. Never turn the camera or move her to a special spot.
 - Blend these gestures into the three animation states. Play one expressive gesture at a time, with several quiet seconds between spontaneous gestures. An animal or landmark response takes priority over an idle gesture. Never queue missed gestures, count time in overview or in the background toward a rest, or make the player wait. Steering works immediately; use small head, ear and paw movements instead of big stretches or splashes with reduced motion.
 
 ## Controls and camera
@@ -83,11 +83,11 @@ There are **48 independently tappable world encounters: 22 landmarks and 26 anim
 
 Let a few places move subtly before a tap: water flows, mist drifts, a cable car sways. Make the tap visibly different from the idle motion. Keep every effect close to its landmark, without camera cuts, overlays or extra controls.
 
-Keep the first tap's signature reaction. On second and third visits give each landmark a related variation in movement, pattern or reveal, not just a change in volume or color. Cycle back naturally, with no collection, timers or progress UI. In particular:
+Keep the first tap's signature reaction. On second and third taps give each landmark a related variation in movement, pattern or reveal, not just a change in volume or color. While stopped the mouse points, claps and cheers in turn, except that she waves back at Santa instead of pointing. Keep this separate from her own greetings. Cycle back naturally, with no collection, timers or progress UI. In particular:
 
 - At Peleș, let two tiny dancing silhouettes appear behind warmly lit windows on the second tap.
 - Santa shows a wrapped present on the second tap; he remains a friendly visitor, not a reward dispenser.
-- Give the Eiffel Tower a different light choreography at local night, without requiring the day/night setting to enjoy repeat visits.
+- Give the Eiffel Tower a different light choreography at local night. In daylight too, distinguish climbing lights, a blue-white-red spiral and a crown of stars on successive taps.
 - Let a second, fainter rainbow occasionally appear above Niagara's first arc.
 
 | Landmark | Geographic anchor | Tap reaction |

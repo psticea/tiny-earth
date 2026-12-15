@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, PerspectiveCamera, Quaternion, Vector3 } from 'three'
+import { Box3, Group, PerspectiveCamera, Quaternion, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { animals, earth, homes, landmarks } from '../src/world.ts'
+import { animals, earth, footprints, homes, landmarks } from '../src/world.ts'
+import { animalReaction } from '../src/animals.ts'
+import { wildlifeReaction } from '../src/wildlife.ts'
 import { frame, normal } from '../src/travel.ts'
 import { terrain } from '../src/surface.ts'
 import { santaReaction } from '../src/discoveries.ts'
@@ -43,6 +45,32 @@ test('all exported encounters are grounded and sized relative to the standing mo
       })
       assert.ok(radius + .18 <= obstacle.clearance, `${asset} extends beyond its collision boundary`)
     }
+  }
+})
+
+test('ears, paws, flippers and tails stay inside the solid footprint during gestures',async()=>{
+  const point=new Vector3()
+  for(const name of ['elephant','penguin','panda','kangaroo','fennec','reindeer','bison']) {
+    const model=await loadModel(name)
+    const pose=['fennec','reindeer','bison'].includes(name)
+      ? wildlifeReaction(name,model) : animalReaction(name,model,new Group())
+    const {halfWidth,rear,front}=footprints[name]
+    let reach=0
+    for(const variant of [0,1,2]) {
+      for(const age of [.375,.75,1.25,1.5,2]) {
+        pose(age,age*2,variant,false,variant-1)
+        model.updateMatrixWorld()
+        model.traverseVisible(mesh=>{
+          if (!mesh.isMesh || mesh.isInstancedMesh) return
+          for(let i=0;i<mesh.geometry.attributes.position.count;i++) {
+            mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld)
+            const center=Math.max(halfWidth-rear,Math.min(front-halfWidth,point.z))
+            reach=Math.max(reach,Math.hypot(point.x,point.z-center))
+          }
+        })
+      }
+    }
+    assert.ok(reach<=halfWidth,`${name} extends ${reach-halfWidth} beyond its footprint`)
   }
 })
 

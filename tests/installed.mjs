@@ -26,8 +26,12 @@ try {
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>errors.push(`${r.url()} ${r.failure()?.errorText}`))
+  let requests=0
+  await page.route('**/birch.glb.zlib',route=>++requests===1
+    ? route.fulfill({status:503}) : route.continue())
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,null,{timeout:30000})
+  assert.ok(requests>=2,'A temporary model failure blocked the remaining encounters')
   const session=await page.context().newCDPSession(page)
   const {installabilityErrors}=await session.send('Page.getInstallabilityErrors')
   assert.deepEqual(installabilityErrors,[])

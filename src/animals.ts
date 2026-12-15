@@ -99,8 +99,9 @@ function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
           }
           spray.instanceMatrix.needsUpdate=true
         }
-        left.rotation.y = .09*sin(time*1.21)+.29*pulse(t,.03,.58,1.71)
-        right.rotation.y = -.09*sin(time*1.21+.34)-.29*pulse(t,.1,.67,1.8)
+        const fan=reduced ? .12 : .43
+        left.rotation.y = .06*sin(time*1.21)+fan*pulse(t,.03,.58,1.71)
+        right.rotation.y = -.06*sin(time*1.21+.34)-fan*pulse(t,.1,.67,1.8)
         brush.rotation.z = .2*sin(time*1.96)+.37*lift
       }
     }
@@ -114,15 +115,16 @@ function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
         const roll = variant===2 ? amount : 0
         bamboo.scale.setScalar(.0001+nibble)
         bamboo.visible=nibble>0
-        bamboo.position.y=.5+.11*nibble+.023*sin(18*t)
-        bamboo.rotation.z=-.3+.18*cos(12*t)
+        bamboo.position.y=.5+.063*nibble+.014*sin(18*t)
+        bamboo.rotation.z=-.35+.093*cos(12*t)
         model.rotation.x=-(reduced?.4:1.39)*roll
         model.position.z=.28*roll
         model.position.y=.41*sin(-model.rotation.x)
         const sway = sin(3.4*PI*(t-.53))
-        paw.rotation.set(-.22*wave-1.15*nibble-.72*roll,.22*wave*sway,wave*(2.29+.29*sway))
-        head.rotation.set(.04*cos(time*1.32)-.07*wave+nibble*(.24+.11*sin(18*t)),.15*sin(time*.86)+.14*wave+attention*.5,.16*wave)
-        resting.rotation.set(-1.2*nibble-.84*roll,0,-.018*sin(time*1.95))
+        paw.rotation.set(-.22*wave-.93*nibble-.72*roll,.22*wave*sway,wave*(2.29+.29*sway))
+        head.rotation.set(.04*cos(time*1.32)-.07*wave+nibble*(.146+.067*sin(18*t)),
+          (.15*sin(time*.86)+attention*.5)*(1-nibble)+.14*wave,.16*wave)
+        resting.rotation.set(-.79*nibble-.84*roll,0,-.018*sin(time*1.95))
       }
     }
     case 'kangaroo': {
@@ -226,6 +228,7 @@ function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
 
 export function animalReaction(name: Animal, model: T.Group, player:T.Group): Pose {
   const pose = gesture(name,model,player)
+  const eyes=[model.getObjectByName('Eye-1'),model.getObjectByName('Eye1')]
   // Blend from the exact interrupted pose on a rapid second tap.
   const joints: { node: T.Object3D, from: T.Object3D }[] = []
   const bends: { weights: number[], from: number[] }[] = []
@@ -246,6 +249,8 @@ export function animalReaction(name: Animal, model: T.Group, player:T.Group): Po
       }
     }
     pose(t,time,variant%3,reduced,attention)
+    const blink=reduced ? 0 : pulse(time%5.37,3.1,3.21,3.32)
+    for(const eye of eyes) if (eye) eye.scale.y=1-.94*blink
     if (t >= .17) restarting = false
     if (restarting) {
       const weight = 1-smootherstep(t,0,.17)

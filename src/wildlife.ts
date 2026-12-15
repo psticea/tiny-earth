@@ -196,6 +196,7 @@ function poseFor(name: Species, model: T.Group): Pose {
 
 export function wildlifeReaction(name: Species, model: T.Group): Pose {
   const pose = poseFor(name,model)
+  const eyes=[model.getObjectByName('Eye-1'),model.getObjectByName('Eye1')]
   const joints: { node: T.Object3D, from: T.Object3D }[] = []
   const bends: { values: number[], from: number[] }[] = []
   model.traverse(node=>{
@@ -219,6 +220,9 @@ export function wildlifeReaction(name: Species, model: T.Group): Pose {
       blending=true
     }
     pose(t,time,variant,reduced,attention)
+    const blink=reduced ? 0 : lift(time%5.63-3,.09,.12,.22)
+    const curl=name==='fennec' && variant%3===2 ? lift(t,.72,1.24) : 0
+    for(const eye of eyes) if (eye) eye.scale.y=1-.94*Math.max(blink,curl)
     if (t>=.18) blending=false
     if (blending) {
       const weight = 1-smoothstep(t,0,.18)

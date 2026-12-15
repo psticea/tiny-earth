@@ -89,12 +89,9 @@ const architecture = /* glsl */ `
 // Eye centre, radius and yaw for pairs baked into a single head mesh. Newer
 // animals have independently posed Eye joints, including their own catchlight.
 const eyes: Record<string,[number,number,number,number,number]> = {
-  ElephantHead:[.175,-.017,.197,.019,.93], PandaHead:[.113,.007,.227,.021,.58],
-  Joey:[.042,.068,.049,.011,.4], RooHead:[.082,.013,.065,.016,1],
-  PenguinHead:[.107,.14,.119,.014,.87], Dolphin:[.236,.014,.903,.027,1.23],
-  LlamaHead:[.083,.018,.078,.014,.92], BisonHead:[.174,.012,.226,.022,1.05],
-  SlothHead:[.119,.018,.19,.024,.52], DeerHead:[.076,.009,.076,.014,.99],
-  FoxHead:[.105,.012,.147,.023,.8], TurtleHead:[.207,.191,.638,.047,.99],
+  Joey:[.042,.068,.049,.011,.4], Dolphin:[.236,.014,.903,.027,1.23],
+  LlamaHead:[.083,.018,.078,.014,.92], SlothHead:[.119,.018,.19,.024,.52],
+  TurtleHead:[.207,.191,.638,.047,.99],
   Glide:[.094,.014,.141,.0115,.94], Sounding:[.104,.009,.211,.0105,1.38],
 }
 

@@ -46,6 +46,22 @@ const {sin, cos, PI} = Math
 const blend = (a,b,t) => new T.Color(a).lerp(new T.Color(b),T.MathUtils.clamp(t,0,1))
 const soft = (x, power) => Math.sign(x) * Math.abs(x)**power
 
+// A recessed iris, painted lower rim and two points of reflected sky. Keep
+// the lid pivot at the centre so blinking doesn't move the eye off the face.
+export function storyEye(head,side,x,y,z,r,yaw,rim) {
+  const eye=joint(head,`Eye${side}`,side*x,y,z)
+  eye.rotation.set(-.12,side*yaw,0,'YXZ')
+  sewn(eye,[[1.29,-.56],[1.27,-.12],[1.11,.08],[1,.12],[.95,.24],
+    [.82,.37],[.71,.45],[.59,.51],[.37,.57],[0,.59]],18,
+  ([w,d],a)=>[r*w*sin(a),-r*w*1.09*cos(a),r*d],([w],a)=>{
+    if (w>1) return blend('#392738',rim,.5+.43*cos(a))
+    if (w>.59) return blend('#281c25','#c47738',(.48+.46*cos(a))*(w<.95 ? 1 : .22))
+    return '#201823'
+  })
+  oval(eye,'#fff7e6',-.28*r,.33*r,.564*r,.253*r,.253*r,.084*r,8)
+  oval(eye,'#ffdf9e',.27*r,-.42*r,.514*r,.106*r,.106*r,.06*r,6)
+}
+
 // Sweep closed sections along a profile, sharing the seam for smooth fabric normals.
 function sewn(parent, rows, count, point, color) {
   const vertices = [], indices = []
@@ -297,27 +313,43 @@ function tower() {
   return root
 }
 
+// A folded spray at the edge of a crown. Bake the blades into the parent
+// mesh so a grove still takes just one draw call.
+export function sprig(parent,[x,y,z],angle,len,width,drop,shade,light) {
+  for (const i of [-1,0,1]) {
+    const leaf=sewn(parent,[[0,0],[.34,.92],[.62,1],[.84,.6],[1,0]],6,
+      ([t,r],a)=>[-width*r*sin(a),r*width*(.26*cos(a)-.31*Math.abs(sin(a)))+
+        t*(len*.49-t*drop),len*t*(1-.18*Math.abs(i))],
+      ([t],a)=>blend(shade,light,.21+.57*t+.21*cos(a)))
+    leaf.rotation.set(0,angle+.76*i,.53*i,'YXZ')
+    leaf.position.set(x,y,z)
+  }
+}
+
 function oak() {
   const root = joint(null,'Oak')
-  sewn(root,[[-.02,.069,0],[.06,.049,0],[.22,.04,.018],[.32,.041,0],[.52,.021,-.025]],10,
-    ([y,r,x],a)=>[x+r*sin(a),y,r*cos(a)],([y],a)=>blend('#633d32','#a67046',.37+.17*sin(a*3)-.35*y))
-  for(let i=0;i<4;i++) {
-    const a=i*2.4
-    cord(root,'#825135',.022,[[.01,.26,0],[.106*sin(a),.36,.106*cos(a)],[.2*sin(a),.51,.2*cos(a)]],5)
+  sewn(root,[[-.02,.099,0],[.04,.071,0],[.12,.055,.013],[.22,.053,.005],[.32,.045,-.03],[.55,.023,.03]],14,
+    ([y,r,x],a)=>[x+r*sin(a),y,r*cos(a)],([y],a)=>blend('#613a32','#b27a48',.45+.21*sin(a*4+8*y)-.35*y))
+  for(let i=0;i<5;i++) {
+    const a=i*2.4, x=.23*sin(a), z=.23*cos(a)
+    cord(root,'#805133',.026,[[.005,.209,0],[x*.62,.335,z*.62],[x,.493,z]],5)
+    cord(root,'#976142',.015,[[x*.62,.335,z*.62],[x*.84+.34*z,.41,z*.84-.34*x],[x+z*.56,.536,z-x*.56]],4)
   }
-  // Ripple each crown independently and bake a cool shade beneath the leaves.
-  for(let i=0;i<13;i++) {
-    const a=i*2.4, top=i===12, high=i>=7
-    const h=top ? .798 : high ? .715+.036*sin(a) : .516+.045*sin(a)
-    const r=top ? 0 : high ? .129 : .187
-    const w=top ? .198 : high ? .182 : .193+.018*cos(a)
+  for(let i=0;i<11;i++) {
+    const a=i*2.4, top=i===10, high=i>=6
+    const h=top ? .81 : high ? .7+.061*sin(a) : .529+.059*sin(4*a)
+    const r=top ? .042 : high ? .149 : .217+.017*sin(6*a)
+    const w=top ? .191 : high ? .191 : .184+.03*cos(a)
     const rows=Array.from({length:10},(_,j)=>j*PI/9)
-    const green=high ? '#a4b94e' : '#829f45'
+    const green=high ? '#b2cb54' : i%2 ? '#81ad45' : '#95b84e'
     const bump=(t,b)=>sin(4*b+a)*sin(3*t+a)+.6*cos(7*b-4*t+a)
     sewn(root,rows,16,(t,b)=>{
-      const d=w*sin(t)*(1+.068*bump(t,b))
-      return [r*sin(a)+d*sin(b),h-(top ? .202 : .195)*cos(t)+.017*sin(t)*bump(t,b),r*cos(a)+d*cos(b)]
-    },(t,b)=>blend('#2c563c',green,.4-.34*cos(t)+.09*bump(t,b)+.09*sin(a)))
+      const d=w*sin(t)*(1+.102*bump(t,b))
+      return [r*sin(a)+d*sin(b),h-(top ? .19 : high ? .16 : .133)*cos(t)+.022*sin(t)*bump(t,b),r*cos(a)+d*cos(b)]
+    },(t,b)=>blend('#224c3b',green,.39-.39*cos(t)+.125*bump(t,b)+.065*sin(a)))
+    const edge=r+w*.74
+    sprig(root,[edge*sin(a),h+.053,edge*cos(a)],a,.109,.038,.102,'#4e8238','#c8d950')
+    if (high) sprig(root,[r*sin(a),h+(top?.163:.136),r*cos(a)],a+.47,.105,.044,.054,'#82ae34','#d0dc64')
   }
   return root
 }

@@ -72,7 +72,7 @@ for (const site of encounters) {
     const active = async () => (await targets()).filter(site=>site.active).map(site=>site.name)
     const gesture = async () => JSON.parse(await canvas.getAttribute('data-frame')).gesture
     expect(await active()).toEqual([name])
-    if (name==='santa') expect(await gesture()).toBe('waveBack')
+    if ('clearance' in site) expect(await gesture()).toBe(name==='santa' ? 'waveBack' : 'point')
     await capture(page,name)
     if (site.name==='dolphin') {
       await page.clock.fastForward(690)
@@ -86,14 +86,15 @@ for (const site of encounters) {
     expect((await targets()).find(t=>t.name===name).variant).toBe(1)
     if (site.name==='penguin') expect(await gesture()).toBe('waddle')
     if (site.name==='elephant') expect(await gesture()).toBe('shake')
-    if (name==='santa') expect(await gesture()).not.toBe('waveBack')
-    if (['santa','peles','penguin','elephant','muskox','camel','giraffe','otter'].includes(name)) {
+    if ('clearance' in site) expect(await gesture()).toBe('clap')
+    if (['tower','santa','peles','penguin','elephant','muskox','camel','giraffe','otter'].includes(name)) {
       await page.clock.fastForward(780)
       await capture(page,'second')
     }
     await tap()
     await page.clock.fastForward(720)
     expect((await targets()).find(t=>t.name===name).variant).toBe(2)
+    if ('clearance' in site) expect(await gesture()).toBe('cheer')
     expect(await active()).toEqual([name])
     await capture(page,'variation')
     expect(errors).toEqual([])

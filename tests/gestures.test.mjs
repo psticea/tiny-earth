@@ -68,7 +68,8 @@ test('only the actual mitten, waddle and spray actions get an answer, independen
     for (let variant=0;variant<6;variant++) {
       gestures.respond(site,variant)
       gestures.update(.25,true,false,false,0)
-      assert.equal(gestures.current,variant%3===action ? answer : undefined)
+      const other=site==='santa' ? ['waveBack','clap','cheer'][variant%3] : undefined
+      assert.equal(gestures.current,variant%3===action ? answer : other)
       assert.equal(gestures.progress(answer),0)
       gestures.update(.95,true,false,false,0)
       assert.equal(gestures.progress(answer)>0,variant%3===action)
@@ -82,7 +83,18 @@ test('only the actual mitten, waddle and spray actions get an answer, independen
   assert.equal(gestures.current,'hello')
 })
 
-test('regional pauses happen once, between the strap and stretch, only on dry ground',()=>{
+test('successive landmark taps visibly change the mouse response without consuming greetings',()=>{
+  const gestures=new Gestures()
+  for(const [variant,name] of ['point','clap','cheer','point'].entries()) {
+    gestures.respond('tower',variant)
+    gestures.update(.7,true,false,false,0)
+    assert.equal(gestures.current,name)
+    assert.ok(gestures.progress(name)>0)
+  }
+  assert.equal(gestures.hello(),0)
+})
+
+test('regional pauses take priority over the strap adjustment, only on dry ground',()=>{
   for (const [region,wind,expected] of [['japan',.1,'blossom'],['meadows',.3,'butterfly'],
     ['sahara',.8,'shield'],['sahara',0],['amazon',.4]]) {
     const gestures=new Gestures()
@@ -91,7 +103,7 @@ test('regional pauses happen once, between the strap and stretch, only on dry gr
       gestures.update(.1,true,false,false,0,region,wind)
       if (gestures.current && gestures.current!==seen.at(-1)) seen.push(gestures.current)
     }
-    assert.deepEqual(seen,['strap',expected,'stretch'].filter(Boolean))
+    assert.deepEqual(seen,[expected ?? 'strap','stretch'])
     gestures.update(.1,true,true,false,0)
     gestures.update(11,true,false,false,.05,region,wind)
     assert.equal(gestures.current,undefined)
@@ -100,10 +112,10 @@ test('regional pauses happen once, between the strap and stretch, only on dry gr
 
 test('a slow frame keeps the quiet gap after a completed gesture, not a backlog',()=>{
   const gestures=new Gestures()
-  gestures.update(5.2,true,false,false,0,'meadows')
-  assert.equal(gestures.current,'strap')
-  gestures.update(6,true,false,false,0,'meadows')
+  gestures.update(4.2,true,false,false,0,'meadows')
   assert.equal(gestures.current,'butterfly')
+  gestures.update(7,true,false,false,0,'meadows')
+  assert.equal(gestures.current,undefined)
   gestures.update(6,true,false,false,0,'meadows')
   assert.equal(gestures.current,'stretch')
 })
@@ -120,7 +132,7 @@ test('a missed discovery does not queue; steering and Globe cancel even during a
   gestures.respond('elephant',1)
   gestures.update(.1,true,true,false,0)
   assert.equal(gestures.current,undefined)
-  gestures.update(11,true,false,false,0,'japan')
+  gestures.update(4,true,false,false,0,'japan')
   assert.equal(gestures.current,'blossom')
   gestures.update(50,false,false,false,0)
   gestures.update(.1,true,false,false,0,'japan')
@@ -136,7 +148,7 @@ test('sitting needs open water near a dry shore, and does not repeat after a sho
   assert.equal(view(n=>({depth:Math.hypot(n.x,n.y)>.09 ? 0 : 1})),undefined)
   const coast=()=>view(n=>({depth:n.x>.03 ? 1 : 0}))
   const gestures=new Gestures()
-  const rest=depth=>gestures.update(11,true,false,false,depth,'islands',0,coast)
+  const rest=depth=>gestures.update(4,true,false,false,depth,'islands',0,coast)
   rest(.01)
   assert.equal(gestures.current,undefined)
   gestures.update(.1,true,true,false,0)
@@ -148,7 +160,7 @@ test('sitting needs open water near a dry shore, and does not repeat after a sho
   gestures.update(50,false,false,false,0)
   rest(0)
   assert.equal(gestures.current,undefined)
-  gestures.update(30,true,true,false,0)
+  gestures.update(36,true,true,false,0)
   rest(0)
   assert.equal(gestures.current,'sit')
 })

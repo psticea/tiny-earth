@@ -1,4 +1,4 @@
-import { blend, cord, exportModel, joint, oval, sewn } from './models.mjs'
+import { blend, cord, exportModel, joint, oval, sewn, sprig } from './models.mjs'
 
 const { sin, cos, PI } = Math
 const trunk = '#845030'
@@ -13,11 +13,19 @@ function conifer() {
   ]
   tiers.forEach(([y,w,h,green],i) => {
     const profile = [[0,0],[.05,.7],[.1,.96],[.18,1],[.3,.91],[.52,.63],[.86,.26],[.97,.14],[1,0]]
-    sewn(root,profile,28,([t,r],a) => {
-      const branch = Math.cos(7*a+i*2)
-      const span = w*r*(1+.09*branch)
-      return [span*sin(a),y+t*h-.028*branch*r,span*cos(a)]
-    },([t],a) => blend('#143f3e',green,.21+.74*sin(t*PI)+.08*cos(7*a+i*2)))
+    sewn(root,profile,35,([t,r],a) => {
+      const branch = cos(7*a+i*2)
+      const span = w*r*(1+.12*branch+.045*sin(3*a))
+      return [span*sin(a),y+t*h-.036*branch*r,span*cos(a)]
+    },([t],a) => blend('#113a3c',green,.17+.61*sin(t*PI)+.18*cos(7*a+i*2)))
+    for(let j=0;j<7;j++) {
+      const a=(j*2*PI-i*2)/7
+      const bough=sewn(root,[[0,0],[.21,.89],[.46,1],[.74,.65],[.92,.31],[1,0]],8,
+        ([t,r],b)=>[-w*r*.31*sin(b),h*(.5-.51*t)+w*r*.27*cos(b),w*(.23+.98*t)],
+        ([t],b)=>blend('#164a46',green,.25+.42*cos(b)+.31*t))
+      bough.position.y=y
+      bough.rotation.y=a
+    }
   })
   return root
 }
@@ -29,15 +37,20 @@ function canopy() {
   for (let i=0;i<8;i++) {
     const a = i*2.4
     const outer = i<5
-    const r = outer ? .25 : .105
-    const x = sin(a)*r, z = cos(a)*r, y = outer ? .62+.06*cos(4*a) : .8+.025*sin(a)
+    const r = outer ? .265 : .136
+    const x = sin(a)*r, z = cos(a)*r, y = outer ? .602+.079*cos(4*a) : .816+.044*sin(a)
     cord(root,'#94593d',.028,[[.01,.37,0],[x*.54,.45,z*.54],[x,y,z]],6)
     sewn(root,angles,20,(t,b) => {
       const width = (outer ? .23 : .28)*sin(t)*(1+.066*cos(5*b+i))
-      return [x+width*sin(b),y-.17*cos(t)+.024*sin(3*b+a)*sin(t),z+width*cos(b)]
-    },(t,b)=>blend('#104e44',outer ? '#58a749' : '#99c94a',.47-.45*cos(t)+.064*sin(3*b+a)))
+      return [x+width*sin(b),y-.145*cos(t)+.028*sin(3*b+a)*sin(t),z+width*cos(b)]
+    },(t,b)=>blend('#0b4e49',outer ? '#48ae6d' : '#94ce4b',.47-.45*cos(t)+.1*sin(3*b+a)))
+    sprig(root,[1.55*x,y+.086,1.55*z],a,.174,.061,.185,'#247755','#badc53')
     if (outer) {
-      for (let j=0;j<3;j++) oval(root,'#f09644',x*1.3+.047*j,y-.145,z*1.3,.029,.035,.029,8)
+      const fruit=[x*1.59,y-.076,z*1.59]
+      for (let j=-1;j<=1;j++) oval(root,j ? '#ed8641':'#ffbf4b',fruit[0]+.042*j*cos(a),
+        fruit[1]-.039*(1-Math.abs(j)),fruit[2]-.042*j*sin(a),.03,.042,.03,8)
+      if (i%2===0) cord(root,'#387346',.012,[[x,y,z],[x*1.35,y-.19,z*1.35],
+        [x*1.09,y-.258,z*1.09],[x*.48,y-.193,z*.48],[.01,.47,0]],10)
     }
   }
   return root
@@ -58,10 +71,10 @@ function palm() {
     const a = 2.4*i
     const reach = i<6 ? .46 : .36
     const bend = i<6 ? .64 : .46
-    const rows = Array.from({length:15},(_,j)=>j/14)
+    const rows = Array.from({length:21},(_,j)=>j/20)
     const leaf = sewn(crown,rows,8,(t,b) => {
-      const width = .095*Math.sin(PI*t)**.72*(1+.12*cos(14*PI*t))
-      return [-width*sin(b),.61*t-bend*t*t+.016*cos(b)-.035*Math.abs(sin(b))*sin(PI*t),reach*t]
+      const width = .095*Math.sin(PI*t)**.72*(1+.36*cos(20*PI*t))
+      return [-width*sin(b),.61*t-bend*t*t+.01*cos(b)-.056*Math.abs(sin(b))*sin(PI*t),reach*t+width*.42*Math.abs(sin(b))]
     },(t,b)=>blend('#1e6841',i<6 ? '#74b33f' : '#abd346',.26+.47*t+.23*cos(b)))
     leaf.rotation.y = a
     cord(crown,'#a4c84f',.006,rows.map(t=>[reach*t*sin(a),.61*t-bend*t*t+.016,reach*t*cos(a)]),12)
@@ -75,15 +88,19 @@ function flowers() {
   for (const [x,z,h,tint] of [[-.75,.1,.71,'#fff7ce'],[0,-.2,.96,'#ff907e'],[.67,.18,.66,'#fff6df']]) {
     cord(root,'#628044',.035,[[x,0,z],[x*.92,h*.46,z],[x,h,z]],4)
     for (const s of [-1,1]) {
-      oval(root,'#81a83d',x+s*.145,.25,z,.102,.26,.075,8).rotation.z=-s*.8
+      sprig(root,[x,.13,z],s*1.45,.37,.094,-.092,'#498039','#aed856')
     }
     const blossom = joint(root,'Blossom',x,h,z)
     blossom.rotation.set(.42,0,x*.46)
-    for (let j=0;j<5;j++) {
-      const a = 2*PI*j/5
-      oval(blossom,tint,.194*sin(a),0,.194*cos(a),.138,.08,.205,8).rotation.y=a
+    const petals=x ? 7 : 5
+    for (let j=0;j<petals;j++) {
+      const a = 2*PI*j/petals
+      sewn(blossom,[[0,0],[.28,.71],[.64,1],[.86,.94],[.97,.63],[1,0]],10,
+        ([t,r],b)=>[-(x ? .114 : .155)*r*sin(b),.044*r*cos(b)+.118*t*t-.04*t+.043*r*sin(b)**2,.407*t],
+        ([t],b)=>blend(x ? '#ffbc46' : '#ca4244',tint,1.45*t+.12*cos(b))).rotation.y=a
     }
-    oval(blossom,'#ffbd36',0,.073,0,.149,.119,.149,10)
+    oval(blossom,'#f79c20',0,.065,0,.134,.112,.134,12)
+    for(let i=0;i<7;i++) oval(blossom,'#ffdc57',.084*sin(i*.898),.148,.084*cos(i*.898),.027,.029,.027,6)
     for (const child of [...blossom.children]) root.attach(child)
     root.remove(blossom)
   }

@@ -115,7 +115,12 @@ async function startGame() {
   const loader = new GLTFLoader()
   const close=closeDetail()
   async function packedModel(file:string) {
-    const response=await fetch(`${file}.zlib`)
+    const url=`${file}.zlib`
+    let response=await fetch(url)
+    if (response.status>=500) {
+      await new Promise(resolve=>setTimeout(resolve,450))
+      response=await fetch(url,{cache:'reload'})
+    }
     if (!response.ok) throw new Error(`Could not load ${file}: ${response.status}`)
     return loader.parseAsync(unzlibSync(new Uint8Array(await response.arrayBuffer())).buffer,'')
   }

@@ -35,20 +35,55 @@ function towerReaction(tower: T.Group): Reaction {
   spark.raycast=()=>{}
   spark.position.y=.49
   lattice.add(spark)
+  const ribbon=new T.InstancedMesh(lamps.geometry,new T.MeshBasicMaterial(),54)
+  const colours=[0x2871e8,0xfff9ee,0xef394f].map(c=>new T.Color(c))
+  for(let i=0;i<ribbon.count;i++) ribbon.setColorAt(i,colours[i%3])
+  const stars=new T.InstancedMesh(spark.geometry,spark.material,12)
+  for(const mesh of [ribbon,stars]) {
+    mesh.visible=false
+    mesh.frustumCulled=false
+    mesh.raycast=()=>{}
+    lattice.add(mesh)
+  }
   const sample=reprise(.22,.18,2.2)
   const size=new Float32Array(34), from=size.slice()
   const flash=(age:number)=>Math.sin(Math.PI*T.MathUtils.clamp(age/.88,0,1))
   return (elapsed,_time,variant,reduced,_attention,night) => {
-    const {restart,blend,power,clock}=sample(elapsed,variant)
+    const {restart,blend,power,clock,second,third}=sample(elapsed,variant)
     if(restart) from.set(size)
     const pattern=variant%3
     const crown=T.MathUtils.clamp((elapsed-1.15)/1.05,0,1)
     size[33]=T.MathUtils.lerp(from[33],.052*Math.sin(Math.PI*crown),blend)
-    spark.visible=elapsed<2.2 && size[33]>.0001
+    spark.visible=pattern===0 && elapsed<2.2 && size[33]>.0001
     if (spark.visible) {
       const r=size[33]
       spark.scale.set(r,r*1.63,r)
       spark.rotation.y=reduced ? 0 : clock*4
+    }
+    // The two repeat visits change the outline as well as the lamp sequence.
+    ribbon.visible=second*power>0
+    if (ribbon.visible) {
+      for(let i=0;i<ribbon.count;i++) {
+        const u=Math.floor(i/3)/17, stripe=i%3-1
+        const a=u*8.1+(reduced ? 0 : clock*3.1)
+        const radius=.227-.14*u
+        const r=.016*power*second
+        matrix.makeScale(r,r,r).setPosition(radius*Math.sin(a),.075+.396*u+.025*stripe,radius*Math.cos(a))
+        ribbon.setMatrixAt(i,matrix)
+      }
+      ribbon.instanceMatrix.needsUpdate=true
+    }
+    stars.visible=third*power>0
+    if (stars.visible) {
+      const open=reduced ? 1 : T.MathUtils.smoothstep(elapsed,0,.78)
+      for(let i=0;i<stars.count;i++) {
+        const angle=i*Math.PI/6+(reduced ? 0 : clock*.49)
+        const radius=(i%2 ? .14 : .22)*open
+        const r=third*power*(i%2 ? .016 : .024)
+        matrix.makeScale(r,1.85*r,r).setPosition(radius*Math.sin(angle),.49+open*(i%2 ? .11 : .04),radius*Math.cos(angle))
+        stars.setMatrixAt(i,matrix)
+      }
+      stars.instanceMatrix.needsUpdate=true
     }
     lamps.visible = elapsed < 2.2 || night > 0
     if (!lamps.visible) {

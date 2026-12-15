@@ -40,8 +40,8 @@ the surface of the ocean to make little ripples.
 Watch her wave back at Santa, imitate a penguin's waddle or shake off an
 elephant's spray. Pause in a European meadow or beneath the cherry trees in
 Japan and something might land on her paw. In blowing desert sand she shields
-her eyes. By a quiet shore she may sit and look out to sea. You can move
-again at any time.
+her eyes. By a quiet shore she may sit and look out to sea. Stop for about
+three seconds to see a local gesture. You can move again at any time.
 
 The world has **142 trees, 22 landmarks and 26 animals across 21 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
@@ -66,7 +66,10 @@ its windows and unfurl the Romanian flag to a music-box tune.
 In Québec, look for a beaver nibbling a leafy twig or patting its broad tail.
 Head north from Canada onto the Arctic ice near the North Pole. Tap the snowy
 cottage to see Santa pop up through the chimney and wave.
-Try a second or third tap at each landmark. Santa can show you a wrapped
+Tap the same landmark three times in Explore, letting each reaction play.
+The mouse points, claps and cheers. In Paris, watch the lights climb,
+a tricolor ribbon spiral around the tower, then stars bloom above it.
+Santa can show you a wrapped
 present, tiny dancers appear at Peleș and Niagara sometimes has two rainbows.
 Visit Paris after dark for a different pattern of lights.
 
@@ -145,6 +148,10 @@ is about 0.4 units. Its outer masonry overhangs the water so Italy keeps
 its boot-shaped coast. The tallest Himalayan peak rises one unit. Tree crowns top out at
 0.5 units. Size wildlife by silhouette and volume: the elephants are broad,
 the reindeer stands tall, and the low manta spreads wide wings.
+Keep animal eyes readable at Normal zoom. The elephant's cupped ears and
+curled trunk, the bison's shaggy shoulders and the fox's dark-tipped brush
+should read in silhouette. Foliage sprays and blossoms are baked into their
+parent trees, so they add no separate draw calls or tap targets.
 
 ## Development
 
