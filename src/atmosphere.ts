@@ -1,5 +1,5 @@
 import { Vector3, type Camera, type Object3D } from 'three'
-import { earth } from './world.ts'
+import { earth, encounters } from './world.ts'
 import type { Surface } from './surface.ts'
 import { regionAt, type Region } from './regions.ts'
 import { regionalVisitors } from './regional-visitors.ts'
@@ -11,13 +11,17 @@ export type WeatherState = {
   moving: boolean, wide: boolean, reduced: boolean, active: boolean, wind: number, lowPower: boolean
 }
 
-export type View = { camera: Camera, world: Object3D, ground: Pick<Surface, 'sample'> }
+export type View = {
+  camera: Camera, world: Object3D, ground: Pick<Surface, 'sample'>
+  sites?: ReadonlyMap<unknown, {anchor:Object3D,height:number}>
+}
 const radians = Math.PI / 180
 
 // Keep well-spaced specks of scenery fixed to the rolling terrain. Only resample
 // the atlas when we enter a new neighbourhood, never for each visible particle.
 function locations(view: View) {
   const pool = Array.from({length: 128}, () => new Vector3())
+  const silhouettes = encounters.map(()=>new Vector3())
   const point = new Vector3()
   let count = 0, lastLat = Infinity, lastLon = Infinity
   let lastRegion: Region = 'other'
@@ -27,7 +31,7 @@ function locations(view: View) {
     const n = pool[count].setFromSphericalCoords(1, (90 - lat) * radians, lon * radians)
     const { depth, elevation } = view.ground.sample(n)
     if (lastRegion === 'islands') {
-      if (depth > .16 || elevation > .012) return
+      if (depth > .17 || elevation > .025) return
     } else if (lastRegion === 'southern' || lastRegion === 'ocean') {
       if (depth < .46 || lat <= -64 || lat >= 66) return
     } else if (regionAt(lat,lon,depth,elevation) !== lastRegion) return
@@ -50,8 +54,9 @@ function locations(view: View) {
     } else if (region === 'islands') {
       // Hawai'i is smaller than one spacing of the scattered shell beds.
       if (Math.abs(lat-19.6) < 6 && Math.abs(lon+155.5) < 6) add(19.25,-155.25)
-      for (let j = -9; j <= 9; j++) {
-        for (let i = -9; i <= 9; i++) add(Math.round(lat)+j,Math.round(lon)+i)
+      const cy=Math.round(lat/1.5), cx=Math.round(lon/1.5)
+      for (let j = -6; j <= 6; j++) {
+        for (let i = -6; i <= 6; i++) add((cy+j)*1.5,(cx+i)*1.5)
       }
     } else {
       const step = 3
@@ -70,6 +75,19 @@ function locations(view: View) {
       refresh(region,lat,lon)
     }
     const { camera, world } = view
+    // Keep foreground canvas art off the silhouettes of nearby 3D encounters.
+    let visible=0
+    if (view.sites) {
+      for (const {anchor,height} of view.sites.values()) {
+        if (!anchor.visible) continue
+        point.copy(anchor.position).applyQuaternion(world.quaternion)
+        if (point.y<earth.radius-.9) continue
+        const pixels=422*camera.projectionMatrix.elements[5]/point.distanceTo(camera.position)
+        point.setLength(point.length()+.44*height).project(camera)
+        const size=height*pixels
+        silhouettes[visible++].set((point.x+1)*art.width/2,422*(1-point.y),Math.max(22,size*.54))
+      }
+    }
     for (let i = 0; i < count; i++) {
       const p = pool[i]
       point.copy(p).applyQuaternion(world.quaternion)
@@ -77,7 +95,15 @@ function locations(view: View) {
       point.project(camera)
       const x = (.5 + point.x * .5) * art.width, y = 422 * (1 - point.y)
       if (x < -40 || x > art.width + 40 || y < 300 || y > 875) continue
-      art.patch(region, x, y, p.x * 31 + p.z * 27)
+      let strength=1
+      for (let k=0;k<visible;k++) {
+        const s=silhouettes[k]
+        const dx=x-s.x,dy=y-s.y
+        if (Math.abs(dx)>s.z+42 || Math.abs(dy)>s.z+42) continue
+        const distance=Math.hypot(dx,dy)-s.z
+        strength=Math.min(strength,Math.max(0,(distance-13)/29))
+      }
+      if (strength>0) art.patch(region, x, y, p.x * 31 + p.z * 27,strength)
     }
   }
 }
@@ -90,6 +116,7 @@ export function atmosphere(host: HTMLElement, view?: View) {
   host.append(canvas)
   const ctx = canvas.getContext('2d')!
   const art = new WeatherArt(ctx)
+  const foot = new Vector3()
   const drawLocations = view && locations(view)
   const visitors = view && regionalVisitors(view)
   let region: Region = 'other'
@@ -122,7 +149,7 @@ export function atmosphere(host: HTMLElement, view?: View) {
       time += dt
       drift += dt * state.wind
       stepAge += dt
-      if (state.moving && stepAge > (region === 'meadows' ? 2.4 : .45)) stepAge = 0
+      if (state.moving && stepAge > (region === 'meadows' ? 2.4 : .58)) stepAge = 0
     }
 
     const ratio = Math.min(devicePixelRatio,state.lowPower ? 1 : 1.5)
@@ -144,7 +171,8 @@ export function atmosphere(host: HTMLElement, view?: View) {
     active = state.active
     reduced = state.reduced
     ctx.clearRect(0,0,art.width,844)
-    art.air(region,state,opacity * quiet,reduced ? 1.7 : time,drift,stepAge)
+    const feet=view ? 422*(1-foot.set(0,earth.radius+state.elevation,0).project(view.camera).y) : 538
+    art.air(region,state,opacity * quiet,reduced ? 1.7 : time,drift,stepAge,feet)
     if (region === 'taiga' || region === 'southern') visitors?.draw(art,region,state,time,opacity * quiet)
     if (region === 'other' || region === 'arctic' || region === 'antarctica' || region === 'taiga') return
     if (drawLocations) drawLocations(art, region,state.lat,state.lon)

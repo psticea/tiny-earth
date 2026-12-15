@@ -151,16 +151,18 @@ Place **120–160 trees across nine families**: broadleaf oak, conifer, tropical
 
 Blend these details in and out as the mouse travels. Keep them local to follow view. In overview, leave the globe, marker and selectable terrain clear. Weather never changes speed, blocks a path, hides a target or makes the mouse harder to control.
 
+Make each signature movement recognizable at phone size with contrast against the local terrain, not a constant shower of particles. Keep foreground details clear of the mouse and nearby encounters. Show a cause and result where possible: drops splash, a fish leaves a ring, a bouncing cone scatters needles. Preserve the main action at lower rendering quality; reduce secondary detail first. Respect reduced motion and quiet the scene during an encounter.
+
 | Region | What the child can discover |
 | --- | --- |
-| Arctic | Soft green and violet northern lights ripple across a blue-lavender sky. This is a local sky effect, not a change of time or a darkening of the ground. |
+| Arctic | Layered green and violet curtains of northern lights ripple across a blue-lavender sky. This is a local sky effect, not a change of time or a darkening of the ground. |
 | Antarctica | Sparkling ice and drifting flakes occasionally build into a brief, gentle snow squall. Never a whiteout. |
 | Sahara | Thin ribbons of windblown sand skim dune crests; warm air shimmers near the ground. |
-| Amazon | A passing tropical shower leaves droplets falling from leaves. Butterflies emerge between showers. |
+| Amazon | The sky cools as a passing tropical shower falls in layers. Drops splash, water drips from leaves and blue butterflies emerge between showers. |
 | African savanna | Wind travels in waves through golden grass. Her steps lift tiny puffs of dust. |
 | Himalayas | Clouds drift below the peaks and wisps of snow blow off ridgelines. |
-| Tropical islands | Small waves wash over shells in clear turquoise shallows. A tiny crab occasionally scuttles along the beach. |
-| Open ocean | Gentle swells catch the sunlight. A small fish occasionally breaks the surface, distinct from the tappable dolphins. |
+| Tropical islands | A bright edge of foam washes over ridged shells. A small red crab occasionally scuttles sideways, pauses and raises its claws. |
+| Open ocean | Gentle swells catch the sunlight. A small fish occasionally leaps and returns with a splash and widening ring, distinct from the tappable dolphins. |
 | European meadows | Butterflies drift between wildflowers. Dandelion seeds lift as the mouse brushes past. |
 | Japanese countryside | Cherry blossom canopies shed a few pink petals. Keep the larger gust for a tap on Mount Fuji. |
 | Canadian and Siberian taiga | On a quiet stretch below the Arctic, a conifer branch springs back as a single pine cone drops, bounces once and rolls to a stop on the forest floor. |

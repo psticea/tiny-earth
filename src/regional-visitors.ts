@@ -37,8 +37,9 @@ export function regionalVisitors({world,camera,ground}: View) {
       if (regionAt(tree.lat,tree.lon,depth,elevation) !== 'taiga') continue
       const pixels = project(root.copy(tree.n).multiplyScalar(radius + elevation),width)
       const offset = root.x - width/2, margin = width/2 - Math.abs(offset)
-      if (root.y < 418 || root.y > 660 || Math.abs(offset) < 74 || margin < 26) continue
+      if (root.y < 395 || root.y > 695 || Math.abs(offset) < 70 || margin < 26) continue
       const size = tree.height * pixels
+      if (size<29) continue
       const score = size - .13 * Math.abs(root.y-550) - .15 * Math.abs(Math.abs(offset)-108)
       if (score <= best) continue
       side = Math.sign(offset) * (margin > .8*size ? 1 : -1)
@@ -75,24 +76,25 @@ export function regionalVisitors({world,camera,ground}: View) {
     project(tip,w)
     project(floor,w)
     const clear = Math.min(Math.abs(subject.x-w/2),Math.abs(root.x-w/2))
-    const visible = smoothstep(clear,50,78) * smoothstep(size,34,52) *
-      smoothstep(floor.y,380,435) * (1-smoothstep(floor.y,670,735))
+    const visible = smoothstep(clear,48,74) * smoothstep(size,22,39) *
+      smoothstep(floor.y,363,410) * (1-smoothstep(floor.y,678,748))
     if (!visible) return
     const spin = side * (.12*Math.sin(7*t)*(1-fall) + travel*10.9)
-    art.pine(root,tip,subject,floor,size/72,spin,lift,visible*smoothstep(age,0,.4)*(1-smoothstep(age,4.4,duration)))
+    art.pine(root,tip,subject,floor,Math.max(.82,size/72),spin,lift,
+      visible*smoothstep(age,0,.4)*(1-smoothstep(age,4.4,duration)),(t-.54)/.44)
   }
 
   function pass(art: WeatherArt, u: number) {
     const bank = smoothstep(u,.56,.96)
     floor.set(side*4.3*(u-.5),radius,-1.34-2.2*(u-.47)**2-bank).normalize().applyQuaternion(bearing)
     const water = smoothstep(ground.sample(floor).depth,.46,.8)
-    subject.copy(floor).multiplyScalar(radius + .245 + .14*(1-u)**3 + .23*bank)
+    subject.copy(floor).multiplyScalar(radius + .27 + .14*(1-u)**3 + .26*bank + .055*Math.cos(Math.PI*4*u))
     floor.multiplyScalar(radius)
     const size = project(subject,art.width)
     project(floor,art.width)
-    const visible = water * smoothstep(size,85,114) * (1-smoothstep(floor.y,433,469)) *
+    const visible = water * smoothstep(size,62,88) * (1-smoothstep(floor.y,433,469)) *
       smoothstep(u,0,.14)*(1-smoothstep(u,.81,1))
-    art.albatross(subject,floor,side*size/133,bank,u,visible)
+    art.albatross(subject,floor,side*clamp(size/120,.85,1.38),bank,u,visible)
   }
 
   function reset() { started = -Infinity }

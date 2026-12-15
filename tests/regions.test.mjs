@@ -20,10 +20,12 @@ test('taiga stays inland below the Arctic, and the Southern Ocean needs open wat
   assert.equal(regionAt(-48,-135,1,0),'ocean')
 })
 
-function scene(lat,lon,depth) {
+function scene(lat,lon,depth,zoom=1) {
   const world = new Group()
   world.quaternion.copy(frame(lat,lon,0)).invert()
   const camera = new PerspectiveCamera(46,393/852,.08,150)
+  camera.zoom=zoom
+  camera.updateProjectionMatrix()
   camera.position.set(0,earth.radius+4.5,4.6)
   camera.lookAt(0,earth.radius+.32,-.76)
   camera.updateMatrixWorld()
@@ -67,4 +69,20 @@ test('a flight yields to a reaction without resuming or repeating immediately', 
   tick(5.1,{active:true})
   for (let time=6;time<20;time++) tick(time)
   assert.equal(birds.length,1)
+})
+
+test('wide zoom keeps a visible seabird and a readable nearby cone on low-power phones',()=>{
+  for (const [lat,lon,depth,region] of [[-61,-135,1,'southern'],[56,-102,0,'taiga']]) {
+    const {world,draw}=scene(lat,lon,depth,.76)
+    const tree=new Group()
+    tree.name='conifer'
+    world.add(tree)
+    let strongest=0
+    const art={width:390,
+      pine:(_root,_tip,_cone,_floor,size,_spin,_lift,opacity)=>{strongest=Math.max(strongest,size*opacity)},
+      albatross:(_bird,_sea,size,_bank,_progress,opacity)=>{strongest=Math.max(strongest,Math.abs(size)*opacity)},
+    }
+    for(let i=0;i<55;i++) draw(art,region,{time:i/10,lowPower:true,wind:.2},i/10,1)
+    assert.ok(strongest>.5,`${region} visitor was too small or faint at wide zoom: ${strongest}`)
+  }
 })

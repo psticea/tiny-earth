@@ -64,8 +64,10 @@ to walk the Southern Alps. Look for silver tree ferns on both islands.
 
 The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
 Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
-blossoms follow your location. In the northern forests, watch for a cone
-dropping from a branch. Far to the south, an albatross skims the ocean.
+blossoms follow your location. Watch a tropical shower give way to blue
+butterflies, a crab raise its claws by the surf or a fish leave a widening
+ring after a jump. In the northern forests, a fallen cone scatters needles
+as it bounces. Far to the south, an albatross skims the ocean.
 Sound starts on interaction. Listen for quieter footsteps, slower paddle
 strokes in deep water and occasional crickets in the woods after dusk.
 With stereo sound, animal and landmark responses come from their side of the view.

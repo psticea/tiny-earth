@@ -357,7 +357,7 @@ async function startGame() {
   // Let Paris paint before starting the remaining packaged model requests.
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   const {atmosphere}=await import('./atmosphere.ts')
-  weather=atmosphere(document.querySelector('main')!,{world,camera,ground})
+  weather=atmosphere(document.querySelector('main')!,{world,camera,ground,sites:props.sites})
   await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','fern'] as const).map(async family => {
     props.addScenery(family,await load(family))
   }))

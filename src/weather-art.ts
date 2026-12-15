@@ -21,6 +21,7 @@ export class WeatherArt {
   private still = false
   private wind = 0
   private rain = 0
+  private feet = 538
   private actor = NaN
   private passing = false
   private readonly haze: Partial<Record<Region, CanvasGradient>> = {}
@@ -29,6 +30,8 @@ export class WeatherArt {
   private readonly wing = new Path2D('M0 0 C2 -6 10 -10 8 -4 Q7 0 4 .3 C10 4 4 9 0 2')
   private readonly petal = new Path2D('M0 4 Q-6 -4 -2 -4 L0 -3 Q3 -6 3 -2 Q3 2 0 4')
   private readonly fish = new Path2D('M-7 0 Q-11 -1 -12 -4 Q-13 0 -12 4 L-7 1 Q2 8 10 0 Q3 -8 -7 0')
+  private readonly crest = new Path2D('M-19 2 Q-8 -3 3 -1 T21 0')
+  private readonly claw = new Path2D('M0 0 Q-6 -3 -3 -8 L0 -5 L3 -8 Q6 -2 0 0')
   private readonly shell = new Path2D('M0 3 Q-8 -1 -4 -3 Q-3 -5 -1 -4 Q1 -6 3 -4 Q8 -2 0 3')
   private readonly ribbon = new Path2D('M-34 1 C-14 1 5 -12 35 -6 C10 -8 1 2 -34 1')
   private readonly bough = new Path2D('M0 -4 C8 -6 14 0 23 0 Q21 5 16 4 Q11 7 8 4 Q4 6 0 2')
@@ -40,6 +43,7 @@ export class WeatherArt {
   private readonly shadow: CanvasGradient
   private readonly polarSky: CanvasGradient
   private readonly curtain: CanvasGradient
+  private readonly rainSky: CanvasGradient
 
   constructor(c: CanvasRenderingContext2D) {
     this.c = c
@@ -67,6 +71,10 @@ export class WeatherArt {
     this.curtain.addColorStop(.72,'#8effcdad')
     this.curtain.addColorStop(.81,'#caffdd')
     this.curtain.addColorStop(1,'#90e9d500')
+    this.rainSky=c.createLinearGradient(0,0,0,520)
+    this.rainSky.addColorStop(0,'#315879')
+    this.rainSky.addColorStop(.53,'#54839baf')
+    this.rainSky.addColorStop(1,'#589eaf00')
   }
 
   private oval(x: number, y: number, w: number, h: number, color: string, angle = 0) {
@@ -102,7 +110,7 @@ export class WeatherArt {
     c.restore()
   }
 
-  air(region: Region, state: WeatherState, opacity: number, time: number, drift: number, stepAge: number) {
+  air(region: Region, state: WeatherState, opacity: number, time: number, drift: number, stepAge: number, feet: number) {
     const c = this.c, w = this.width
     if (time < this.t || time % 12 < .55) this.actor = NaN
     this.t = time
@@ -111,65 +119,102 @@ export class WeatherArt {
     this.spare = state.reduced || state.lowPower
     this.still = state.reduced
     this.wind = state.reduced ? 0 : state.wind
-    this.rain = fade((4.5 - time % 15) * 1.3)
-    c.globalAlpha = opacity * .13
+    this.feet = feet
+    this.rain = fade((5.4 - time % 15) * 1.1)*fade((time%15)*2)
+    c.globalAlpha = opacity * .18
     c.fillStyle = this.haze[region]!
     c.fillRect(0,120,w,318)
     if (region === 'arctic') this.aurora()
+    if (region === 'amazon' && this.rain) {
+      c.globalAlpha=opacity*this.rain*.57
+      c.fillStyle=this.rainSky
+      c.fillRect(0,0,w,520)
+    }
 
     const travel = state.reduced ? 0 : state.time * 3 + drift * 3
     const clouds = 2 + Math.floor(w / 600)
     for (let i = 0; i < clouds; i++) {
       const x = wrap((w + 200) * (i + .55) / clouds + travel * (1 + .4 * (i % 2)), w + 200) - 100
       const size = i % 2 ? .66 : .51
-      this.puff(x, 77 + (i % 3) * 97, size, .4)
-      if (abs(x + 33 - w/2) < 485) this.wash(x + 33, 455 + (i % 3) * 108, 168 * size, 40 * size, .054)
+      this.puff(x, 77 + (i % 3) * 97, size, .4*opacity)
+      if (abs(x + 33 - w/2) < 485) this.wash(x + 33, 455 + (i % 3) * 108, 168 * size, 40 * size, .054*opacity)
     }
     if (region === 'antarctica') this.flurries(drift)
     if (region === 'amazon' && this.rain > 0) this.shower()
     if (region === 'himalayas') {
-      this.puff(.17 * w + 40 * sin(time * .27),373,.93,.55 * opacity)
-      this.puff(.85 * w + 35 * cos(time * .33),406,1.2,.48 * opacity)
+      for (const side of [-1,1]) {
+        const x=w/2+side*(min(w*.32,215)+20*sin(time*.39+side))
+        const y=390+side*25+10*cos(time*.6+side)
+        this.wash(x,y+14,106,25,.28*opacity)
+        this.puff(x,y,1.21,.87*opacity)
+        this.puff(x+side*(49+18*cos(time*.29)),y+22,.84,.74*opacity)
+      }
     }
     if (!state.reduced && (region === 'meadows' || region === 'savanna')) this.steps(region,stepAge)
   }
 
   private aurora() {
     const c = this.c, t = this.t
-    c.globalAlpha = this.strength * .88
+    c.globalAlpha = this.strength * .96
     c.fillStyle = this.polarSky
     c.fillRect(0,0,this.width,300)
     c.fillStyle = this.curtain
-    const stride = max(this.spare ? 5 : 2, Math.ceil(this.width / 200))
+    const stride = max(this.spare ? 3 : 2, Math.ceil(this.width / 200))
     for (let x = 0; x < this.width; x += stride) {
       const u = x / this.width
       const wave = sin(8*u + .42*t) + .28*sin(17*u - .63*t)
       const y = 151 + 29*wave - 35*u
-      c.globalAlpha = this.strength * (.62 + .16 * cos(13*u - .37*t) + .055 * sin(129*u + t))
+      const fold = .5+.5*cos(13*u-.37*t)
+      const length = .79+.5*fold+.1*sin(129*u+t)
+      c.globalAlpha = this.strength * (.6+.3*fold)
+      c.save()
       c.translate(x,y)
-      c.fillRect(0,-95,stride+.3,117)
-      c.translate(-x,-y)
+      c.scale(1,length)
+      c.fillRect(0,-95,stride+.2,117)
+      c.restore()
+      c.globalAlpha=this.strength*(.23+.17*(1-fold))
+      c.save()
+      c.translate(x,178+19*sin(10*u-.32*t)+24*u)
+      c.fillRect(0,-65,stride+.2,87)
+      c.restore()
     }
   }
 
   private flurries(drift: number) {
     const c = this.c, t = this.t, w = this.width
-    const gust = this.spare ? 0 : fade(1.8 - abs(t % 17 - 5))
-    const count = this.spare ? 12 : 53
+    const gust = this.still ? 0 : fade(2.4 - abs(t % 16 - 4))
+    const count = this.spare ? 31 : 65
     for (let i = 0; i < count; i++) {
-      const size = .85 + .54*(i%4)
-      const x = wrap(i * 153 + drift * (39 + 10*size) + 9*sin(t + i),w)
-      const y = wrap(i * 397 + t*(13 + 12*size),844)
-      if (abs(x - w/2) < 60 && y > 375 && y < 570) continue
-      c.globalAlpha = this.strength * (i % 2 ? .67 : .65 * gust)
+      const size = 1.1 + .62*(i%4)
+      const x = wrap(i * 153 + drift * (43 + 12*size) + 16*sin(t + i)+gust*25,w)
+      const y = wrap(i * 397 + t*(21 + 14*size),844)
+      if (abs(x - w/2) < 72 && y > 360 && y < this.feet+28) continue
+      c.globalAlpha = this.strength * (i % 3 ? .85 : .77 * gust)
+      if (!c.globalAlpha) continue
+      this.oval(x+.55,y+1,size+.55,size+.45,'#668eb673')
       this.oval(x,y,size,size,'#fffffa')
+      if (i%8===3) {
+        c.save()
+        c.translate(x,y)
+        c.rotate(t*.7+i)
+        c.strokeStyle='#f6fdff'
+        c.lineWidth=1.55
+        c.beginPath()
+        for (let j=0;j<3;j++) {
+          c.moveTo(-6,0)
+          c.lineTo(6,0)
+          c.rotate(PI/3)
+        }
+        c.stroke()
+        c.restore()
+      }
     }
     for (let i = 0; i < (this.spare ? 2 : 7); i++) {
       const pulse = fade(2 * cos(t * 1.7 + i * 4) - 1)
       if (!pulse) continue
       c.save()
       c.translate(w * (i % 2 ? .78 : .09) + (i * 47 % 56),422 + i * 48)
-      c.scale(pulse,pulse)
+      c.scale(1.45*pulse,1.45*pulse)
       c.globalAlpha = this.strength * .94
       c.fillStyle = '#ffffff'
       c.fill(this.star)
@@ -178,58 +223,83 @@ export class WeatherArt {
   }
 
   private shower() {
-    const c = this.c
-    c.globalAlpha = this.strength * this.rain * .53
+    const c = this.c, opacity=this.strength*this.rain
+    const w=this.width
     c.lineCap = 'round'
-    c.strokeStyle = '#e4faff'
-    c.lineWidth = 1.45
-    c.beginPath()
-    for (let i = 0; i < (this.spare ? 12 : 56); i++) {
-      const y = 209 + wrap(i*147 + this.t*(224 + i%4*33),580)
-      const x = wrap(i*73 + this.wind*y*.07,this.width)
-      if (abs(x - this.width/2) < 62 && y > 376 && y < 576) continue
-      c.moveTo(x,y)
-      c.lineTo(x + 1.1*this.wind,y + 6 + i%5)
+    // Two speeds give the shower depth. Near drops break into small crowns
+    // on the lower slope rather than disappearing in midair.
+    const count=min(this.spare ? 50 : 110,Math.ceil(w/6))
+    for (const near of [false,true]) {
+      c.globalAlpha=opacity*(near ? .84 : .47)
+      c.lineWidth=near ? 1.9 : 1.15
+      c.strokeStyle=near ? '#efffff' : '#c2e6f3'
+      c.beginPath()
+      for (let i=0;i<(near ? count*.53 : count);i++) {
+        const u=wrap(this.t*((near ? .88 : .55)+.031*(i%5))+i*.618+(near ? .34 : 0),1)
+        const end=near ? 537+wrap(i*137,235) : 348+wrap(i*117,352)
+        const y=105+(end-105)*min(1,u/.86)
+        const slant=.055+.065*this.wind
+        const x=wrap(i*157+(near ? 39 : 0)+slant*y,w)
+        if (abs(x-w/2)<74 && y>350 && y<this.feet+44) continue
+        if (u<.86) {
+          const length=near ? 15+i%7 : 9+i%4
+          c.moveTo(x,y)
+          c.lineTo(x+length*slant,y+length)
+        } else if (near && !this.still) {
+          const splash=(u-.86)/.14
+          const r=3+splash*7,h=6*sin(PI*splash)
+          for (const side of [-1,1]) {
+            c.moveTo(x+side*r*.55,y-h*.55)
+            c.lineTo(x+side*r,y-h)
+          }
+        }
+      }
+      c.stroke()
     }
-    c.stroke()
   }
 
   private steps(region: Region, age: number) {
     const c = this.c, seed = region === 'meadows'
-    const u = age / (seed ? 2 : .53)
+    const u = age / (seed ? 2 : .63)
     if (u >= 1) return
     for (let i = 0; i < 3; i++) {
       const side = this.wind < 0 ? -1 : 1
-      const x = this.width/2 + side * (20 + u*(seed ? 46 + i*14 : i*9))
-      const y = 538 - u*(seed ? 30 + i*20 : 15) + 4*i
-      c.globalAlpha = this.strength * sin(PI*u) * (seed ? .92 : .29)
-      if (!seed) this.oval(x,y,4 + u*6,3 + u*4,'#e6b67a')
+      const x = this.width/2 + side * (20 + u*(seed ? 56 + i*17 : 12+i*11))
+      const y = this.feet - u*(seed ? 43 + i*24 : 22) + 4*i
+      c.globalAlpha = this.strength * sin(PI*u) * (seed ? .99 : .5)
+      if (!seed) {
+        this.oval(x,y,5+u*10,4+u*6,'#d59049')
+        this.oval(x-2,y-3,4+u*7,3+u*5,'#ffe2a0')
+      }
       else {
         c.save()
         c.translate(x,y)
         c.rotate(side * .42 + .43*sin(6*u + i))
-        this.oval(0,3,.65,3,'#c89a5d')
-        for (let k = -2; k <= 2; k++) this.oval(k,-1,.62,2,'#fffce8',k*.43)
+        this.oval(0,6,1.15,3,'#8d542e')
+        this.oval(0,2,.6,3,'#fff9ce')
+        for (let k = -2; k <= 2; k++) this.oval(k*1.9,-2,.86,3.5,'#fffef2',k*.43)
         c.restore()
       }
     }
   }
 
-  patch(region: Region, x: number, y: number, seed: number) {
+  patch(region: Region, x: number, y: number, seed: number, strength=1) {
     const c = this.c
     const center = x - this.width/2
     const canopy = region === 'japan' || region === 'amazon'
-    const closeShore = region === 'islands' && abs(center) < 55 && y > 535
-    const clear = closeShore ? fade((y-535)/8) : canopy ? fade((abs(center)-26)/20) : fade((abs(center)-57)/38)
-    const weight = clear * fade((y-310)/75) * fade((840-y)/100)
+    const closeShore = region === 'islands' && abs(center)<60 && y>this.feet-8
+    const clear = closeShore ? fade((y-this.feet+8)/12) : canopy ? fade((abs(center)-39)/25) : fade((abs(center)-57)/38)
+    const weight = strength * clear * fade((y-310)/75) * fade((805-y)/90)
     if (!weight || !this.strength) return
-    const scale = closeShore ? .69 : min(1.3,max(.56,1 + (y-540)/380))
+    const scale = closeShore ? 1 : min(1.28,max(canopy ? .96 : .72,1 + (y-540)/440))
     c.save()
-    c.translate(x + (canopy ? Math.sign(center)*15 : 0),y + (closeShore ? 9 : 0))
+    c.translate(x + (canopy ? Math.sign(center)*15 : 0),y + (closeShore ? 7 : 0))
     c.scale(scale,scale)
     c.globalAlpha = weight * this.strength
     const phase = wrap(seed,2*PI)
-    if (Number.isNaN(this.actor) && weight > .6 && x > 38 && x < this.width-38 && y > 445 && y < 700) this.actor = phase
+    if (Number.isNaN(this.actor) && weight > .55 && x > 48 && x < this.width-48 && y > 445 && y < 700) {
+      this.actor = phase
+    }
     switch (region) {
       case 'meadows': this.butterfly(phase,false); break
       case 'amazon': this.canopy(phase); break
@@ -246,14 +316,18 @@ export class WeatherArt {
 
   private butterfly(phase: number, tropical: boolean) {
     const c = this.c, t = this.t
-    c.translate(22 * sin(phase + t*.94),-14 - 7*sin(phase + t*1.8) - 2*cos(t*4))
+    c.translate(25*sin(phase+t*.94),-22-12*sin(phase+t*1.8)-3*cos(t*4))
     c.rotate(.45 * sin(t * 2 + phase))
-    c.scale(.66 + .28*sin(t*13 + phase),.8)
+    c.scale(1.13+.44*sin(t*12+phase),1.28)
+    c.strokeStyle=tropical ? '#173e66' : '#653559'
+    c.lineWidth=1.25
     for (let side = 0; side < 2; side++) {
       c.scale(-1,1)
-      c.fillStyle = tropical ? '#389eba' : phase < 3 ? '#e6a54e' : '#8d84cf'
+      c.fillStyle = tropical ? '#2bdeea' : phase < 3 ? '#ff9227' : '#9351ed'
+      c.stroke(this.wing)
       c.fill(this.wing)
-      this.oval(4,-2,1.6,2.8,tropical ? '#97fff3' : '#fff9ba',.85)
+      this.oval(4,-2,1.6,2.8,tropical ? '#baffff' : '#fff3ac',.85)
+      this.oval(4,2.1,1.2,1.2,'#fff6dc')
     }
     this.oval(0,0,.9,3.1,'#605557')
   }
@@ -266,87 +340,129 @@ export class WeatherArt {
     } else {
       const u = wrap(t * .81 + phase,1)
       c.globalAlpha *= fade(t - 2.6) * fade(7-t) * sin(PI*u)
-      this.oval(12,30*u*u,2,3.6,'#acf3f2')
-      this.oval(11.4,30*u*u-1,.75,1.3,'#fffdec')
+      this.oval(12,42*u*u,3.1,5.2,'#277599')
+      this.oval(12,42*u*u-1,2.6,4.6,'#8de5f8')
+      this.oval(11.2,42*u*u-2,1.05,1.7,'#fffdec')
     }
   }
 
   private blossom(phase: number) {
     const c = this.c
-    for (let i = 0; i < (this.spare ? 1 : 3); i++) {
-      const u = wrap(phase + this.t*.23 + i*.33,1)
+    for (let i = 0; i < (this.spare ? 4 : 6); i++) {
+      const u = wrap(phase + this.t*.24 + i*.382,1)
       c.save()
-      c.globalAlpha *= sin(PI*u)
-      c.translate(15*sin(phase + u*7) + this.wind*28*u, -13 + 64*u)
-      c.rotate(u*5 + phase)
-      c.fillStyle = i === 0 ? '#ffadc5' : '#ffe2ec'
+      c.globalAlpha *= fade(5*u)*fade(5-5*u)
+      c.translate(30*sin(phase + u*6 + i) + this.wind*48*u, -36 + 128*u)
+      c.rotate(u*5 + phase+i)
+      c.scale(1.43+.42*cos(12*u+i),1.67)
+      c.strokeStyle='#b94e70'
+      c.lineWidth=1
+      c.stroke(this.petal)
+      c.fillStyle = i%2 ? '#ff91ac' : '#ffdfed'
       c.fill(this.petal)
+      this.oval(-.45,.25,.55,2.1,'#fff8ed',.18)
       c.restore()
     }
   }
 
   private grass(phase: number) {
     const c = this.c
-    c.globalAlpha *= .72
-    for (let i = 0; i < (this.spare ? 5 : 10); i++) {
-      const x = i*4 - 17, y = 3*sin(i*1.7 + phase)
-      const tilt = 4*this.wind + 2.8*sin(phase + this.t*2.8 - x*.085)
-      const h = 8 + 4*sin(i*2 + phase)
-      c.fillStyle = i%3 ? '#e9c569' : '#ffe29a'
+    c.globalAlpha *= .86
+    const gust=sin(phase+this.t*2.15)
+    for (let i = 0; i < (this.spare ? 6 : 9); i++) {
+      const x = i*5 - 19+2*sin(i*1.9+phase), y = 4*sin(i*1.7 + phase)
+      const tilt = 6*this.wind + 4*gust + 2*sin(phase + this.t*3 - x*.06)
+      const h = 13 + 6*sin(i*2 + phase)
+      c.fillStyle = i%3 ? '#d69734' : '#9d6e27'
       c.beginPath()
-      c.moveTo(x-1.4,y)
+      c.moveTo(x-1.9,y)
       c.quadraticCurveTo(x-1,y-h*.72,x+tilt,y-h)
-      c.quadraticCurveTo(x+1,y-h*.35,x+1.4,y)
+      c.quadraticCurveTo(x+1,y-h*.35,x+1.9,y)
       c.fill()
+      if (i%3===1) this.oval(x+tilt,y-h,1.7,4.3,'#fff0a3',tilt*.09)
     }
   }
 
   private spindrift(phase: number, snow: boolean) {
     const c = this.c, t = this.t, u = wrap(.27*t + phase,1)
-    if (phase > (this.spare ? 1.4 : 2.6)) return
+    if (phase > (snow ? 4.2 : this.spare ? 2.1 : 2.65)) return
     c.scale(this.wind < 0 ? -1 : 1,1)
     c.globalAlpha *= sin(PI*u)
     if (!snow) {
-      this.oval(0,-7 + sin(t*4 + phase),27,1,'#fffac842')
-      this.oval(11,-11 + sin(t*3 + phase),18,1.4,'#fffada47')
+      this.oval(0,-7 + sin(t*4 + phase),34,1.5,'#fffac89c')
+      this.oval(11,-11 + sin(t*3 + phase),23,1.4,'#fffada80')
     }
-    c.translate(-30 + 53*u,-8*u)
-    if (!snow) {
-      c.translate(0,2)
-      c.fillStyle = '#b47c425e'
-      c.fill(this.ribbon)
-      c.translate(0,-2)
-    }
-    c.fillStyle = snow ? '#fffefa' : '#fff4cbe3'
+    c.translate(-35 + 70*u,-(snow ? 25 : 12)*u)
+    c.rotate(.09*sin(phase+u*PI))
+    c.scale(1.08,1.25)
+    c.translate(0,2)
+    c.fillStyle = snow ? '#617fb7ce' : '#ab542aab'
     c.fill(this.ribbon)
-    for (let i = 0; i < (this.spare ? 2 : 6); i++) {
-      this.oval(i*5 + 6,-10 + sin(t*4 + i*3)*3,1.3,.9,snow ? '#fffefa' : '#fdde91')
+    c.translate(0,-2)
+    c.fillStyle = snow ? '#fffefa' : '#fff1b0'
+    c.fill(this.ribbon)
+    if (!this.spare) {
+      c.save()
+      c.translate(-10,-8+sin(t*2+phase)*3)
+      c.scale(.61,.52)
+      c.fill(this.ribbon)
+      c.restore()
+    }
+    for (let i = 0; i < (this.spare ? 4 : 7); i++) {
+      const y=-10+sin(t*4+i*2.4+phase)*(snow ? 8 : 5)
+      if (snow) this.oval(i*5+6,y+1,2.3,1.6,'#658bc0a4')
+      this.oval(i*5+6,y,1.65,1.1,snow ? '#fffefa' : '#ce7f32')
     }
   }
 
   private beach(phase: number) {
     const c = this.c
-    this.wash(1,2,8,4,c.globalAlpha * .28)
-    c.fillStyle = '#ffe2c6'
+    this.wash(1,2,12,6,c.globalAlpha * .42)
+    c.save()
+    c.scale(1.42,1.42)
+    c.strokeStyle='#b66741'
+    c.lineWidth=1.3
+    c.stroke(this.shell)
+    c.fillStyle = '#ffebca'
     c.fill(this.shell)
-    this.oval(-1,-1,.8,2,'#efb18f',-.39)
-    this.oval(1,-1,.8,2,'#efb18f',.39)
+    for (let i=-1;i<=1;i++) this.oval(2*i,-1,.65,2.1,'#e68963',i*.53)
+    c.restore()
     const u = sin(phase + this.t*1.75)
-    this.oval(3,6 + 8*u,23,6,'#80eee854')
-    this.oval(2,1 + 8*u,19,1.4,'#fffdf8c9')
+    this.wash(1,5,30,8,c.globalAlpha*.27)
+    c.save()
+    c.translate(2,4+9*u)
+    c.strokeStyle='#fffdf8e0'
+    c.lineWidth=2.1
+    c.stroke(this.crest)
+    this.oval(22,1,3,1.6,'#fffdf8ce')
+    this.oval(27,3,1.5,1,'#fffdf8ce')
+    c.restore()
     const run = this.t % 12 - .55
-    if (this.still || run < 0 || run >= 3.6 || phase !== this.actor) return
-    c.globalAlpha *= fade(run*2) * fade(3.6-run)
-    c.translate(-22 + 40 * fade((run-.7)/2.1),-8 + sin(run*22))
+    if (this.still || run < 0 || run >= 4.7 || phase !== this.actor) return
+    c.globalAlpha *= fade(run*2) * fade((4.7-run)*2)
+    const scuttle=fade((run-.35)/1.1)-.67*fade((run-2.7)/1.25)
+    c.translate(-19 + 36*scuttle,-6 + sin(run*22))
+    c.scale(1.55,1.55)
+    this.wash(0,3,11,3,c.globalAlpha*.58)
     for (let i = -1; i <= 1; i += 2) {
-      this.oval(6*i,1,3,1,'#bd6249',i*.55)
-      this.oval(7*i,-4,2.6,2.2,'#f8865b')
+      for (let j=0;j<3;j++) this.oval((7-j)*i,j+1,2.6,.86,'#b33626',i*(.5+.28*sin(run*22+j)))
+      c.save()
+      c.translate(6*i,-1)
+      c.rotate(i*(.74+.38*sin(6*run+i)))
+      c.fillStyle='#e74e2e'
+      c.fill(this.claw)
+      c.restore()
     }
-    this.oval(0,-1,6,3.8,'#de6348')
-    this.oval(-1,-3,3,1.2,'#ffa578')
+    this.oval(0,0,6.6,4.4,'#ba4029')
+    this.oval(0,-1,6.3,4,'#ff6841')
+    this.oval(-1,-3,3,1.2,'#ffa970')
+    for (const i of [-1,1]) {
+      this.oval(i*2.8,-4,1.6,1.9,'#fff4da')
+      this.oval(i*2.8+.4,-4,.84,1.12,'#412631')
+    }
   }
 
-  pine(root: Point, tip: Point, cone: Point, floor: Point, scale: number, spin: number, lift: number, alpha: number) {
+  pine(root: Point, tip: Point, cone: Point, floor: Point, scale: number, spin: number, lift: number, alpha: number, impact:number) {
     const c = this.c, opacity = this.strength * alpha
     const dx = tip.x-root.x, dy = tip.y-root.y
     c.save()
@@ -361,11 +477,24 @@ export class WeatherArt {
     c.restore()
     const height = min(1,lift/.34)
     this.wash(floor.x+1.6*scale,floor.y,scale*(11+5*height),scale*5,opacity*(.68-.48*height))
+    if (impact>0 && impact<1) {
+      c.save()
+      c.globalAlpha=opacity*sin(PI*impact)
+      for (let i=-2;i<=2;i++) {
+        const x=floor.x+i*(3+9*impact)*scale
+        const y=floor.y-sin(PI*impact)*(13-3*abs(i))*scale
+        this.oval(x,y,3.2*scale,1.4*scale,i%2 ? '#ffce6a' : '#487d3e',i+spin)
+      }
+      c.restore()
+    }
     c.save()
     c.globalAlpha = opacity
-    c.translate(cone.x,cone.y)
+    c.translate(cone.x,cone.y-2*scale)
     c.rotate(spin)
-    c.scale(scale,scale)
+    c.scale(scale*1.32,scale*1.32)
+    c.strokeStyle='#ffdf91'
+    c.lineWidth=1
+    c.stroke(this.cone)
     this.oval(0,-7,1.1,3.4,'#67402f',.24)
     c.fillStyle = '#713e2b'
     c.fill(this.cone)
@@ -389,8 +518,8 @@ export class WeatherArt {
     c.translate(sea.x+11,sea.y+2*swell)
     c.scale(scale*.95,abs(scale)*(.69+.06*swell))
     c.rotate(-bank*.5)
-    this.wash(-2,1,29,11,shadow*.43)
-    c.globalAlpha = shadow*(this.spare ? .27 : .11)
+    this.wash(-2,1,32,13,shadow*.54)
+    c.globalAlpha = shadow*(this.spare ? .33 : .15)
     c.fillStyle = '#112f54'
     c.fill(this.span)
     c.fill(this.plumage)
@@ -411,6 +540,9 @@ export class WeatherArt {
     c.rotate(.11*sin(6*u)-.48*bank)
     c.fillStyle = '#29394c'
     c.fill(this.span)
+    for (const s of [-1,1]) {
+      for (let i=0;i<3;i++) this.oval(s*(40+i*3),-s*(24+i*.85),5.6,.95,'#91a3b6',-.35)
+    }
     c.fillStyle = '#c3d5da'
     c.beginPath()
     c.moveTo(-4,-3)
@@ -432,7 +564,7 @@ export class WeatherArt {
     c.fillStyle = '#fff9ea'
     c.fill(this.plumage)
     this.oval(2,3,8.5,2.3,'#cad7d9',-.06)
-    this.oval(13,-1.6,1.2,1.2,'#273647')
+    this.oval(13,-1.6,1.55,1.55,'#273647')
     this.oval(19.6,-.3,4.5,1.6,'#ffc478',.12)
     this.oval(23,1,1,1.7,'#e99860',-.2)
     c.restore()
@@ -440,25 +572,44 @@ export class WeatherArt {
 
   private swells(phase: number) {
     const c = this.c, t = this.t
+    c.save()
     c.globalAlpha *= .49 + .34 * cos(phase * 3 + t)
     const swell = .5 + .5*sin(phase + t*1.8)
-    this.oval(0,5*swell,8 + 10*swell,1.3,'#fffcceaa',-.08)
-    this.oval(10,5*swell+5,6,1,'#fffdda9c',-.08)
+    c.translate(0,6*swell)
+    c.scale(.55+.53*swell,1)
+    c.strokeStyle='#b7edff9c'
+    c.lineWidth=1.75
+    c.stroke(this.crest)
+    this.oval(10,4,7,1.1,'#fffee2b5',-.08)
+    c.restore()
     const u = t % 12
-    if (this.still || this.passing || phase !== this.actor || u < 1 || u > 2.55) return
-    c.translate(38*min(1,u-1) - 19,0)
-    if (u < 2) {
-      c.translate(0,-23*sin(PI*(u-1)))
-      c.rotate(-cos(PI*(u-1)))
-      c.fillStyle = '#8bdece'
+    if (this.still || this.passing || phase !== this.actor || u < .65 || u > 3.3) return
+    const leap=fade((u-1)/1.35)
+    c.translate(62*leap-31,0)
+    const impact=u-2.35
+    if (impact<0) {
+      this.wash(0,3,18,5,c.globalAlpha*.52)
+      c.globalAlpha*=fade((u-.65)*3)*fade(-impact*6)
+      c.translate(0,-38*sin(PI*leap))
+      c.rotate(-.92*cos(PI*leap))
+      c.scale(1.55,1.55)
+      c.strokeStyle='#163e64'
+      c.lineWidth=1.2
+      c.stroke(this.fish)
+      c.fillStyle = '#ffcd68'
       c.fill(this.fish)
-      this.oval(1,-1,6,1.7,'#489cac')
-      this.oval(5,-1,1,1,'#3a6371')
+      this.oval(.5,-1.5,5,1.7,'#f07849',-.06)
+      this.oval(-1,1.2,2.7,1,'#fff1b1',-.5)
+      this.oval(5,-1,1.1,1.1,'#233f53')
+      for (let i=1;i<=3;i++) this.oval(-12-3*i,2*i,1.1,1.5,'#b7f6ff')
     } else {
-      c.globalAlpha *= fade((2.55-u)*2)
-      this.oval(0,0,4 + (u-2)*23,2,'#fffefaac')
-      this.oval(-3,-6,1.4,2,'#c7f9f5')
-      this.oval(5,-4,1.4,2,'#c7f9f5')
+      c.globalAlpha*=fade(1-impact)
+      c.strokeStyle='#ddfbff'
+      c.lineWidth=2.1
+      c.beginPath()
+      c.ellipse(0,0,6+impact*24,2+impact*8,0,0,PI*2)
+      c.stroke()
+      for(let i=-2;i<=2;i++) this.oval(13*i*impact,-(23-5*abs(i))*sin(PI*impact),1.8,3,'#c7f9ff',i*.4)
     }
   }
 }
