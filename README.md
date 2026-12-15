@@ -22,7 +22,8 @@ across the ground ahead for fine control or near the mouse for a wider turn.
 On desktop, press
 **Space** to swing the camera behind the mouse and see the path ahead.
 This works while moving or stopped and does not turn on automatic follow.
-You start near Ioannina in northwestern Greece, looking north. Tap Peleș
+The in-game globe briefly fills the loading screen, then zooms into
+northwestern Greece near Ioannina, looking north. Tap Peleș
 Castle ahead on the right or walk up to it to light its windows.
 Look for its square clock tower, dark timber balconies and octagonal turret.
 Use the globe button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
@@ -91,7 +92,8 @@ ray in the Indian Ocean or watch a humpback lift its flukes in the South Pacific
 In New Zealand, find a brown kiwi on the North Island, then cross Cook Strait
 to walk the Southern Alps. Look for silver tree ferns on both islands.
 
-The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
+The northern lights ripple behind the Arctic skyline at every zoom.
+Antarctic snow, Sahara sand, Amazon showers, savanna dust,
 Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
 blossoms follow your location. Watch a tropical shower give way to blue
 butterflies, a crab raise its claws by the surf or a fish leave a widening
@@ -177,9 +179,9 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm test` runs the fast simulation, asset and audio tests.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
-- `npm run test:mobile` is the default browser regression: 37 representative
+- `npm run test:mobile` is the default browser regression: 39 representative
   cases covering touch, desktop, settings, three phone widths and 18 encounters.
-- `npm run test:full` runs all 73 browser cases, including the `@extended`
+- `npm run test:full` runs all 75 browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
   passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.
@@ -226,5 +228,6 @@ illustrative; small islands, disputed areas and shorelines are simplified.
 
 The game reads the packaged data locally, with no live map requests.
 The Arctic ice cap and regional biome shading are illustrative, not seasonal data.
-The opening in Greece loads first; extra foliage, wildlife, then the remaining landmarks
-load progressively. The overview draws a coarser terrain mesh.
+The opening waits for the first view's scenery and textures. Distant models
+load in the background. Reduced motion skips the opening zoom. The overview
+draws a coarser terrain mesh.

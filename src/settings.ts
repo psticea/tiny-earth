@@ -1,13 +1,17 @@
 import type { Mouse } from './world.ts'
+import { onLanguageChange, t } from './language.ts'
 
 export const zooms={wide:.76,normal:1,close:1.4,detail:1.8}
 
 export function settings(selectMouse:(mouse:Mouse)=>void) {
   const button = document.querySelector<HTMLButtonElement>('#settings')!
   const panel = document.querySelector<HTMLElement>('#options')!
+  const label=()=>button.setAttribute('aria-label',t(panel.hidden ? 'settings' : 'closeSettings'))
+  onLanguageChange(label)
   function show(open: boolean) {
     panel.hidden = !open
     button.setAttribute('aria-expanded', String(open))
+    label()
     if (!open) document.querySelector<HTMLElement>('#app-help')!.textContent=''
   }
   button.hidden = false

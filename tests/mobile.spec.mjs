@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { PerspectiveCamera, Quaternion, Raycaster, Sphere, Vector2, Vector3 } from 'three'
+import sharp from 'sharp'
 import { frameCamera } from '../src/camera.ts'
 import { earth } from '../src/world.ts'
 import { capture } from './capture.mjs'
@@ -273,6 +274,33 @@ for (const [region,gesture,delay] of [
     expect((await frame()).moving).toBe(false)
   })
 }
+
+test('Arctic lights stay behind the land at Close and Detail',async ({page})=>{
+  await page.setViewportSize({width:393,height:852})
+  await page.emulateMedia({reducedMotion:'reduce'})
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=arctic')
+  const menu=page.locator('#settings')
+  const weather=page.locator('main > canvas').nth(1)
+  await expect(menu).toBeVisible({timeout:15000})
+  for(let i=0;i<8;i++) await page.clock.fastForward(100)
+  for(const level of ['close','detail']) {
+    await menu.tap()
+    await page.locator(`#zoom-${level}`).tap()
+    await menu.tap()
+    await page.clock.fastForward(150)
+    const on=await page.screenshot()
+    await weather.evaluate(c=>c.style.visibility='hidden')
+    const off=await page.screenshot()
+    await weather.evaluate(c=>c.style.visibility='')
+    const [lit,plain]=await Promise.all([on,off].map(image=>sharp(image).removeAlpha().raw().toBuffer()))
+    const row=393*3
+    expect(lit.subarray(64*row,100*row).equals(plain.subarray(64*row,100*row))).toBe(false)
+    const land=(level==='close' ? 202 : 164)*row
+    expect(lit.subarray(land).equals(plain.subarray(land))).toBe(true)
+  }
+})
 
 test('switching mice keeps the journey and enables a separate set of greetings',async ({page})=>{
   await page.setViewportSize({width:393,height:852})
@@ -551,7 +579,8 @@ test('switching languages updates settings and visible geography without moving 
   await menu.tap()
   await page.getByRole('button',{name:'Română'}).tap()
   await expect(page.locator('html')).toHaveAttribute('lang','ro')
-  await expect(menu).toHaveAccessibleName('Setări')
+  await expect(menu).toHaveAccessibleName('Închide setările')
+  await expect(page.locator('.layers')).toHaveAccessibleName('Hartă')
   await expect(page.locator('#cycle')).toHaveText('Zi și noapte')
   await expect(page.locator('#zoom-detail')).toHaveText('Detaliu')
   await page.getByRole('button',{name:'Aproape'}).tap()
@@ -560,6 +589,7 @@ test('switching languages updates settings and visible geography without moving 
   await page.evaluate(()=>document.fonts.ready)
   await capture(page,'ro-settings')
   await menu.tap()
+  await expect(menu).toHaveAccessibleName('Setări')
   await expect(page.locator('#place')).toHaveText('Grecia')
   await page.locator('#globe').tap()
   await expect(page.locator('#map .continent:visible').filter({hasText:'Europa'})).toBeVisible()

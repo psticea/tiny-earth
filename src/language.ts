@@ -4,6 +4,8 @@ const messages = {
   bow: ['Bow','Fundiță'],
   stripes: ['Stripes','Dungi'],
   settings: ['Settings','Setări'],
+  closeSettings: ['Close settings','Închide setările'],
+  map: ['Map','Hartă'],
   options: ['World settings','Setări pentru glob și explorare'],
   overview: ['Globe overview','Vezi globul'],
   play: [
@@ -69,12 +71,12 @@ export function setupLanguage() {
     document.documentElement.lang=language
     for (const button of buttons) button.setAttribute('aria-pressed',String(button.lang===language))
     for (const [selector,id] of [
-      ['canvas','play'],['#globe','overview'],['#language','language'],['#options','options'],['#settings','settings'],
+      ['canvas','play'],['#globe','overview'],['#language','language'],['#options','options'],
       ['#globe-borders','globeBorders'],['#explore-borders','exploreBorders'],
       ['#globe-names','globeNames'],['#explore-names','exploreNames'],
     ] as const) document.querySelector(selector)!.setAttribute('aria-label',t(id))
     for (const [selector,id] of [
-      ['#cycle','cycle'],['#globe-heading','globe'],['#explore-heading','explore'],
+      ['#cycle span','cycle'],['#map-heading','map'],['#globe-heading','globe'],['#explore-heading','explore'],
       ['#mouse-heading','mice'],['#mice [value=mouse] span','bow'],['#mice [value=stripes] span','stripes'],
       ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],['#zoom-detail','detail'],
       ['#borders-heading','borders'],['#names-heading','names'],['#install span','install'],

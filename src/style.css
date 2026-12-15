@@ -35,6 +35,31 @@ main {
     linear-gradient(155deg,#ffffff52,transparent 40%),
     linear-gradient(#72bfdf, #b9e2ed 19%, #ffebc4 42%, #fff6e0);
 }
+#opening {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: inherit;
+  pointer-events: none;
+}
+#opening img {
+  width: min(100%, 100dvh, 900px);
+  height: auto;
+  transform-origin: 50% 29%;
+}
+main[inert] > :not(#opening) { visibility: hidden; }
+main:not([inert]) #opening { opacity: 0; visibility: hidden; }
+@media (prefers-reduced-motion: no-preference) {
+  main:not([inert]) #opening {
+    transition: opacity .23s .15s ease-out, visibility 0s .38s;
+  }
+  main:not([inert]) #opening img {
+    transform: scale(3.2);
+    transition: transform .38s cubic-bezier(.42,0,.5,1);
+  }
+}
 #night {
   position: absolute;
   inset: 0;
@@ -46,6 +71,7 @@ main {
     linear-gradient(#17284f, #495b94 28%, #cf96a4 43%, #273f68 76%);
 }
 canvas { position: relative; display: block; width: 100%; height: 100%; touch-action: none; }
+main.polar-sky > canvas:first-of-type { z-index: 1; }
 button, #pin, .stick, output { z-index: 2; }
 main > button {
   position: absolute;
@@ -66,13 +92,15 @@ button:active { transform: scale(.94); }
 button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
 #settings, #options { left: max(14px, env(safe-area-inset-left)); right: auto; }
 #settings[aria-expanded=true] { background: #26667a; color: #fff7e4; }
+#settings[aria-expanded=true] g, #settings[aria-expanded=false] svg > path { display: none; }
 #options {
   position: absolute;
   z-index: 4;
   top: calc(max(16px, env(safe-area-inset-top)) + 54px);
   max-height: calc(100% - max(16px, env(safe-area-inset-top)) - 64px - env(safe-area-inset-bottom));
   overflow-y: auto;
-  width: min(286px, 100% - 28px);
+  width: min(300px, 100% - 28px);
+  overscroll-behavior: contain;
   border-radius: 21px;
   padding: 9px 16px;
   font-size: 1rem;
@@ -101,10 +129,14 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   padding: 10px 0 3px;
   border-top: 1px solid #d6cdb6;
 }
-#mice { margin-bottom: 6px; }
+#mice { margin-bottom: 8px; }
 #options #mice button { min-height: 56px; gap: 6px; font-size: .9375rem; }
 #mice img { background: #fff6de; border-radius: 50%; object-fit: contain; }
 #explore-zoom { font-size: .875rem; margin-bottom: 12px; gap: 2px; }
+#options #cycle { margin-bottom: 6px; }
+#options > [role=switch] { gap: 9px; text-align: left; }
+#options > [role=switch] span { flex: 1; }
+#options > [role=switch] svg { color: #227466; }
 #options #explore-zoom button { width: auto; flex: 1 0 auto; min-width: 44px; }
 .choices {
   display: flex;
@@ -124,12 +156,14 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
 #options [role=switch]::after {
   content: '';
   width: 40px;
+  flex: none;
   height: 24px;
   border-radius: 14px;
-  background: radial-gradient(circle at 12px 50%, white 8px, transparent 9px), #75888a;
+  background: radial-gradient(circle at 12px 50%, white 8px, transparent 9px), #708285;
 }
 #options button[aria-checked=true]::after {
-  background: radial-gradient(circle at 28px 50%, white 8px, transparent 9px), #227466;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12'%3E%3Cpath d='m1.5 6 3 3 6-6' fill='none' stroke='white' stroke-linecap='round' stroke-linejoin='round' stroke-width='2'/%3E%3C/svg%3E") 5px center / 12px no-repeat,
+    radial-gradient(circle at 28px 50%, white 8px, transparent 9px), #227466;
 }
 .layers {
   display: grid;
@@ -139,7 +173,8 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   padding-top: 12px;
   border-top: 1px solid #d6cdb6;
 }
-.layers span:nth-child(-n+3) { text-align: center; font-size: .875rem; }
+.layers #map-heading { font-weight: 900; }
+#globe-heading, #explore-heading { text-align: center; font-size: .875rem; color: #38655f; }
 :lang(ro) .layers { grid-template-columns: 1fr 23% 31%; }
 #options .layers button { justify-content: center; }
 .app-actions {
@@ -160,7 +195,7 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   color: #14594f;
   font-size: .9375rem;
 }
-.app-actions svg {
+.app-actions svg, #options > button svg {
   width: 20px;
   flex: none;
   fill: none;

@@ -191,7 +191,7 @@ export function sound(button: HTMLButtonElement) {
 
   function label() {
     button.setAttribute('aria-checked', String(!muted && !button.disabled))
-    button.textContent = t(button.disabled ? 'unavailable' : 'sound')
+    button.querySelector('span')!.textContent = t(button.disabled ? 'unavailable' : 'sound')
   }
   function unavailable() {
     muted = button.disabled = true

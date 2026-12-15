@@ -7,7 +7,7 @@ const wrap = (n: number, length: number) => n - Math.floor(n / length) * length
 const fade = (n: number) => min(1,max(0,n))
 type Point = { x: number, y: number }
 const tints = {
-  arctic:'#948ed9', antarctica:'#a0cbe7', sahara:'#ffb059', amazon:'#60aab4',
+  antarctica:'#a0cbe7', sahara:'#ffb059', amazon:'#60aab4',
   savanna:'#ffca69', himalayas:'#b5b5da', islands:'#57d7cb', ocean:'#91dce3',
   meadows:'#ffe3ad', japan:'#ffc0ce', taiga:'#9dc7b6', southern:'#a0d7f1', other:'#ffecc6',
 }
@@ -45,11 +45,12 @@ export class WeatherArt {
   private readonly shadow: CanvasGradient
   private readonly polarSky: CanvasGradient
   private readonly curtain: CanvasGradient
+  private readonly violet: CanvasGradient
   private readonly rainSky: CanvasGradient
 
   constructor(c: CanvasRenderingContext2D) {
     this.c = c
-    for (const region of Object.keys(tints) as Region[]) {
+    for (const region of Object.keys(tints) as (keyof typeof tints)[]) {
       const tint = c.createLinearGradient(0,120,0,438)
       tint.addColorStop(0,tints[region] + '00')
       tint.addColorStop(.65,tints[region])
@@ -63,16 +64,23 @@ export class WeatherArt {
     this.shadow = c.createRadialGradient(0,0,0,0,0,1)
     this.shadow.addColorStop(0,'#253a58')
     this.shadow.addColorStop(1,'#253a5800')
-    this.polarSky = c.createLinearGradient(0,0,0,300)
-    this.polarSky.addColorStop(0,'#726fbd')
-    this.polarSky.addColorStop(.6,'#9b9bde')
-    this.polarSky.addColorStop(1,'#b7cef000')
-    this.curtain = c.createLinearGradient(0,-95,0,22)
-    this.curtain.addColorStop(0,'#b98ef400')
-    this.curtain.addColorStop(.49,'#cfaaff77')
-    this.curtain.addColorStop(.72,'#8effcdad')
-    this.curtain.addColorStop(.81,'#caffdd')
-    this.curtain.addColorStop(1,'#90e9d500')
+    this.polarSky = c.createLinearGradient(0,0,0,1.24)
+    this.polarSky.addColorStop(0,'#223969')
+    this.polarSky.addColorStop(.44,'#4168a0')
+    this.polarSky.addColorStop(.78,'#938fd0')
+    this.polarSky.addColorStop(1,'#efcce100')
+    this.curtain = c.createLinearGradient(0,-1,0,.12)
+    this.curtain.addColorStop(0,'#80fff000')
+    this.curtain.addColorStop(.48,'#55efcd41')
+    this.curtain.addColorStop(.78,'#69ffc998')
+    this.curtain.addColorStop(.89,'#bcffcf')
+    this.curtain.addColorStop(.94,'#7effd56b')
+    this.curtain.addColorStop(1,'#86e8ee00')
+    this.violet = c.createLinearGradient(0,-1,0,.1)
+    this.violet.addColorStop(0,'#b295ff00')
+    this.violet.addColorStop(.65,'#c693ff77')
+    this.violet.addColorStop(.89,'#f5caffdf')
+    this.violet.addColorStop(1,'#e899ff00')
     this.rainSky=c.createLinearGradient(0,0,0,520)
     this.rainSky.addColorStop(0,'#315879')
     this.rainSky.addColorStop(.53,'#54839baf')
@@ -112,7 +120,7 @@ export class WeatherArt {
     c.restore()
   }
 
-  air(region: Region, state: WeatherState, opacity: number, elapsed: number, drift: number, stepAge: number, feet: number, passing:boolean) {
+  air(region: keyof typeof tints, state: WeatherState, opacity: number, elapsed: number, drift: number, stepAge: number, feet: number, passing:boolean) {
     const c = this.c, w = this.width
     const time=state.reduced ? 1.7 : elapsed
     if (time < this.t || time % 12 < .55) this.actor = NaN
@@ -127,7 +135,6 @@ export class WeatherArt {
     c.globalAlpha = opacity * .18
     c.fillStyle = this.haze[region]!
     c.fillRect(0,120,w,318)
-    if (region === 'arctic') this.aurora()
     if (region === 'amazon' && this.rain) {
       c.globalAlpha=opacity*this.rain*.57
       c.fillStyle=this.rainSky
@@ -156,31 +163,35 @@ export class WeatherArt {
     if (!state.reduced && (region === 'meadows' || region === 'savanna')) this.steps(region,stepAge)
   }
 
-  private aurora() {
-    const c = this.c, t = this.t
-    c.globalAlpha = this.strength * .96
-    c.fillStyle = this.polarSky
-    c.fillRect(0,0,this.width,300)
-    c.fillStyle = this.curtain
-    const stride = max(this.spare ? 3 : 2, Math.ceil(this.width / 200))
-    for (let x = 0; x < this.width; x += stride) {
-      const u = x / this.width
-      const wave = sin(8*u + .42*t) + .28*sin(17*u - .63*t)
-      const y = 151 + 29*wave - 35*u
-      const fold = .5+.5*cos(13*u-.37*t)
-      const length = .79+.5*fold+.1*sin(129*u+t)
-      c.globalAlpha = this.strength * (.6+.3*fold)
-      c.save()
-      c.translate(x,y)
-      c.scale(1,length)
-      c.fillRect(0,-95,stride+.2,117)
-      c.restore()
-      c.globalAlpha=this.strength*(.23+.17*(1-fold))
-      c.save()
-      c.translate(x,178+19*sin(10*u-.32*t)+24*u)
-      c.fillRect(0,-65,stride+.2,87)
-      c.restore()
+  aurora(sky:number,state:WeatherState,opacity:number,quiet:number,elapsed:number) {
+    const c=this.c, t=state.reduced ? 1.7 : elapsed
+    const stride=Math.ceil(this.width/(state.lowPower ? 180 : 420))
+    c.save()
+    c.scale(1,sky)
+    c.globalAlpha=opacity*(.91-.68*state.night)
+    c.fillStyle=this.polarSky
+    c.fillRect(0,0,this.width,1.24)
+    // A fine, bright lower edge with longer, translucent rays above it.
+    c.globalCompositeOperation='screen'
+    for (const far of [true,false]) {
+      c.fillStyle=far ? this.violet : this.curtain
+      for (let x=0;x<this.width;x+=stride) {
+        const u=(x-this.width/2)/min(this.width,740)
+        const phase=far ? 8*u-.22*t+1.6 : 6*u+.24*t
+        const fold=sin(phase+.62*sin(phase*2.2-.31*t))
+        const y=(far ? .48 : .62)+.14*fold+.045*sin(19*u+.36*t)
+        const veil=.5+.5*cos(phase*1.3+.27*t)
+        const ray=.5+.5*sin(189*u+4*sin(42*u+.54*t)+.52*t)
+        const length=.28+.22*veil+.12*ray
+        c.globalAlpha=opacity*quiet*(far ? .5 : .86)*(.56+.3*veil+.14*ray)
+        c.save()
+        c.translate(x,y)
+        c.scale(1,length)
+        c.fillRect(0,-1,stride,1.12)
+        c.restore()
+      }
     }
+    c.restore()
   }
 
   private flurries(drift: number) {

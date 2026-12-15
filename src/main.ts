@@ -2,7 +2,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unzlibSync } from 'fflate'
 import { Journey, frame, jump, normal } from './travel.ts'
-import { animals, earth, encounterId, encounters, homes, landmarks, type Encounter, type ModelName } from './world.ts'
+import { earth, encounterId, encounters, homes, landmarks, type Encounter, type ModelName } from './world.ts'
 import { controls } from './input.ts'
 import { surface } from './surface.ts'
 import { rig } from './mouse.ts'
@@ -19,6 +19,7 @@ import { closeDetail } from './close-detail.ts'
 import { discoveryReaction, santaReaction } from './discoveries.ts'
 import { placeReaction } from './places.ts'
 
+const host = document.querySelector('main')!
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
 const pin = document.querySelector<HTMLElement>('#pin')!
@@ -138,6 +139,7 @@ async function startGame() {
         dressMouse(model,name)
       }
       inspect(renderer, scene, camera, model)
+      host.inert=false
       return
     }
   }
@@ -151,7 +153,6 @@ async function startGame() {
   const options=settings(animate.select)
   exploreZoom=options.exploreZoom()
   const illuminate=daylight(ground.solar.value,sun,sky)
-  let weather: ReturnType<typeof import('./atmosphere.ts').atmosphere> | undefined
   world.add(ground.mesh)
   scene.add(player)
   close.apply('oak',oak)
@@ -163,7 +164,6 @@ async function startGame() {
     close.apply(site.name,model)
     props.addEncounter(site,model,react)
   }
-  let detail: ReturnType<typeof import('./understory.ts').addUnderstory> | undefined
   function approach(site: Encounter) {
     const offset = 'clearance' in site ? Math.max(1.12,site.clearance+.58) : Math.max(1.02,site.height*2.15)
     const ocean='immersion' in site
@@ -216,7 +216,7 @@ async function startGame() {
     }
     if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
   }
-  const position = new T.Vector3()
+  const position = up.clone().applyQuaternion(pose)
   let reactionAge=Infinity
   const ray = new T.Raycaster()
   function groundHit(x:number,y:number) {
@@ -295,7 +295,7 @@ async function startGame() {
     reactionAge=0
   }
   const updateControls = controls(canvas,button,journey,{
-    mode: () => canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
+    mode: () => host.inert ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
     toggle, rotate, select:choose, explore, recenter,
     hit:(x,y) => animate.hit(camera,canvas,x,y) ? 'mouse' : props.hit(camera,canvas,x,y),
     stepZoom:options.stepZoom,
@@ -309,11 +309,11 @@ async function startGame() {
     },
   })
   let previous = 0
-  let height = 0
+  let height = ground.sample(position).elevation
   let time = 0
   let sampleTime=0, samples=0
   document.addEventListener('visibilitychange', () => { previous = 0 })
-  renderer.setAnimationLoop(now => {
+  function render(now:number) {
     if (document.hidden) return
     const dt = previous ? (now - previous) / 1000 : 0
     previous = now
@@ -366,7 +366,7 @@ async function startGame() {
     props.contact.position.y = radius + here.elevation + .009
     const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
     props.update(dt,time,camera,eye,t,position,wind,reduced.matches)
-    detail?.(position,time,t>.35,reduced.matches||lowPower)
+    detail(position,time,t>.35,reduced.matches||lowPower)
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
@@ -374,7 +374,7 @@ async function startGame() {
     const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,
       active:reactionAge<2.2,gesturing:!!animate.gestures.current,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
-    const moment=weather?.(state)
+    const moment=weather(state)
     if (import.meta.env.DEV && check !== null) {
       const bounds = new T.Box3()
       player.traverseVisible(mesh=>{
@@ -395,28 +395,43 @@ async function startGame() {
         elevation:here.elevation, targets,region,night,moment,lowPower,
       })
     }
-  })
+  }
 
-  // Let the Greek opening paint before loading distant encounters.
-  await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  const {atmosphere}=await import('./atmosphere.ts')
-  weather=atmosphere(document.querySelector('main')!,{world,camera,ground,sites:props.sites})
-  await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','fern'] as const).map(async family => {
+  const foliage=Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','fern'] as const).map(async family => {
     const tree=await load(family)
     close.apply(family,tree)
     props.addScenery(family,tree)
   }))
   const [{animalReaction},{wildlifeReaction},{landmarkReaction},{addUnderstory},bed,
     {forestReaction},{oceanReaction},{kiwiReaction},
-    {northernReaction},{plainsSeaReaction}] = await Promise.all([
+    {northernReaction},{plainsSeaReaction},{atmosphere}] = await Promise.all([
     import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./understory.ts'),load('understory'),
     import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./kiwi.ts'),
-    import('./northern-animals.ts'),import('./giraffe-otter.ts'),
+    import('./northern-animals.ts'),import('./giraffe-otter.ts'),import('./atmosphere.ts'),
+    foliage,ground.loadMaterials(),
   ])
-  detail=addUnderstory(world,ground,bed)
-  // Limit simultaneous decodes and reuse the same mesh data for each pair.
-  const queue=[...new Set(animals.map(site=>site.name)),...landmarks.filter(site=>!props.sites.has(site)).map(site=>site.name),...homes.map(site=>site.name)]
-  async function populateNext() {
+  const weather=atmosphere(host,{world,camera,ground,sites:props.sites})
+  const detail=addUnderstory(world,ground,bed)
+  // Prioritize the first view, including silhouettes that rise above the horizon.
+  resize()
+  aim(0,height)
+  const frustum=new T.Frustum().setFromProjectionMatrix(
+    new T.Matrix4().multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse))
+  const horizon=Math.acos(radius/camera.position.length())
+  const opening=new Set<ModelName>()
+  const distant=new Set<ModelName>()
+  for (const site of [...encounters,...homes]) {
+    if (!('city' in site) && props.sites.has(site)) continue
+    const center=normal(site.lat,site.lon)
+    const base=radius+ground.sample(center).elevation
+    center.multiplyScalar(base).applyQuaternion(world.quaternion)
+    const size='height' in site ? site.height : 'city' in site ? site.scale : site.rise
+    const limit=horizon+Math.acos(radius/(base+size))+.04
+    if (center.angleTo(camera.position)<=limit && frustum.intersectsSphere(new T.Sphere(center,size*2))) opening.add(site.name)
+    else distant.add(site.name)
+  }
+  for (const name of opening) distant.delete(name)
+  async function populateNext(queue:ModelName[]) {
     for (let name=queue.shift();name;name=queue.shift()) {
       const source=await load(name)
       const home=homes.find(site=>site.name===name)
@@ -451,7 +466,15 @@ async function startGame() {
       }
     }
   }
-  await Promise.all([populateNext(),populateNext(),populateNext(),ground.loadMaterials()])
+  async function populateAll(names:Set<ModelName>) {
+    const queue=[...names]
+    await Promise.all([populateNext(queue),populateNext(queue),populateNext(queue)])
+  }
+  await populateAll(opening)
+  render(0)
+  host.inert=false
+  renderer.setAnimationLoop(render)
+  await populateAll(distant)
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline installation unavailable',error))
   }
@@ -461,6 +484,7 @@ setupLanguage()
 appActions()
 startGame().catch(error => {
   console.error(error)
+  host.inert=false
   const output = document.querySelector('output')!
   output.hidden = false
   output.value = t(canvas.getContext('webgl2') ? 'loadError' : 'webgl')

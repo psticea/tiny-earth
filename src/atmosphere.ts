@@ -5,6 +5,7 @@ import { regionAt, type Region } from './regions.ts'
 import { regionalVisitors } from './regional-visitors.ts'
 import { WeatherArt } from './weather-art.ts'
 import { momentArt, QuietMoments } from './quiet-moments.ts'
+import { skyHeight } from './camera.ts'
 
 export { regionAt }
 export type WeatherState = {
@@ -143,7 +144,10 @@ export function atmosphere(host: HTMLElement, view?: View) {
   return (state: WeatherState) => {
     if (state.wide) {
       moments.update(state,region,time,false)
-      if (!hidden) ctx.clearRect(0,0,art.width,844)
+      if (!hidden) {
+        ctx.clearRect(0,0,art.width,844)
+        host.classList.remove('polar-sky')
+      }
       hidden = true
       opacity = 0
       stepAge = 10
@@ -190,11 +194,17 @@ export function atmosphere(host: HTMLElement, view?: View) {
     active = state.active
     reduced = state.reduced
     ctx.clearRect(0,0,art.width,844)
+    // Let the opaque globe and every silhouette occlude the polar sky.
+    host.classList.toggle('polar-sky',region==='arctic')
+    if (region==='arctic') {
+      art.aurora(view ? 844*skyHeight(view.camera) : 211,state,opacity,quiet,time)
+      return
+    }
     if (view) foot.set(0,earth.radius+state.elevation,0).project(view.camera)
     art.mouseX=art.width*(1+foot.x)/2
     const feet=view ? 422*(1-foot.y) : 538
     art.air(region,state,opacity*quiet,time,drift,stepAge,feet,!!moments.current)
-    const patches=region!=='other' && region!=='arctic' && region!=='antarctica' && region!=='taiga'
+    const patches=region!=='other' && region!=='antarctica' && region!=='taiga'
     if (patches || moments.current==='fireflies') sight?.project(art.width)
     drawMoment?.(moments,state,art.width,feet,art.mouseX)
     if (region === 'taiga' || region === 'southern') visitors?.draw(art,region,state,time,opacity * quiet)

@@ -26,9 +26,22 @@ try {
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
   page.on('requestfailed',r=>errors.push(`${r.url()} ${r.failure()?.errorText}`))
+  await page.addInitScript(()=>{
+    const observer=new MutationObserver(()=>{
+      if (!document.querySelector('main:not([inert])')) return
+      performance.mark('playable')
+      observer.disconnect()
+    })
+    observer.observe(document,{subtree:true,attributeFilter:['inert']})
+  })
   let requests=0
   await page.route('**/birch.glb.zlib',route=>++requests===1
     ? route.fulfill({status:503}) : route.continue())
+  await page.route('**/reindeer.glb.zlib',async route=>{
+    assert.ok(await page.locator('#opening img').isVisible())
+    assert.ok(await page.locator('#settings').isHidden())
+    await route.continue()
+  })
   await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
   await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,null,{timeout:30000})
   assert.ok(requests>=2,'A temporary model failure blocked the remaining encounters')
@@ -38,8 +51,9 @@ try {
   const download=await page.evaluate(()=>{
     const requests=[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
     const total=entries=>entries.reduce((sum,r)=>sum+r.transferSize,0)
+    const ready=performance.getEntriesByName('playable','mark')[0].startTime
     return {
-      first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|stripes|oak|tower|colosseum|peles)\.glb|-portrait\.webp|\/(earth|map)\.png|\/places\.json|\.woff2|icon-192|manifest/.test(r.name))),
+      first:total(requests.filter(r=>r.responseEnd<=ready)),
       full:total(requests),
       audioBeforeGesture:requests.filter(r=>r.name.endsWith('.mp3')).length,
     }
