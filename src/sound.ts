@@ -180,8 +180,8 @@ export function sound(button: HTMLButtonElement) {
   try { muted = localStorage.getItem(key) === 'true' } catch { /* Private browsing. */ }
 
   function label() {
-    button.setAttribute('aria-pressed', String(muted))
-    button.setAttribute('aria-label', button.disabled ? 'Sound unavailable' : muted ? 'Unmute sound' : 'Mute sound')
+    button.setAttribute('aria-checked', String(!muted && !button.disabled))
+    button.textContent = button.disabled ? 'Sound unavailable' : 'Sound'
   }
   function unavailable() {
     muted = button.disabled = true

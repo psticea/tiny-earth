@@ -2,11 +2,15 @@
 
 [Play Tiny Earth](https://psticea.github.io/tiny-earth/)
 
-**Install on a phone:** In Safari on iPhone, choose Share → Add to Home Screen
-and enable Open as Web App if shown. In Chrome on Android, open the menu and
-choose Install app or Add to Home screen. Launch from the icon for fullscreen
-where supported. Allow the first online visit to finish loading and caching
-the world before playing offline. Browser tabs may retain their address bar.
+**Full screen and installation:** Open **Settings** at the upper left.
+Choose **Full screen** to hide browser bars where supported, and **Exit full
+screen** to return. **Install** opens the browser's installation prompt when
+available. Otherwise the panel shows instructions. In Safari on iPhone, use
+Share → Add to Home Screen and enable Open as Web App if shown. In Chrome
+on Android, choose Add to Home screen or Install app in the browser menu.
+Launch from the icon for a view without browser bars. System bars may remain
+visible on some devices. Let the first online visit finish loading before
+playing offline.
 
 A full-screen mobile toy. Steer with either translucent corner joystick or the
 **arrow keys** on PC. Tap the ground or water to walk or swim there.
@@ -39,15 +43,31 @@ Tap animals again for a different response.
 
 The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
 Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
-blossoms follow your location. The sky stays light. Sound starts on interaction;
-the upper-left button remembers your mute preference.
+blossoms follow your location. Sound starts on interaction.
+
+Open **Settings** in the upper left to switch sound and **Day and night**
+on or off. Daylight stays steady unless you enable the four-minute cycle.
+Watch dusk travel across the globe, then visit a city after dark. Look for
+the lights on the Eiffel Tower, the Colosseum arches and Liberty's torch.
+
+Set **Borders** and **Names** separately for **Globe** (both on by default)
+and **Explore** (both off). Zoom in on the globe to see large countries,
+then zoom closer for every country at least as large as Romania. In crowded
+areas, rotate a country to the center to see its name. In Explore, the name
+at the top follows the mouse.
+Tap Settings again, tap outside, or press Escape to close. Choices are
+saved on this device when browser storage is available.
 
 ## Art guide: B, soft sculpted storybook
 
 Keep the mouse's linen weave, stitched smile, coral scarf, dusty rose pack
 and blue denim in focus against quieter, rounded shapes. Warm light from
 the upper left, sea-glass shallows, pear meadows, pine shadows, lavender
-rock and ivory snow. No outlines, map labels, borders or angular facets.
+rock and ivory snow. Avoid angular facets and outlines on the models.
+Optional map lettering and fine borders should stay quieter than the scenery.
+Map and setting labels use the self-hosted Latin variable font
+[Nunito](https://github.com/googlefonts/nunito), distributed by Fontsource
+under the [SIL Open Font License](public/nunito/LICENSE).
 Frame the mouse from behind at about 15% of portrait height. Keep the bronze
 tower clear of her ears and leave the lower third free for the player's thumb.
 One standing mouse is one unit; Earth is 20 across. Landmarks are balanced
@@ -80,7 +100,18 @@ Earth data](https://www.naturalearthdata.com/about/terms-of-use/) in `.cache`:
 - [1:10m hypsometric tints](https://naturalearth.s3.amazonaws.com/10m_raster/HYP_LR.zip) for relative elevation bands, exaggerated along the six mountain ranges (green). These are stylized heights, not measured metres.
 - [Natural Earth II with land cover](https://naturalearth.s3.amazonaws.com/10m_raster/NE2_LR_LC.zip) for a simplified woodland, grassland, dry land and ice palette (blue).
 
-The game reads the packed equirectangular PNG locally, with no live map requests.
+`npm run map` builds the optional overlays and night lights from the same
+[Natural Earth release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).
+`map.png` packs 1:50m land boundaries, approximate conventional continental
+divides and lights based on populated places. `places.json` stores half-degree
+rows from 1:110m countries and 1:50m marine polygons. Globe labels use the
+[World Bank surface area indicator](https://data.worldbank.org/indicator/AG.SRF.TOTL.K2)
+(FAO, 2022, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) with
+Romania as the inclusive cutoff. Western Sahara is included separately.
+Labels and borders are
+illustrative; small islands, disputed areas and shorelines are simplified.
+
+The game reads the packaged data locally, with no live map requests.
 The Arctic ice cap and regional biome shading are illustrative, not seasonal data.
 The Paris start loads first; extra foliage, wildlife, then the remaining landmarks
 load progressively. The overview draws a coarser terrain mesh.

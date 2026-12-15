@@ -2,6 +2,7 @@ import * as T from 'three'
 import { earth, type Encounter, type Tree } from './world.ts'
 import { frame, normal } from './travel.ts'
 import type { Surface } from './surface.ts'
+import { nightAt } from './daylight.ts'
 
 const up = new T.Vector3(0,1,0)
 const spread = new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
@@ -20,7 +21,7 @@ function shadow(size: number) {
   return mesh
 }
 
-function towerReaction(tower: T.Group) {
+function towerReaction(tower: T.Group): Reaction {
   const lamps = new T.InstancedMesh(new T.SphereGeometry(1,8,6),
     new T.MeshBasicMaterial({color:0xfff8a8}), 33)
   lamps.visible = false
@@ -33,22 +34,22 @@ function towerReaction(tower: T.Group) {
   spark.raycast=()=>{}
   spark.position.y=.49
   lattice.add(spark)
-  return (elapsed: number) => {
+  return (elapsed,_time,_variant,_reduced,_attention,night) => {
     spark.visible=elapsed>1.15 && elapsed<2.2
     if (spark.visible) {
       const r=.052*Math.sin(Math.PI*(elapsed-1.15)/1.05)
       spark.scale.set(r,r*1.63,r)
       spark.rotation.y=elapsed*4
     }
-    lamps.visible = elapsed < 2.2
+    lamps.visible = elapsed < 2.2 || night > 0
     if (!lamps.visible) return
     for (let i=0; i<33; i++) {
       const level = Math.floor(i/4)/8
       const a = Math.PI*(i%4)*.5 + Math.PI/4
       const r = .153*(1-level)**2+.011
-      const age = elapsed-level*1.12
+      const age = Math.min(elapsed,2.2)-level*1.12
       const pulse = Math.sin(Math.PI*T.MathUtils.clamp(age/1.08,0,1))
-      const size = pulse*(.012+.005*Math.sin(age*22+i)) + (i===32 ? pulse*.012 : 0)
+      const size = .005*night + pulse*(.012+.005*Math.sin(age*22+i)) + (i===32 ? pulse*.012 : 0)
       matrix.makeScale(size,size,size).setPosition(r*Math.sin(a),.025+level*.46,r*Math.cos(a))
       lamps.setMatrixAt(i,matrix)
     }
@@ -56,7 +57,7 @@ function towerReaction(tower: T.Group) {
   }
 }
 
-type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number) => void
+type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number,night:number) => void
 type Site = {
   anchor: T.Group
   model: T.Group
@@ -276,7 +277,8 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       const interest=1-T.MathUtils.smoothstep(observer.length(),.55,1.9)
       const turn=T.MathUtils.clamp(Math.atan2(observer.x,observer.z),-1,1)
       site.attention=T.MathUtils.damp(site.attention,interest*turn,4,dt)
-      site.update(site.elapsed,reduced?0:time + 20 + location.lon*.1,Math.max(0,site.variant),reduced,site.attention)
+      site.update(site.elapsed,reduced?0:time + 20 + location.lon*.1,Math.max(0,site.variant),reduced,
+        site.attention,nightAt(ground.solar.value,anchor.position))
     }
   }
 

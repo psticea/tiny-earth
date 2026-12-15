@@ -1,13 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFile } from 'node:fs/promises'
 import { Vector3 } from 'three'
 import sharp from 'sharp'
 import { terrain } from '../src/surface.ts'
 import { frame, Journey, normal } from '../src/travel.ts'
 import { animals, earth, landmarks } from '../src/world.ts'
+import { placeAt } from '../src/geography.ts'
+import { nightAt, sunlight } from '../src/daylight.ts'
 
 const { data, info } = await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
 const { sample, positions } = terrain(data,info.width,info.height)
+
+test('offline place names follow land, oceans and the longitude seam', async ()=>{
+  const places=JSON.parse(await readFile('public/places.json','utf8'))
+  const countries=new Set(places.labels.map(([name])=>name))
+  for (const name of ['Romania','Ghana','Uganda','United Kingdom','South Sudan','New Zealand']) {
+    assert.ok(countries.has(name),`Missing ${name}`)
+  }
+  assert.ok(!countries.has('Laos'))
+  for (const [name,lat,lon] of places.labels) assert.equal(placeAt(places,lat,lon),name)
+  for (const [lat,lon,name] of [[48.86,2.29,'France'],[35,105,'China'],[-15,-54,'Brazil'],
+      [-25,125,'Australia'],[39,-98,'United States'],[25,3,'Algeria'],[-90,0,'Antarctica'],
+      [90,0,'Arctic Ocean'],[0,-31,'Atlantic Ocean'],[-20,75,'Indian Ocean'],
+      [0,180,'Pacific Ocean'],[0,-180,'Pacific Ocean'],[-62,24,'Southern Ocean']]) {
+    assert.equal(placeAt(places,lat,lon),name)
+  }
+})
+
+test('opposite hemispheres exchange daylight and all latitudes get a night', ()=>{
+  const sun = new Vector3()
+  assert.equal(nightAt(sun,normal(0,180)),0)
+  for (const lat of [-90,-60,0,60,90]) {
+    for (let lon=-180;lon<180;lon+=30) {
+      const spot=normal(lat,lon)
+      const phases=Array.from({length:48},(_,i)=>nightAt(sunlight(sun,i/48),spot))
+      assert.equal(Math.min(...phases),0)
+      assert.equal(Math.max(...phases),1)
+      assert.equal(nightAt(sunlight(sun,1),spot).toFixed(5),phases[0].toFixed(5))
+    }
+  }
+})
 
 test('all groves and encounters are on the correct surface and within scale', () => {
   assert.ok(earth.woods.length>=120 && earth.woods.length<=160)

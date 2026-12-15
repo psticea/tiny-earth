@@ -1,5 +1,6 @@
 // Natural Earth public-domain layers. Keep the source archives out of the app.
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir } from 'node:fs/promises'
+import { source } from './source.mjs'
 import { createCanvas } from '@napi-rs/canvas'
 import { unzipSync } from 'fflate'
 import sharp from 'sharp'
@@ -8,19 +9,6 @@ await mkdir('.cache', { recursive: true })
 await mkdir('public', { recursive: true })
 const width = 1536, height = width / 2
 const size = { width, height }
-async function source(name, url) {
-  const path = `.cache/${name}`
-  try {
-    return await readFile(path)
-  } catch (error) {
-    if (error.code !== 'ENOENT') throw error
-  }
-  const response = await fetch(url)
-  if (!response.ok) throw new Error(`${url}: ${response.status}`)
-  const bytes = Buffer.from(await response.arrayBuffer())
-  await writeFile(path, bytes)
-  return bytes
-}
 
 async function raster(name, layer) {
   const zip = await source(name, `https://naturalearth.s3.amazonaws.com/10m_raster/${layer}.zip`)

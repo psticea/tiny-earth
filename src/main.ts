@@ -8,6 +8,10 @@ import { rig } from './mouse.ts'
 import { populate } from './props.ts'
 import { sound } from './sound.ts'
 import { regionAt } from './regions.ts'
+import { settings } from './settings.ts'
+import { geography } from './geography.ts'
+import { daylight } from './daylight.ts'
+import { appActions } from './app-actions.ts'
 
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
@@ -37,7 +41,8 @@ sun.shadow.bias = -.0006
 sun.shadow.normalBias = .006
 Object.assign(sun.shadow.camera, { left:-3,right:3,top:3,bottom:-3,near:5,far:16 })
 sun.shadow.camera.updateProjectionMatrix()
-scene.add(world, sun, sun.target, new T.HemisphereLight(0xfff9ed, 0x92b1c0, 1.8))
+const sky = new T.HemisphereLight(0xfff9ed, 0x92b1c0, 1.8)
+scene.add(world, sun, sun.target, sky)
 let zoom = 0
 let wide = false
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
@@ -116,9 +121,12 @@ async function startGame() {
       return
     }
   }
-  const [ground, player, tower, oak] = await Promise.all([surface(),load('mouse'),load('tower'),load('oak')])
+  const [ground, player, tower, oak, names] = await Promise.all([
+    surface(),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
+  ])
   const audio=sound(mute)
-  mute.hidden=false
+  const options=settings()
+  const illuminate=daylight(ground.solar.value,sun,sky)
   let weather: ReturnType<typeof import('./atmosphere.ts').atmosphere> | undefined
   world.add(ground.mesh)
   scene.add(player)
@@ -241,6 +249,9 @@ async function startGame() {
     const here = animate(pose,move,distance,dt,time,wind,reduced.matches)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const t = aim(dt,height)
+    illuminate(options.cycle(),dt,position,t)
+    ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
+      options.globe.borders() ? .83 : 0,t)
     const goal=journey.destination
     marker.hidden=!goal || !canMove()
     if (goal && !marker.hidden) {
@@ -260,6 +271,7 @@ async function startGame() {
     renderer.render(scene, camera)
     const lat=T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(position.y,-1,1)))
     const lon=T.MathUtils.radToDeg(Math.atan2(position.x,position.z))
+    names(world.quaternion,t,magnification,options.globe.names(),options.explore.names(),lat,lon)
     const state={...here,lat,lon,dt,time,distance,wide:wide||zoom>0,wind,lowPower,
       active:reactionAge<2.2,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
@@ -324,6 +336,8 @@ async function startGame() {
     navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline installation unavailable',error))
   }
 }
+// The browser can offer installation while the first scene is still loading.
+appActions()
 startGame().catch(error => {
   console.error(error)
   const output = document.querySelector('output')!

@@ -20,19 +20,23 @@ try {
     const requests=[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
     const total=entries=>entries.reduce((sum,r)=>sum+r.transferSize,0)
     return {
-      first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|oak|tower)\.glb|\/earth\.png|icon-192|manifest/.test(r.name))),
+      first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|oak|tower)\.glb|\/(earth|map)\.png|\/places\.json|\.woff2|icon-192|manifest/.test(r.name))),
       full:total(requests),
     }
   })
   console.log('Transfer bytes',download)
   assert.ok(download.first>0 && download.first<8000000 && download.full<25000000)
+  await page.locator('#settings').tap()
   await page.locator('#mute').tap()
+  await page.locator('#explore-names').tap()
   await page.context().setOffline(true)
   const response=await page.reload({waitUntil:'networkidle'})
   assert.equal(response.fromServiceWorker(),true)
   await page.waitForSelector('main canvas:nth-of-type(2)')
   assert.deepEqual(errors,[])
-  assert.equal(await page.locator('#mute').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('#mute').getAttribute('aria-checked'),'false')
+  assert.equal(await page.locator('#place').textContent(),'Germany')
+  assert.ok(await page.evaluate(async()=> (await document.fonts.load('900 16px Nunito')).length>0))
   await page.locator('#globe').tap()
   await page.locator('#pin').waitFor({state:'visible'})
   await page.waitForTimeout(400)

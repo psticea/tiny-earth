@@ -1,8 +1,8 @@
 import * as T from 'three'
 
 type Place = 'taj'|'liberty'|'fuji'|'colosseum'|'bridge'|'sugarloaf'|'victoria'|'petra'|'uluru'
-type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean)=>void
-type Animate = (elapsed:number,time:number,variant:number,reduced:boolean,power:number,clock:number)=>void
+type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number,night:number)=>void
+type Animate = (elapsed:number,time:number,variant:number,reduced:boolean,power:number,clock:number,night:number)=>void
 const {sin,cos,PI} = Math
 const {smoothstep,lerp} = T.MathUtils
 const cycle = (x:number) => x-Math.floor(x)
@@ -112,14 +112,14 @@ function torch(model:T.Group):Animate {
   fire.material.emissive.set('#ffbc27')
   const aura = haze(model,1,'#ffb627')
   const sparks = pool(model,11,new T.MeshBasicMaterial({color:'#fff49f'}))
-  return (_,time,_variant,reduced,f,clock) => {
+  return (_,time,_variant,reduced,f,clock,night) => {
     const flicker = reduced ? 0 : .035*sin(time*4.1)+.045*sin(time*6)
     flame.scale.setScalar(1+f*(reduced ? .25 : .95)+flicker)
-    fire.material.emissiveIntensity = .16+f*1.57+flicker
+    fire.material.emissiveIntensity = .16+f*1.57+flicker+night*.7
     sparks.show(f ? reduced ? 3 : 11 : 0)
-    aura.show(f ? 1 : 0)
-    if (!f) return
-    aura.strength.value = .68*f
+    aura.show(f || night ? 1 : 0)
+    if (!f && !night) return
+    aura.strength.value = .68*f+.28*night
     aura.set(0,-.141,.977,.01,.26,.249,.26)
     for(let i=0;i<sparks.mesh.count;i++) {
       const t = cycle((reduced ? .14 : clock)*.921+i*.61)
@@ -133,6 +133,7 @@ function torch(model:T.Group):Animate {
 // the uniforms change during a reaction; no mesh copies or dynamic GPU uploads.
 function painted(model:T.Group,name:'colosseum'|'petra'|'uluru'):Animate {
   const state = {value:new T.Vector3()}
+  const lamps = {value:0}
   const paint = {
     colosseum:`float band = 1. - smoothstep(.07,.31,abs(p.x - mix(-.69,.69,phase)));
       totalEmissiveRadiance += vec3(1.,.54,.095)*band*power*smoothstep(.08,.18,p.y);`,
@@ -148,14 +149,17 @@ function painted(model:T.Group,name:'colosseum'|'petra'|'uluru'):Animate {
   material.customProgramCacheKey = () => name
   material.onBeforeCompile = shader => {
     shader.uniforms.reaction = state
+    shader.uniforms.lamps = lamps
     shader.vertexShader = `varying vec3 placePoint; uniform vec3 reaction;\n`+shader.vertexShader
       .replace('#include <begin_vertex>',`#include <begin_vertex>
         placePoint = transformed;
         ${name==='uluru' ? `float bend = reaction.x*smoothstep(.39,.89,position.y);
           transformed.x += .023*bend*sin(31.*position.y-9.*reaction.z);
           transformed.y += .019*bend*sin(23.*position.x+18.*position.z+7.*reaction.z);` : ''}`)
-    shader.fragmentShader = `varying vec3 placePoint; uniform vec3 reaction;\n`+shader.fragmentShader
+    shader.fragmentShader = `varying vec3 placePoint; uniform vec3 reaction; uniform float lamps;\n`+shader.fragmentShader
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        ${name==='colosseum' ? `float inner = 1.-smoothstep(.431,.54,length(placePoint.xz*vec2(1.,1.2)));
+          totalEmissiveRadiance += lamps*vec3(.48,.18,.025)*inner*smoothstep(.1,.18,placePoint.y);` : ''}
         if (reaction.x > .0) {
           vec3 p = placePoint;
           float power = reaction.x, phase = reaction.y, wave = reaction.z;
@@ -167,7 +171,8 @@ function painted(model:T.Group,name:'colosseum'|'petra'|'uluru'):Animate {
   })
   const heat = name==='uluru' ? haze(model,9,'#ffdb8c') : null
   let previous = -1, from = 0
-  return (age,_,variant,reduced,power,clock) => {
+  return (age,_,variant,reduced,power,clock,night) => {
+    lamps.value = night
     const reverse = name==='colosseum' && variant%2===1
     if (age<2 && previous!==variant) {
       from = state.value.x ? state.value.y : reverse ? .92 : .08
@@ -290,7 +295,7 @@ function rig(name:Place,model:T.Group):Animate {
 export function placeReaction(name:Place,model:T.Group):Reaction {
   const animate = rig(name,model)
   let previous = Infinity, offset = 0, carry = 0, power = 0
-  return (age,time,variant,reduced) => {
+  return (age,time,variant,reduced,_attention,night) => {
     // Retain the moving particles and brightness through a rapid re-tap.
     if (age<previous) {
       offset = previous<2 ? previous+offset : 0
@@ -298,6 +303,6 @@ export function placeReaction(name:Place,model:T.Group):Reaction {
     }
     previous = age
     power = Math.max(fade(age),carry*(1-smoothstep(age,0,.27)))
-    animate(age,time,variant,reduced,power,age+offset)
+    animate(age,time,variant,reduced,power,age+offset,night)
   }
 }

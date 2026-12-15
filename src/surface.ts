@@ -81,7 +81,9 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
 }
 
 export async function surface() {
-  const atlas = await new T.TextureLoader().loadAsync(earth.assets.surface)
+  const loader = new T.TextureLoader()
+  const [atlas, ink] = await Promise.all([loader.loadAsync(earth.assets.surface),loader.loadAsync('map.png')])
+  ink.wrapS = T.RepeatWrapping
   atlas.wrapS = T.RepeatWrapping
   const { width, height } = atlas.image
   const ctx = document.createElement('canvas').getContext('2d')!
@@ -92,6 +94,8 @@ export async function surface() {
   const vertex = new T.Vector3()
 
   const time = { value: 0 }
+  const borders = { value: 0 }
+  const solar = { value: new T.Vector3() }
   const brushMap={value:new T.Texture()}
   async function loadMaterials() {
     const brush=await new T.TextureLoader().loadAsync('materials.webp')
@@ -100,7 +104,8 @@ export async function surface() {
   }
   const material = new T.ShaderMaterial({
     lights: true,
-    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap },
+    uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap,
+      ink: { value: ink }, borders, solar },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -129,6 +134,9 @@ export async function surface() {
       varying vec2 st;
       varying vec3 p, n, eye;
       uniform sampler2D atlas;
+      uniform sampler2D ink;
+      uniform float borders;
+      uniform vec3 solar;
       uniform float time;
       float hash(vec3 x) {
         x = fract(x * .1031);
@@ -205,6 +213,28 @@ export async function surface() {
         col *= 1.-.07*shade;
         float rim = 1.-max(0.,dot(normalize(eye),norm));
         col = mix(col,vec3(.89,.94,.92),.58*rim*rim);
+        bool cycle = dot(solar,solar) > .5;
+        if (cycle || borders > 0.) {
+          vec3 print = texture2D(ink,st).rgb;
+          float night = 0.;
+          if (cycle) {
+            float sun = dot(normalize(p),solar);
+            night = 1.-smoothstep(-.22,.18,sun);
+            float dusk = 1.-smoothstep(.0,.31,abs(sun));
+            col = mix(col, col*vec3(.28,.38,.62)+vec3(.035,.05,.115),night);
+            col += vec3(.15,.058,.014)*dusk;
+            // City lights stay on the surface, even when the globe turns.
+            float glow = smoothstep(.015,.75,print.b);
+            col += vec3(.98,.65,.24)*night*glow*smoothstep(.34,.48,map.r);
+          }
+          if (borders > 0.) {
+            float landInk = smoothstep(.38,.48,map.r);
+            float coastInk = 1.-smoothstep(.0,.12,abs(map.r-.405));
+            float line = max(.55*coastInk,landInk*max(.82*print.r,1.35*print.g));
+            vec3 stroke = mix(vec3(.24,.19,.16),vec3(.99,.88,.63),night);
+            col = mix(col,stroke,min(line,.95)*borders);
+          }
+        }
         gl_FragColor = vec4(col,1.);
       }`,
   })
@@ -253,7 +283,7 @@ export async function surface() {
       piece.receiveShadow = !wide && !lowPower
     }
   }
-  return { mesh, sample, time, cull, loadMaterials }
+  return { mesh, sample, time, cull, loadMaterials, borders, solar }
 }
 
 export type Surface = Awaited<ReturnType<typeof surface>>
