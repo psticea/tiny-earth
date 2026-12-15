@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#83cce2"/><stop offset="1" stop-color="#fff2ce"/>
+    </linearGradient>
+    <radialGradient id="linen" cx=".35" cy=".28" r=".79">
+      <stop stop-color="#fff0d6"/><stop offset="1" stop-color="#d1a884"/>
+    </radialGradient>
+    <radialGradient id="water" cx=".43" cy=".03" r=".9">
+      <stop stop-color="#71d9cd"/><stop offset="1" stop-color="#175d93"/>
+    </radialGradient>
+    <clipPath id="globe"><circle cx="256" cy="604" r="280"/></clipPath>
+    <g id="ear">
+      <circle r="80" fill="url(#linen)"/>
+      <circle r="58" fill="#efa89a"/>
+      <circle r="64" fill="none" stroke="#ffedd6" stroke-width="3" stroke-dasharray="8 6"/>
+    </g>
+  </defs>
+  <path fill="url(#sky)" d="M0 0h512v512H0z"/>
+  <use href="#ear" x="135" y="203"/><use href="#ear" x="377" y="203"/>
+  <path fill="#507da1" d="M143 423Q148 295 256 290Q364 295 369 423Z"/>
+  <path fill="url(#linen)" d="M147 237C147 80 365 80 365 237Q365 288 290 351Q256 380 222 351Q147 288 147 237Z"/>
+  <path d="M158 205Q231 131 351 200" stroke="#f28260" fill="none" stroke-width="30"/>
+  <path d="M216 156Q106 182 130 109Q149 70 216 156M215 154Q222 36 273 79Q311 127 215 154" fill="#ff976d"/>
+  <path d="M149 116Q166 110 192 139M244 94L234 123M165 201Q233 136 345 197" fill="none" stroke="#ffe4b9" stroke-width="9" stroke-dasharray="7 12"/>
+  <circle cx="216" cy="151" r="25" fill="#f37355"/>
+  <g fill="#493128">
+    <ellipse cx="202" cy="244" rx="10" ry="14"/><ellipse cx="310" cy="244" rx="10" ry="14"/>
+    <ellipse cx="256" cy="294" rx="21" ry="15"/>
+  </g>
+  <path fill="none" stroke="#704334" stroke-width="6" stroke-linecap="round" d="M256 305v17m-22-9q22 20 44 0"/>
+  <g clip-path="url(#globe)">
+    <path fill="url(#water)" d="M0 320h512v192H0z"/>
+    <path fill="#98be5d" stroke="#f8e4a2" stroke-width="8" d="M30 346Q186 295 202 376L175 397Q199 424 132 452L112 523H21ZM305 349L355 290L515 396L497 490Q398 515 413 451L354 420Q274 409 305 349"/>
+  </g>
+  <ellipse fill="url(#linen)" cx="166" cy="350" rx="33" ry="28"/>
+  <ellipse fill="url(#linen)" cx="346" cy="350" rx="33" ry="28"/>
+</svg>

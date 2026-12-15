@@ -69,7 +69,20 @@ type Site = {
 
 // Extend the rounded rim of each landmark down to the sampled hillside.
 // A flat cylinder leaves a visible gap on steep slopes in the Andes.
-function footing(anchor: T.Group, ground: Surface, color: number) {
+function footing(anchor:T.Group, model:T.Group, ground:Surface, color:number) {
+  // Ignore particle bounds and overhangs; fit only the bottom of the GLB.
+  const base=new T.Box3()
+  const point=new T.Vector3()
+  model.updateMatrixWorld()
+  model.traverse(node=>{
+    if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh || node.geometry.type!=='BufferGeometry') return
+    const vertices=node.geometry.attributes.position
+    for(let i=0;i<vertices.count;i++) {
+      point.fromBufferAttribute(vertices,i).applyMatrix4(node.matrixWorld)
+      if(point.y<.095) base.expandByPoint(point)
+    }
+  })
+  if (base.isEmpty()) throw new Error('Landmark has no ground contact')
   const rings = 6, sides = 48
   const shape = new T.CylinderGeometry(1,1,1,sides,rings,true)
   const p = shape.attributes.position
@@ -80,12 +93,12 @@ function footing(anchor: T.Group, ground: Surface, color: number) {
     const a = (i%(sides+1))*2*Math.PI/sides
     const t = Math.floor(i/(sides+1))/rings
     const x = Math.sin(a), z = Math.cos(a)
-    const extent = .89 + .15*t + .032*Math.cos(7*a)*t
-    const dx = .72*extent*Math.sign(x)*Math.abs(x)**.68
-    const dz = .49*extent*Math.sign(z)*Math.abs(z)**.68
+    const extent = .79 + .14*t + .032*Math.cos(7*a)*t
+    const dx = (base.max.x-base.min.x)*.5*extent*Math.sign(x)*Math.abs(x)**.78
+    const dz = (base.max.z-base.min.z)*.5*extent*Math.sign(z)*Math.abs(z)**.78
     n.set(dx,0,dz).multiply(anchor.scale).applyQuaternion(anchor.quaternion).add(anchor.position).normalize()
     const bottom = earth.radius + ground.sample(n).elevation - anchor.position.length() - .11
-    p.setXYZ(i,dx,T.MathUtils.lerp(.044,Math.min(-.07,bottom),t),dz)
+    p.setXYZ(i,dx,T.MathUtils.lerp(.035,Math.min(-.07,bottom),t),dz)
     const light = .94-.44*t+.065*Math.cos(a*9)+.06*Math.sin(16*t+a*3)
     colors.push(tint.r*light,tint.g*light,tint.b*light)
   }
@@ -139,11 +152,21 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     const scale = 'height' in site ? site.height : 1
     anchor.scale.setScalar(scale)
     if ('width' in site) anchor.scale.set(site.width,1,site.depth)
-    if (site.name === 'dolphin') anchor.translateY(-.35*scale)
+    if (site.name === 'dolphin' || site.name === 'turtle') anchor.translateY(-.35*scale)
+    else if (site.name==='sloth') {
+      anchor.translateY(.06)
+      const branch=new T.CatmullRomCurve3([
+        new T.Vector3(-1.1,.34,0),new T.Vector3(-.78,.8,.01),
+        new T.Vector3(-.35,.94,0),new T.Vector3(.43,.95,0),new T.Vector3(.67,.99,.04),
+      ])
+      anchor.add(new T.Mesh(new T.TubeGeometry(branch,12,.058,7),new T.MeshStandardMaterial({color:0x80513a})))
+    }
     else anchor.add(shadow(site.name === 'tower' ? .62 : 1.2))
-    if ('clearance' in site && site.name !== 'tower') {
+    if ('clearance' in site && site.name !== 'tower' && site.name!=='bridge') {
       const color = { giza:0xd7a269, wall:0x777e4c, niagara:0x528e94, machu:0x938460, sydney:0x926748 }
-      anchor.add(footing(anchor,ground,color[site.name]))
+      const baseColor = { ...color, taj:0xc09b70, liberty:0x847361, fuji:0x63785e, colosseum:0xb78955,
+        sugarloaf:0x77735a, victoria:0x526955, petra:0xbf7054, uluru:0xb95636 }
+      anchor.add(footing(anchor,model,ground,baseColor[site.name]))
     }
     anchor.add(model)
     world.add(anchor)

@@ -1,0 +1,286 @@
+const harmonics = {
+  felt: [1, .21, .075, .02],
+  glass: [1, .03, .16, .02, .045],
+  flute: [1, .065, .025],
+  wood: [1, .05, .37, .09, .12],
+  reed: [1, .64, .37, .23, .14, .08, .04],
+}
+type Color = keyof typeof harmonics
+type Slot = { envelope: GainNode, filter?: BiquadFilterNode, source?: AudioScheduledSourceNode }
+
+export function instruments(context: AudioContext) {
+  const noise = context.createBuffer(1, 96000, 24000)
+  const samples = noise.getChannelData(0)
+  for (let i = 0; i < samples.length; i++) samples[i] = Math.random()*2 - 1
+  const waves = new Map<Color, PeriodicWave>()
+
+  function breeze(output: AudioNode, hz: number, q: number) {
+    const source = context.createBufferSource()
+    source.buffer = noise
+    source.loop = true
+    const filter = context.createBiquadFilter()
+    filter.type = 'bandpass'
+    filter.frequency.value = hz
+    filter.Q.value = q
+    const volume = context.createGain()
+    volume.gain.value = 0
+    source.connect(filter).connect(volume).connect(output)
+    source.start(0, Math.random()*noise.duration)
+    return (level: number, frequency: number) => {
+      const now = context.currentTime
+      volume.gain.setTargetAtTime(level, now, .38)
+      filter.frequency.setTargetAtTime(frequency, now, .52)
+    }
+  }
+
+  // A channel holds one gesture or phrase. Reuse its strip and envelopes;
+  // Web Audio requires a fresh source for each scheduled attack.
+  function channel(output: AudioNode) {
+    const strip = context.createGain()
+    strip.connect(output)
+    const slots: Slot[] = []
+    let start = 0, index = 0
+    function fade(seconds = .06) {
+      const now = context.currentTime
+      strip.gain.setTargetAtTime(0, now, seconds/5)
+      for (const slot of slots) slot.source?.stop(now + seconds)
+    }
+    function begin() {
+      start = context.currentTime
+      index = 0
+      for (const slot of slots) {
+        slot.source?.stop()
+        slot.source?.disconnect()
+      }
+      strip.gain.cancelScheduledValues(start)
+      strip.gain.setValueAtTime(1, start)
+    }
+    function play(color: Color | 'noise', delay: number, hz: number, level: number, length: number,
+      attack: number, end: number, bend: number, q = .75) {
+      const slot = slots[index++] ??= { envelope: context.createGain() }
+      const { envelope } = slot
+      if (!slot.source) envelope.connect(strip)
+      const t = start + delay
+      let pitch: AudioParam
+      if (color === 'noise') {
+        const source = context.createBufferSource()
+        source.buffer = noise
+        source.loop = true
+        if (!slot.filter) {
+          slot.filter = context.createBiquadFilter()
+          slot.filter.type = 'bandpass'
+          slot.filter.connect(envelope)
+        }
+        const filter = slot.filter
+        filter.Q.value = q
+        pitch = filter.frequency
+        source.connect(filter)
+        source.start(t, Math.random()*noise.duration)
+        slot.source = source
+      } else {
+        const source = context.createOscillator()
+        if (!waves.has(color)) {
+          const partials = [0, ...harmonics[color]]
+          waves.set(color, context.createPeriodicWave(new Float32Array(partials.length), partials))
+        }
+        source.setPeriodicWave(waves.get(color)!)
+        pitch = source.frequency
+        source.connect(envelope)
+        source.start(t)
+        slot.source = source
+      }
+      pitch.cancelScheduledValues(start)
+      pitch.setValueAtTime(hz, t)
+      pitch.exponentialRampToValueAtTime(bend, t + length*.38)
+      pitch.exponentialRampToValueAtTime(end, t + length)
+      const gain = envelope.gain
+      gain.cancelScheduledValues(start)
+      gain.setValueAtTime(0, t)
+      gain.linearRampToValueAtTime(level, t + attack)
+      gain.linearRampToValueAtTime(level*.42, t + attack + (length-attack)*.32)
+      gain.exponentialRampToValueAtTime(.00001, t + length)
+      slot.source.stop(t + length)
+    }
+    function note(delay: number, hz: number, level: number, length: number, color: Color = 'felt',
+      attack = .015, end = hz, bend = end) {
+      play(color, delay, hz, level, length, attack, end, bend)
+    }
+    function air(delay: number, hz: number, level: number, length: number, attack = .02, end = hz, q = .75) {
+      play('noise', delay, hz, level, length, attack, end, Math.sqrt(hz*end), q)
+    }
+    function bubbles(delay: number, count: number, level: number) {
+      for (let i = 0; i < count; i++) {
+        const hz = 390 + Math.random()*470
+        note(delay + i*.105, hz, level, .14, 'flute', .008, hz*1.8, hz*1.48)
+      }
+    }
+    return { begin, fade, note, air, bubbles }
+  }
+  return { channel, breeze }
+}
+
+export type Channel = ReturnType<ReturnType<typeof instruments>['channel']>
+
+// D major pentatonic, shared by the opera house and passing regional phrases.
+export const scale = [293.66, 329.63, 369.99, 440, 493.88, 587.33, 659.25, 739.99]
+
+export function encounter({ note, air, bubbles }: Channel, name: string, variant: number) {
+  const v = variant % 3
+  function chimes(notes: number[], interval: number, color: Color, level = .046) {
+    notes.forEach((n,i) => note(i*interval, scale[n], level, .92, color))
+  }
+  function scrape(hz: number, count: number, interval: number) {
+    for (let i = 0; i < count; i++) air(.08 + i*interval, hz, .078, .27, .06, hz*.36)
+  }
+  switch (name) {
+    case 'tower':
+      chimes([0,2,3,5], .28, 'glass')
+      note(1.17, 1174.66, .021, 1.04, 'flute')
+      break
+    case 'giza':
+      air(0, 780, .076, 1.65, .53, 3100)
+      air(.55, 2500, .055, 1.26, .23, 460)
+      note(1.08, 185, .046, .45, 'wood')
+      break
+    case 'wall':
+      chimes([3,4,2,3,5], .25, 'wood', .038)
+      break
+    case 'niagara':
+      air(0, 280, .18, 2.26, .38, 515)
+      air(.1, 1350, .068, 1.95, .59, 2600)
+      break
+    case 'machu':
+      air(0, 680, .068, 1.85, .35, 270)
+      note(.12, 348, .035, 1.4, 'flute', .26, 370)
+      note(.63, 494, .028, 1.25, 'flute', .18)
+      break
+    case 'sydney': {
+      const hz = scale[[0,2,3,5,4,6,5,3][variant % 8]]
+      note(0, hz, .062, 1.94, 'felt', .035)
+      note(.02, hz*2.002, .014, .82, 'glass')
+      break
+    }
+    case 'taj':
+      bubbles(0, 3, .016)
+      note(.22, 440, .034, 1.48, 'glass', .08)
+      note(.56, 659.25, .028, 1.31, 'glass', .08)
+      break
+    case 'liberty':
+      air(0, 350, .086, 1.28, .17, 1200)
+      note(.05, 220, .043, 1.53, 'reed', .19)
+      note(.21, 330, .037, 1.48, 'felt', .22)
+      break
+    case 'fuji':
+      air(0, 550, .092, 1.43, .28, 3300)
+      air(.48, 1580, .058, 1.33, .34, 490)
+      note(.4, 880, .022, 1.48, 'glass', .13)
+      break
+    case 'colosseum':
+      for (let i = 0; i < 4; i++) {
+        note(i*.36, 220 - i*.4, .057*.48**i, .87, i ? 'felt' : 'reed', .075)
+        air(i*.36, 570, .074*.48**i, .53, .036, 175)
+      }
+      break
+    case 'bridge':
+      air(0, 1250, .069, 1.96, .43, 380)
+      note(.29, 146, .056, 1.62, 'reed', .18, 141)
+      note(.36, 219, .028, 1.38, 'felt', .18, 212)
+      break
+    case 'sugarloaf':
+      note(0, 659.25, .033, .79, 'glass')
+      air(.08, 320, .074, 1.77, .29, 510)
+      note(1.31, variant % 2 ? 494 : 880, .031, .74, 'glass')
+      break
+    case 'victoria':
+      air(0, 145, .22, 2.34, .5, 315)
+      air(.22, 2700, .055, 1.88, .57, 710)
+      bubbles(.68, 4, .011)
+      break
+    case 'petra':
+      chimes([4,3,2,0], .16, 'felt')
+      note(.55, 146.83, .04, 1.6, 'wood')
+      break
+    case 'uluru':
+      note(0, 146.83, .051, 2.12, 'wood', .23)
+      note(.13, 293, .024, 1.86, 'flute', .31, 296)
+      note(.25, 295, .018, 1.76, 'flute', .43, 293)
+      break
+    case 'elephant':
+      if (v === 1) {
+        air(0, 355, .09, .62, .14, 1080)
+        air(.42, 1500, .1, 1.31, .12, 3300)
+        bubbles(.94, 4, .018)
+      } else {
+        air(0, 390, .085, 1.27, .15, 160)
+        note(.06, 119, .057, 1.38, 'reed', .18, 92, v ? 405 : 181)
+        if (v) note(.14, 292, .026, 1.03, 'reed', .18, 213, 419)
+      }
+      break
+    case 'panda':
+      if (v === 1) scrape(3200, 4, .32)
+      else if (v === 2) air(0, 1580, .097, 1.33, .32, 170)
+      else {
+        note(.04, 285, .043, .49, 'wood', .063, 240, 435)
+        note(.51, 335, .035, .41, 'wood', .05, 220, 385)
+      }
+      break
+    case 'kangaroo':
+      if (v === 1) scrape(2050, 4, .2)
+      else if (v === 2) note(.12, 540, .028, .46, 'flute', .052, 490, 920)
+      else {
+        air(.02, 370, .095, .86, .28, 1490)
+        note(1.15, 155, .067, .39, 'wood', .023, 63)
+        air(1.15, 870, .11, .41, .036, 330)
+      }
+      break
+    case 'penguin':
+      note(0, 391, .038, .37, 'reed', .06, 310, 535)
+      if (v) scrape(v === 1 ? 690 : 1700, 5, v === 1 ? .28 : .18)
+      else air(.28, 940, .09, 1.41, .24, 3450)
+      break
+    case 'dolphin':
+      note(.02, 710, .028, .58, 'flute', .044, 860, 1490)
+      if (v === 1) note(.51, 1190, .024, .39, 'flute', .033, 640, 1540)
+      air(v ? .42 : 1.07, 610, .105, 1, .084, 2330)
+      bubbles(v ? .85 : 1.13, 3, .014)
+      break
+    case 'llama':
+      if (v === 2) scrape(1350, 4, .36)
+      else if (v) {
+        air(.07, 700, .093, .31, .1, 1600, 1.6)
+        air(.44, 650, .087, .42, .12, 1480, 1.6)
+      } else note(0, 186, .057, .98, 'felt', .1, 243, 165)
+      break
+    case 'bison':
+      note(.04, 106, .069, .87, 'reed', .13, 71, 123)
+      if (variant % 2) scrape(970, 5, .16)
+      else {
+        air(.19, 1350, .088, .56, .13, 290)
+        note(.67, 129, .066, .26, 'wood', .016, 65)
+      }
+      break
+    case 'sloth':
+      air(0, 1680, .052, 1.5, .32, 560)
+      note(.14, 235, .037, 1.28, 'wood', .27, [177,296,134][v], 252)
+      break
+    case 'reindeer':
+      if (variant % 2) scrape(810, 3, .32)
+      else {
+        for (let i = 0; i < 6; i++) note(i*.15, i%2 ? 540 : 430, .024, .14, 'wood', .006, 298)
+        air(.06, 2600, .052, .98, .21, 1100)
+      }
+      break
+    case 'fennec':
+      if (v === 1) scrape(2300, 6, .19)
+      else if (v === 2) air(.06, 850, .065, 1.37, .38, 320)
+      else {
+        air(0, 2950, .047, .25, .04, 1070)
+        note(.21, 435, .032, .45, 'felt', .049, 330, 719)
+      }
+      break
+    case 'turtle':
+      air(0, 340, .085, .93, .22, v === 2 ? 1580 : 160)
+      bubbles(v === 2 ? .14 : .34, [5,7,3][v], .023)
+      break
+  }
+}

@@ -3,24 +3,27 @@ import assert from 'node:assert/strict'
 import { Vector3 } from 'three'
 import sharp from 'sharp'
 import { terrain } from '../src/surface.ts'
-import { normal } from '../src/travel.ts'
+import { frame, Journey, normal } from '../src/travel.ts'
 import { animals, earth, landmarks } from '../src/world.ts'
 
 const { data, info } = await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
 const { sample, positions } = terrain(data,info.width,info.height)
 
 test('all groves and encounters are on the correct surface and within scale', () => {
-  assert.equal(earth.woods.length,48)
-  assert.equal(new Set(animals.map(a=>a.id)).size,10)
+  assert.ok(earth.woods.length>=120 && earth.woods.length<=160)
+  assert.equal(earth.meadows.length,27)
+  assert.equal(new Set(animals.map(a=>a.id)).size,16)
+  assert.equal(new Set(animals.map(a=>a.name)).size,11)
+  assert.equal(new Set(landmarks.map(a=>a.name)).size,15)
   for (const name of ['panda','elephant','kangaroo','penguin','dolphin']) {
     const pair = animals.filter(a=>a.name===name)
     assert.equal(pair.length,2)
     assert.ok(normal(pair[0].lat,pair[0].lon).angleTo(normal(pair[1].lat,pair[1].lon))*earth.radius > .8)
   }
-  assert.equal(new Set(earth.woods.map(tree=>tree.family)).size,4)
+  assert.equal(new Set(earth.woods.map(tree=>tree.family==='cherry'?'oak':tree.family)).size,8)
   for (const site of [...earth.woods,...animals,...landmarks]) {
     const {depth} = sample(normal(site.lat,site.lon))
-    if (site.name === 'dolphin') assert.ok(depth>.76)
+    if (site.name === 'dolphin'||site.name==='turtle') assert.ok(depth>.76)
     else assert.equal(depth,0,`${site.name??site.family} is offshore at ${site.lat}, ${site.lon}`)
     if ('height' in site) {
       assert.ok(site.height >= .25 && site.height <= (site.family ? .5 : .45))
@@ -53,6 +56,44 @@ test('lakes and the North Sea shelf are wadeable, open ocean supports swimming',
     assert.equal(sample(normal(lat,lon)).swim,1)
   }
   assert.equal(sample(normal(earth.start.lat,earth.start.lon)).depth,0)
+})
+
+test('manual and tap travel get a 30% boost only in deep water', () => {
+  for (const [lat,lon,speed] of [[0,-145,1.092],[55,4,.84],[24,13,.84]]) {
+    for (const fps of [15,60,120]) {
+      const pose=frame(lat,lon,90)
+      const start=pose.clone()
+      const trip=new Journey()
+      trip.steer(0,1)
+      for (let i=0;i<fps/3;i++) trip.step(pose,1/fps,sample)
+      assert.ok(Math.abs(start.angleTo(pose)*earth.radius-speed/3)<1e-7)
+      trip.walkTo(pose,normal(lat,lon))
+      assert.ok(Math.abs(trip.step(pose,.2,sample)-speed*.2)<1e-7)
+      trip.step(pose,.5,sample)
+      assert.ok(!trip.moving && start.angleTo(pose)<.001)
+    }
+  }
+})
+
+test('the mixed-depth equatorial lap is frame-rate independent', () => {
+  const times=[]
+  for (const fps of [24,60,120]) {
+    const pose=frame(0,0,90)
+    const start=pose.clone()
+    const route=new Journey()
+    route.steer(0,1)
+    let distance=0, seconds=0
+    const lap=20*Math.PI
+    while (distance<lap && seconds<75) {
+      const advance=route.step(pose,1/fps,sample)
+      distance+=advance
+      seconds+=1/fps
+      if (distance>=lap) seconds-=(distance-lap)/advance/fps
+    }
+    assert.ok(start.angleTo(pose)<.005 && seconds>57.5 && seconds<74.8)
+    times.push(seconds)
+  }
+  assert.ok(Math.max(...times)-Math.min(...times)<.01)
 })
 
 test('highest actual mesh vertex is one mouse above sea level in the Himalayas', () => {

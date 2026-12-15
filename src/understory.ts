@@ -1,0 +1,135 @@
+import * as T from 'three'
+import { earth, encounters } from './world.ts'
+import { normal } from './travel.ts'
+import type { Surface } from './surface.ts'
+import { regionAt } from './regions.ts'
+
+const { radius } = earth
+const up = new T.Vector3(0,1,0)
+const near = Math.cos(2.5/radius), far = Math.cos(3.8/radius)
+
+type Patch = { n: T.Vector3, matrix: T.Matrix4, color: T.Color }
+
+export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
+  // Use the local soil line of each patch, not the gallery's unit-height wrapper.
+  function batch(name: string, wet = false) {
+    const part = model.getObjectByName(name)?.children[0]
+    if (!(part instanceof T.Mesh)) throw new Error(`Missing understory patch: ${name}`)
+    // Let moving shallows and foam show through the submerged stones.
+    const material = wet ? new T.MeshBasicMaterial({
+      vertexColors:true, color:0x81dbdf, transparent:true, opacity:.3, depthWrite:false,
+    }) : part.material
+    const mesh = new T.InstancedMesh(part.geometry,material,128)
+    mesh.name = wet ? 'Submerged' : name
+    mesh.frustumCulled = false
+    mesh.visible = false
+    mesh.raycast = () => {}
+    world.add(mesh)
+    return { mesh, patches: [] as Patch[] }
+  }
+  const grass = batch('Tuft'), gravel = batch('Pebbles'), stones = batch('Pebbles',true)
+  const moss = batch('Moss'), mushrooms = batch('Mushrooms'), rock = batch('Outcrop')
+  const beds = [grass,gravel,stones,moss,mushrooms,rock]
+  const clearings = encounters.map(site => ({
+    center: normal(site.lat,site.lon),
+    limit: Math.cos(('clearance' in site ? site.clearance : .38)/radius),
+  }))
+  for (const [lat,lon] of earth.meadows) clearings.push({center:normal(lat,lon),limit:Math.cos(.16/radius)})
+
+  const east = new T.Vector3(), south = new T.Vector3(), slope = new T.Vector3()
+  const rotation = new T.Quaternion(), turn = new T.Quaternion()
+  const point = new T.Vector3(), scale = new T.Vector3()
+  function plant(bed: typeof grass, n: T.Vector3, elevation: number, size: number, angle: number, tint = 0xffffff) {
+    if (clearings.some(({center,limit}) => center.dot(n)>limit)) return
+    east.crossVectors(up,n).normalize()
+    south.crossVectors(east,n)
+    // Fit the little clusters to a patch of hillside their own size.
+    const base = radius + elevation - .002
+    for (const axis of [east,south]) {
+      axis.multiplyScalar(size*.55).addScaledVector(n,base).normalize()
+      axis.multiplyScalar(radius + ground.sample(axis).elevation - .002).addScaledVector(n,-base)
+    }
+    slope.crossVectors(south,east).normalize()
+    rotation.setFromUnitVectors(up,slope).multiply(turn.setFromAxisAngle(up,angle))
+    const matrix = new T.Matrix4().compose(point.copy(n).multiplyScalar(base),rotation,scale.setScalar(size))
+    bed.patches.push({n,matrix,color:new T.Color(tint)})
+  }
+
+  // Jitter equal-area points once. Nothing teleports to follow the camera.
+  let seed = 2803
+  function random() {
+    seed = (Math.imul(seed,1664525)+1013904223) >>> 0
+    return seed / 4294967296
+  }
+  const count = 4200
+  for (let i=0;i<count;i++) {
+    const lat = T.MathUtils.radToDeg(Math.asin((i+.5)*2/count-1)) + random()*1.8-.9
+    if (lat < -56 || lat > 66 || (lat>58 && i%3)) continue
+    const lon = (i*137.508+random()*2)%360-180
+    const n = normal(lat,lon)
+    const { depth, elevation, soft } = ground.sample(n)
+    const region = regionAt(lat,lon,depth,elevation)
+    const angle = random()*Math.PI*2
+    const size = .046 + random()*.048
+    if (depth>0) {
+      if (depth<.43) plant(stones,n,elevation,size*1.27,angle)
+    } else if (elevation>.34) {
+      if (elevation<.81 && i%3) plant(rock,n,elevation,size*1.55,angle)
+    } else if ((soft && region!=='savanna') || elevation>.26 || random()<.2) {
+      if (!soft || random()<.28) plant(gravel,n,elevation,size,angle)
+    } else {
+      plant(grass,n,elevation,size,angle,region==='savanna' ? 0xffd96e : random()<.5 ? 0xa5dc8b : 0x85c77b)
+    }
+  }
+  for (const tree of earth.woods) {
+    if (['acacia','baobab','palm'].includes(tree.family)) continue
+    const n = normal(tree.lat,tree.lon)
+    const angle = random()*Math.PI*2
+    east.crossVectors(up,n).normalize()
+    n.applyAxisAngle(east.applyAxisAngle(n,angle),(.11+random()*.12)/radius)
+    const { elevation, depth, soft } = ground.sample(n)
+    if (!depth && !soft && elevation<.28) {
+      const fungi = random()<.19
+      plant(fungi ? mushrooms : moss,n,elevation, fungi ? .083 : .088+.016*Math.sin(angle),angle)
+    }
+  }
+
+  const last = new T.Vector3()
+  const matrix = new T.Matrix4()
+  const breeze = new T.Vector3()
+  return (position: T.Vector3, time: number, wide: boolean, reduced: boolean) => {
+    if (wide) {
+      for (const {mesh} of beds) mesh.visible = false
+      last.set(0,0,0)
+      return
+    }
+    const changed = last.distanceToSquared(position) > (.06/radius)**2
+    if (changed) last.copy(position)
+    const wind = reduced ? 0 : Math.sin(time*.73+position.x*5)*.55+.38
+    breeze.set(1,0,0).applyQuaternion(rotation.copy(world.quaternion).invert()).multiplyScalar(wind)
+    for (const bed of beds) {
+      if (!changed && bed!==grass) continue
+      const {mesh,patches} = bed
+      let used = 0
+      for (const {n,matrix:base,color} of patches) {
+        const distance = n.dot(last)
+        if (distance<=far) continue
+        matrix.copy(base).scale(scale.setScalar(T.MathUtils.smoothstep(distance,far,near)))
+        if (bed===grass && !reduced) {
+          const sway = .24+.1*Math.sin(time*2.4 - radius*(n.x*3+n.z))
+          const bend = sway*scale.x*point.setFromMatrixColumn(base,1).length()
+          matrix.elements[4] += breeze.x*bend
+          matrix.elements[5] += breeze.y*bend
+          matrix.elements[6] += breeze.z*bend
+        }
+        mesh.setMatrixAt(used,matrix)
+        if (changed) mesh.setColorAt(used,color)
+        if (++used===mesh.instanceMatrix.count) break
+      }
+      mesh.visible = used>0
+      mesh.count = used
+      mesh.instanceMatrix.needsUpdate = true
+      if (changed && mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+    }
+  }
+}

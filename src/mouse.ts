@@ -69,6 +69,8 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   let yaw = 2.28, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
   let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, still=0, balance=0
   const powder = new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshStandardMaterial({color:0xfff9ed}),14)
+  powder.count=0
+  powder.frustumCulled=false
   const flake = new T.Matrix4()
   body.add(powder)
   powder.raycast=()=>{}
@@ -87,6 +89,7 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
     snow=damp(snow,cold?1:0,cold?.46:1.1,dt)
     powder.visible=snow>.04
+    powder.count=powder.visible ? powder.instanceMatrix.count : 0
     if (powder.visible) {
       for (let i=0;i<powder.count;i++) {
         const r=snow*(.012+.005*Math.sin(i*3))

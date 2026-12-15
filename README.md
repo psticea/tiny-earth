@@ -2,25 +2,43 @@
 
 [Play Tiny Earth](https://psticea.github.io/tiny-earth/)
 
-A full-screen mobile toy. Steer with the fixed bottom-right joystick or the
+**Install on a phone:** In Safari on iPhone, choose Share → Add to Home Screen
+and enable Open as Web App if shown. In Chrome on Android, open the menu and
+choose Install app or Add to Home screen. Launch from the icon for fullscreen
+where supported. Allow the first online visit to finish loading and caching
+the world before playing offline. Browser tabs may retain their address bar.
+
+A full-screen mobile toy. Steer with the fixed bottom-center joystick or the
 **arrow keys** on PC. Tap the ground or water to walk or swim there.
-The view stays steady until you stop and swipe to turn. Tap the Eiffel
+The coral dot marks your destination until you arrive or take over. The
+view stays steady until you stop and swipe to turn. Tap the Eiffel
 Tower to light it. Use the globe
 button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
 to rotate Earth without moving the mouse character. Pinch or scroll to zoom.
 Tap or click a destination
 to jump there, or use the button again to return without moving. The mouse wades through
-lakes and the continental shelf, and swims only in deep ocean water.
+lakes and the continental shelf, and swims 30% faster in the deep ocean.
 The shallow Amazon and Nile run through the terrain. Watch for little
 wildflower patches on the grass and wind ripples in the sand.
 
-The world has **48 trees, six landmarks and ten animals**. Walk or swim
+The world has **138 trees, 15 landmarks and 16 animals**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction. Find the
 pyramids in Egypt, the Great Wall in China, Niagara Falls in North America,
 Machu Picchu in Peru or the Opera House on Sydney Harbour. Look for elephants
 in Kenya and Botswana, pandas in Sichuan and the Qinling Mountains, kangaroos
 in eastern and western Australia, penguins on two Antarctic coasts and
 bottlenose dolphins in the Atlantic and Pacific.
+
+Explore Rome, Petra, the Taj Mahal, Mount Fuji, Uluru, Victoria Falls,
+Sugarloaf Mountain, New York Harbor and the Golden Gate. Look for a sloth
+in the Amazon canopy, a llama in the Andes, a bison on the Great Plains,
+a reindeer in Scandinavia, a fennec in the Sahara and a Hawaiian sea turtle.
+Tap animals again for a different response.
+
+The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
+Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
+blossoms follow your location. The sky stays light. Sound starts on interaction;
+the upper-left button remembers your mute preference.
 
 ## Art guide: B, soft sculpted storybook
 

@@ -164,6 +164,7 @@ export class Journey {
   private path: Vector3[] = []
   private inverse = new Quaternion()
   get moving() { return this.move.lengthSq()>0 || this.path.length>0 }
+  get destination() { return this.path[0] }
 
   steer(x: number,y: number) {
     this.path.length=0
@@ -173,23 +174,31 @@ export class Journey {
     this.move.set(0,0)
     this.path=route(pose,destination)
   }
-  step(pose: Quaternion, dt: number) {
-    if (!this.path.length) return travel(pose,this.move.x,this.move.y,dt)
+  step(pose: Quaternion, dt: number, sample: (n:Vector3)=>{swim:number}) {
     let total=0
-    while (this.path.length && dt>0) {
+    while (this.moving && dt>1e-9) {
+      const blend=sample(from.copy(up).applyQuaternion(pose)).swim
+      const factor=MathUtils.lerp(1,earth.swimMultiplier,blend)
+      // Sample again at short intervals so a long frame cannot skip a shore.
+      let slice=Math.min(dt,1/60)
+      if (!this.path.length) {
+        total+=travel(pose,this.move.x,this.move.y,slice*factor)
+        dt-=slice
+        continue
+      }
       const target=this.path[this.path.length-1]
       to.copy(target).applyQuaternion(this.inverse.copy(pose).invert())
       const remaining=to.angleTo(up)*earth.radius
-      const slice=Math.min(dt,remaining/earth.speed)
+      slice=Math.min(slice,remaining/(earth.speed*factor))
       this.move.set(to.x,-to.z).normalize()
-      const moved=travel(pose,this.move.x,this.move.y,slice)
+      const moved=travel(pose,this.move.x,this.move.y,slice*factor)
       total+=moved
       dt-=slice
-      const left=up.clone().applyQuaternion(pose).distanceTo(target)*earth.radius
+      const left=from.copy(up).applyQuaternion(pose).distanceTo(target)*earth.radius
       if (left<.005) this.path.pop()
-      else if (left>=remaining-.000001) this.path.length=0
+      else if (moved<1e-9 || left>=remaining+1e-6) this.path.length=0
+      if (!this.path.length) this.move.set(0,0)
     }
-    if (!this.path.length) this.move.set(0,0)
     return total
   }
 }

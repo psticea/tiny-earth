@@ -4,6 +4,13 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <meta name="theme-color" content="#a2d5e6">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="Tiny Earth">
+    <link rel="manifest" href="/manifest.webmanifest">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="icon" href="/icon-192.png">
     <title>Tiny Earth</title>
     <link rel="stylesheet" href="/src/style.css">
   </head>
@@ -17,8 +24,16 @@
           <path d="M3 16h26M6 8q10 4 20 0M6 24q10-4 20 0"/>
         </svg>
       </button>
+      <button id="mute" aria-label="Mute sound" aria-pressed="false" hidden>
+        <svg viewBox="0 0 32 32" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M4 12h5l8-6v20l-8-6H4Z"/>
+          <path class="on" d="M21 11q4 5 0 10m4-14q7 9 0 18"/>
+          <path class="off" d="m22 13 6 6m0-6-6 6"/>
+        </svg>
+      </button>
       <div id="stick" aria-hidden="true"><i></i></div>
       <div id="pin" hidden></div>
+      <div id="destination" aria-hidden="true" hidden></div>
       <output hidden></output>
     </main>
     <script type="module" src="/src/main.ts"></script>

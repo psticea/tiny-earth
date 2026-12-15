@@ -1,0 +1,60 @@
+// Run after the production build. The dev server intentionally has no worker.
+import assert from 'node:assert/strict'
+import { chromium } from '@playwright/test'
+import { preview } from 'vite'
+
+const server=await preview({base:'/tiny-earth/',preview:{host:'127.0.0.1',port:0}})
+let browser
+try {
+  browser=await chromium.launch({args:['--enable-unsafe-swiftshader']})
+  const page=await browser.newPage({viewport:{width:393,height:852},isMobile:true,hasTouch:true,deviceScaleFactor:3})
+  const errors=[]
+  page.on('pageerror',e=>errors.push(e.message))
+  page.on('requestfailed',r=>errors.push(`${r.url()} ${r.failure()?.errorText}`))
+  await page.goto(server.resolvedUrls.local[0],{waitUntil:'networkidle'})
+  await page.waitForFunction(()=>navigator.serviceWorker.controller!==null,null,{timeout:30000})
+  const session=await page.context().newCDPSession(page)
+  const {installabilityErrors}=await session.send('Page.getInstallabilityErrors')
+  assert.deepEqual(installabilityErrors,[])
+  const download=await page.evaluate(()=>{
+    const requests=[...performance.getEntriesByType('navigation'),...performance.getEntriesByType('resource')]
+    const total=entries=>entries.reduce((sum,r)=>sum+r.transferSize,0)
+    return {
+      first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|oak|tower)\.glb|\/earth\.png|icon-192|manifest/.test(r.name))),
+      full:total(requests),
+    }
+  })
+  console.log('Transfer bytes',download)
+  assert.ok(download.first>0 && download.first<8000000 && download.full<25000000)
+  await page.locator('#mute').tap()
+  await page.context().setOffline(true)
+  const response=await page.reload({waitUntil:'networkidle'})
+  assert.equal(response.fromServiceWorker(),true)
+  await page.waitForSelector('main canvas:nth-of-type(2)')
+  assert.deepEqual(errors,[])
+  assert.equal(await page.locator('#mute').getAttribute('aria-pressed'),'true')
+  await page.locator('#globe').tap()
+  await page.locator('#pin').waitFor({state:'visible'})
+  await page.waitForTimeout(400)
+  await page.locator('#globe').tap()
+  await page.waitForTimeout(1300)
+  await page.keyboard.down('ArrowUp')
+  const fps=await page.evaluate(async()=>{
+    const start=performance.now()
+    let count=0
+    while (performance.now()-start<6000) {
+      await new Promise(requestAnimationFrame)
+      count++
+    }
+    const gl=document.querySelector('canvas').getContext('webgl2')
+    const debug=gl.getExtension('WEBGL_debug_renderer_info')
+    return [count*1000/(performance.now()-start),debug && gl.getParameter(debug.UNMASKED_RENDERER_WEBGL)]
+  })
+  await page.keyboard.up('ArrowUp')
+  console.log('Offline travel FPS, renderer',fps)
+  assert.deepEqual(errors,[])
+  assert.equal(await page.locator('output').isVisible(),false)
+} finally {
+  await browser?.close()
+  await server.close()
+}

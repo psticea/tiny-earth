@@ -6,10 +6,14 @@ import { controls } from './input.ts'
 import { surface } from './surface.ts'
 import { rig } from './mouse.ts'
 import { populate } from './props.ts'
+import { sound } from './sound.ts'
+import { regionAt } from './regions.ts'
 
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
 const pin = document.querySelector<HTMLElement>('#pin')!
+const marker = document.querySelector<HTMLElement>('#destination')!
+const mute = document.querySelector<HTMLButtonElement>('#mute')!
 const { radius, start } = earth
 const pose = frame(start.lat, start.lon, start.heading)
 const overview = new T.Quaternion()
@@ -85,13 +89,15 @@ async function startGame() {
   const renderer = new T.WebGLRenderer({ canvas, alpha: true, antialias: true })
   renderer.shadowMap.enabled = true
   renderer.shadowMap.type = T.PCFShadowMap
-  new ResizeObserver(() => {
+  let lowPower=false
+  function resize() {
     const { clientWidth: w, clientHeight: h } = canvas
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 3))
+    renderer.setPixelRatio(Math.min(devicePixelRatio, lowPower ? 1.25 : 2.25, Math.sqrt(1900000/(w*h))))
     renderer.setSize(w, h, false)
     camera.aspect = w / h
     camera.updateProjectionMatrix()
-  }).observe(canvas)
+  }
+  new ResizeObserver(resize).observe(canvas)
   const loader = new GLTFLoader()
   async function load(name: ModelName) {
     const model = (await loader.loadAsync(earth.assets[name])).scene
@@ -111,21 +117,35 @@ async function startGame() {
     }
   }
   const [ground, player, tower, oak] = await Promise.all([surface(),load('mouse'),load('tower'),load('oak')])
+  const audio=sound(mute)
+  mute.hidden=false
+  let weather: ReturnType<typeof import('./atmosphere.ts').atmosphere> | undefined
   world.add(ground.mesh)
   scene.add(player)
   const props = populate(world,ground,tower,oak)
+  let detail: ReturnType<typeof import('./understory.ts').addUnderstory> | undefined
   function approach(site: Encounter) {
     const offset = 'clearance' in site ? 1.48 : 1.02
-    pose.copy(frame(site.lat,site.lon,0))
-    const side = encounterId(site)==='panda-qinling' ? -.38 : .38
-    pose.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,side).normalize(),offset/radius))
-    jump(pose,point.copy(up).applyQuaternion(pose))
+    const ocean=site.name==='dolphin'||site.name==='turtle'
+    const back = new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,.38).normalize(),offset/radius)
+    // Prefer a frontal approach, but don't put a land visitor offshore.
+    for (const bearing of [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]) {
+      pose.copy(frame(site.lat,site.lon,bearing)).multiply(back)
+      jump(pose,point.copy(up).applyQuaternion(pose))
+      const landing=ground.sample(point.copy(up).applyQuaternion(pose))
+      if (ocean ? landing.swim>.95 : !landing.depth) break
+    }
   }
   if (import.meta.env.DEV && check) {
     const destination = encounters.find(s => encounterId(s) === check)
     if (destination) approach(destination)
     if (check === 'amazon') pose.copy(frame(-3.871856,-63.653809,95))
     if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
+    const regions:Record<string,[number,number]> = {
+      arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-3,37],
+      himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[36,138.5],
+    }
+    if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
   }
   const animate = rig(player,world,ground)
   const position = new T.Vector3()
@@ -160,7 +180,7 @@ async function startGame() {
   const rotateKeys = controls(canvas,button,journey,{
     mode: () => canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
     toggle, rotate, select:choose, explore:site=>{
-      props.explore(site)
+      audio.react(site.name,props.explore(site))
       reactionAge=0
       animate.lookAt(props.sites.get(site)!.anchor.getWorldPosition(point))
     },
@@ -175,30 +195,62 @@ async function startGame() {
   let previous = 0
   let height = 0
   let time = 0
+  let sampleTime=0, samples=0
   document.addEventListener('visibilitychange', () => { previous = 0 })
   renderer.setAnimationLoop(now => {
     if (document.hidden) return
     const dt = previous ? (now - previous) / 1000 : 0
     previous = now
     time += dt
+    if (!lowPower && time>2 && dt>0 && dt<.4) {
+      sampleTime+=dt
+      samples++
+      if (sampleTime>2) {
+        if (samples/sampleTime<28) {
+          lowPower=true
+          sun.castShadow=false
+          renderer.shadowMap.enabled=false
+          resize()
+        }
+        samples=sampleTime=0
+      }
+    }
     rotateKeys(dt)
-    const distance = canMove() ? journey.step(pose,dt) : 0
+    const distance = canMove() ? journey.step(pose,dt,ground.sample) : 0
     position.copy(up).applyQuaternion(pose)
     reactionAge+=dt
     const wind=reduced.matches?0:Math.sin(time*.73+position.x*5)*.55+.38
     const here = animate(pose,move,distance,dt,time,wind,reduced.matches)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const t = aim(dt,height)
+    const goal=journey.destination
+    marker.hidden=!goal || !canMove()
+    if (goal && !marker.hidden) {
+      point.copy(goal).multiplyScalar(radius+ground.sample(goal).elevation+.012)
+        .applyQuaternion(world.quaternion).project(camera)
+      marker.style.left=`${50+50*point.x}%`
+      marker.style.top=`${50-50*point.y}%`
+    }
     player.visible = t < .32
     props.contact.visible = player.visible && here.depth < .08
     props.contact.position.y = radius + here.elevation + .009
     const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
     props.update(dt,time,camera,eye,t>.5,position,wind,reduced.matches)
+    detail?.(position,time,t>.35,reduced.matches||lowPower)
     ground.time.value = reduced.matches ? 0 : time
-    ground.cull(eye,t>.5)
+    ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
+    const lat=T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(position.y,-1,1)))
+    const lon=T.MathUtils.radToDeg(Math.atan2(position.x,position.z))
+    const state={...here,lat,lon,dt,time,distance,wide:wide||zoom>0,wind,lowPower,
+      active:reactionAge<2.2,reduced:reduced.matches,moving:distance>0}
+    audio.update(state)
+    weather?.(state)
     if (import.meta.env.DEV && check !== null) {
-      const bounds = new T.Box3().setFromObject(player,true)
+      const bounds = new T.Box3()
+      player.traverseVisible(mesh=>{
+        if (mesh instanceof T.Mesh && !(mesh instanceof T.InstancedMesh)) bounds.expandByObject(mesh,true)
+      })
       const top = point.set(0,bounds.max.y,0).project(camera).y
       const bottom = point.set(0,bounds.min.y,0).project(camera).y
       const targets = []
@@ -211,36 +263,54 @@ async function startGame() {
         pose: pose.toArray(), world: world.quaternion.toArray(),
         facing: player.getWorldDirection(point).toArray(),
         zoom, magnification, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
-        elevation: here.elevation, targets,
+        elevation: here.elevation, targets,region:regionAt(lat,lon,here.depth,here.elevation),lowPower,
       })
     }
   })
 
   // Let Paris paint before starting the remaining packaged model requests.
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
-  await Promise.all((['conifer','palm','canopy','flowers'] as const).map(async family => {
+  const {atmosphere}=await import('./atmosphere.ts')
+  weather=atmosphere(document.querySelector('main')!,{world,camera,ground})
+  await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry'] as const).map(async family => {
     props.plant(family,await load(family))
   }))
-  const { animalReaction } = await import('./animals.ts')
-  await Promise.all([...new Set(animals.map(site=>site.name))].map(async name => {
-    const source = await load(name)
-    for (const site of animals.filter(site=>site.name===name)) {
-      const model = source.clone()
-      props.addEncounter(site,model,animalReaction(name,model))
+  const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed] = await Promise.all([
+    import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./places.ts'),import('./understory.ts'),load('understory'),
+  ])
+  detail=addUnderstory(world,ground,bed)
+  // Limit simultaneous decodes and reuse the same mesh data for each pair.
+  const queue=[...new Set(animals.map(site=>site.name)),...landmarks.map(site=>site.name)]
+  async function populateNext() {
+    for (let name=queue.shift();name;name=queue.shift()) {
+      if (name==='tower') continue
+      const source=await load(name)
+      for (const site of encounters.filter(site=>site.name===name)) {
+        if ('height' in site) {
+          const model = source.clone()
+          const species=site.name
+          const react=species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
+            ? animalReaction(species,model) : wildlifeReaction(species,model)
+          props.addEncounter(site,model,react)
+        } else if (site.name!=='tower') {
+          const id=site.name
+          const react=id==='giza'||id==='wall'||id==='sydney'||id==='machu'||id==='niagara'
+            ? landmarkReaction(id,source) : placeReaction(id,source)
+          props.addEncounter(site,source,react)
+        }
+      }
     }
-  }))
-  const { landmarkReaction } = await import('./landmarks.ts')
-  await Promise.all(landmarks.map(async site => {
-    if (site.name === 'tower') return
-    const model = await load(site.name)
-    props.addEncounter(site,model,landmarkReaction(site.name,model))
-  }))
+  }
+  await Promise.all([populateNext(),populateNext(),populateNext()])
+  if (import.meta.env.PROD && 'serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline installation unavailable',error))
+  }
 }
 startGame().catch(error => {
   console.error(error)
   const output = document.querySelector('output')!
   output.hidden = false
   output.value = canvas.getContext('webgl2')
-    ? 'Small Earth could not load its models or map. Please reload the page.'
-    : 'Small Earth needs WebGL 2. Try opening it in a recent mobile browser.'
+    ? 'Tiny Earth could not load its models or map. Please reload the page.'
+    : 'Tiny Earth needs WebGL 2. Try opening it in a recent mobile browser.'
 })

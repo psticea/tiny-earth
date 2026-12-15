@@ -138,6 +138,10 @@ export async function surface() {
         land = mix(land,vec3(.87,.54,.32),smoothstep(.53,.65,map.b));
         land = mix(land,vec3(.73,.64,.52),smoothstep(.65,.72,map.b));
         land = mix(land,vec3(.64,.72,.60),smoothstep(.85,.93,normalize(p).y+.02*(pigment-.5)));
+        vec2 savanna = (st-vec2(.602,.49))*vec2(37.,19.);
+        float grass = 1.-smoothstep(.51,1.16,length(savanna)+.23*(pigment-.5));
+        float breeze = sin(dot(p,vec3(17.,2.,8.))+time*1.6+pigment*9.);
+        land = mix(land,vec3(.855,.727,.35)+.07*(pigment-.5)+.024*breeze,grass*.79);
         land = mix(land, vec3(.61,.57,.64),smoothstep(.205,.345,altitude));
         float ice = max(smoothstep(.36,.445,altitude+.045*tooth), smoothstep(.91,.98,abs(normalize(p).y)));
         ice = max(ice,1.-smoothstep(-.87,-.84,normalize(p).y));
@@ -173,6 +177,8 @@ export async function surface() {
         float light = dot(norm,normalize(vec3(-.62,.84,.25)));
         col *= mix(vec3(.54,.62,.76),vec3(1.08,1.04,.99),smoothstep(-.35,1.,light));
         col *= mix(vec3(.64,.72,.81),vec3(1.),getShadowMask());
+        float shade = smoothstep(.58,.87,noise(p*.91+vec3(time*.033,0.,0.)));
+        col *= 1.-.07*shade;
         float rim = 1.-max(0.,dot(normalize(eye),norm));
         col = mix(col,vec3(.89,.94,.92),.58*rim*rim);
         gl_FragColor = vec4(col,1.);
@@ -213,14 +219,14 @@ export async function surface() {
       mesh.add(piece)
     }
   }
-  function cull(eye: T.Vector3, wide: boolean) {
+  function cull(eye: T.Vector3, wide: boolean, lowPower: boolean) {
     // A summit can be visible beyond the sea-level horizon.
     const limit = Math.acos(radius/eye.length()) + Math.acos(radius/(radius+earth.summit))
     for (const {piece,near,far} of patches) {
       const {center,radius: extent} = piece.geometry.boundingSphere!
       piece.visible = center.angleTo(eye) <= limit + Math.asin(extent/radius)
       piece.geometry.setIndex(wide ? far : near)
-      piece.receiveShadow = !wide
+      piece.receiveShadow = !wide && !lowPower
     }
   }
   return { mesh, sample, time, cull }

@@ -12,10 +12,16 @@ for (const site of encounters) {
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
     await page.goto(`/?check=${name}`)
     const canvas = page.locator('main > canvas').first()
-    const targets = async () => JSON.parse(await canvas.getAttribute('data-frame')).targets
+    const targets = async () => {
+      const value=await canvas.getAttribute('data-frame')
+      return value ? JSON.parse(value).targets : []
+    }
     await expect(canvas).toHaveAttribute('data-frame',/targets/)
-    await expect.poll(async ()=>(await targets()).length).toBe(16)
+    await expect.poll(async ()=>(await targets()).length,{timeout:15000}).toBe(31)
     await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+    const landing=JSON.parse(await canvas.getAttribute('data-frame'))
+    if (site.name==='dolphin'||site.name==='turtle') expect(landing.swim).toBeGreaterThan(.95)
+    else expect(landing.depth).toBe(0)
     const target = (await targets()).find(site=>site.name===name)
     const tap = () => page.touchscreen.tap(target.x,target.y)
     await tap()

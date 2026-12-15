@@ -1,0 +1,177 @@
+import { blend, cord, exportModel, joint, oval, sewn } from './models.mjs'
+
+const { sin, cos, PI } = Math
+const rows = Array.from({length:10}, (_,i) => i * PI / 9)
+const radial = (a,r,y) => [r*sin(a),y,r*cos(a)]
+
+// Carry a cool shadow around the underside of each scalloped mass of leaves.
+function leaves(root, [x,y,z], w,h,d, shade,light, phase) {
+  const ripple = (t,a) => sin(4*a+phase)*sin(2*t+phase) + .54*cos(6*a+3*t+phase)
+  return sewn(root,rows,16,(t,a) => {
+    const lobe = ripple(t,a)
+    const span = sin(t)*(1+.077*lobe)
+    return [x+w*span*sin(a),y+h*(.119*span*lobe-cos(t)),z+d*span*cos(a)]
+  },(t,a) => blend(shade,light,.46-.43*cos(t)+.078*ripple(t,a)))
+}
+
+function stem(root,profile,color) {
+  sewn(root,profile,16,([y,r,x=0],a) => {
+    const radius = r*(1+.046*sin(6*a+3*y))
+    return [x+radius*sin(a),y,radius*cos(a)]
+  },([y],a) => color(y,a))
+}
+
+function birch() {
+  const root = joint(null,'SilverBirch')
+  const profile = Array.from({length:33},(_,i) => {
+    const y = i/48
+    return [y,.037-.029*y+.019*Math.exp(-25*y),.016*sin(9*y)]
+  })
+  stem(root,profile,(y,a) => {
+    const scar = sin(y*68+.25*sin(3*a))+.47*cos(a*2-y*23)
+    return blend('#4e4241','#fff7df',scar>1.03 ? .04 : .82+.15*cos(3*a))
+  })
+  for (let i=0;i<6;i++) {
+    const a = i*2.4, y = .48+.058*i
+    const end = radial(a,.114-.007*i,y+.046)
+    const start = y-.21
+    cord(root,'#dcd3b8',.013,[[.016*sin(9*start),start,0],radial(a,.076,y-.112),end],5)
+    leaves(root,end,.126,.18,.12,'#487240',i%2 ? '#b8d765' : '#d1d654',a)
+  }
+  leaves(root,[0,.834,0],.129,.174,.132,'#679241','#d5e476',.2)
+  return root
+}
+
+function acacia() {
+  const root = joint(null,'UmbrellaThorn')
+  stem(root,[[0,.082],[.08,.055],[.24,.047,-.022],[.39,.042,.017],[.59,.03,-.02],[.82,.017]],
+    (y,a) => blend('#64392f','#be8052',.35+.2*cos(3*a-y*5)))
+  for (let i=0;i<7;i++) {
+    const a = i*2*PI/7, y = .7+.061*sin(3*a+.7)
+    const fork = radial(a,.26,y-.16), tip = radial(a,.405,y)
+    cord(root,'#855036',.029,[[.012,.37,0],radial(a,.11,.454),fork,tip],7)
+    cord(root,'#905b3e',.016,[fork,radial(a+.24,.3,y-.059),radial(a+.26,.34,y)],5)
+    leaves(root,tip,.272,.114,.255,'#3b5b35',i%2 ? '#9cb344' : '#b2bd4b',a)
+  }
+  for (let i=0;i<3;i++) {
+    const a = i*2.1
+    const top = radial(a,.164,.847+.021*cos(a))
+    cord(root,'#835037',.019,[[-.018,.55,0],radial(a,.126,.68),top],5)
+    leaves(root,top,.312,.127,.284,'#506433','#c1cc58',a)
+  }
+  return root
+}
+
+function baobab() {
+  const root = joint(null,'Baobab')
+  stem(root,[[0,.226],[.05,.178],[.23,.153,.014],[.41,.14,.021],[.55,.109,.008],
+    [.61,.091],[.65,.079],[.681,.038],[.69,0]],
+  (y,a) => blend('#975642','#edb778',.27+.135*sin(5*a+6*y)+.1*cos(a*8)+.32*y))
+  for (let i=0;i<6;i++) {
+    const a = i*2.4, inner = i>3
+    const fork = radial(a,inner ? .085 : .201,inner ? .757 : .635)
+    const tip = radial(a,inner ? .136 : .288,inner ? .892 : .761+.048*cos(4*a))
+    cord(root,'#ab6b46',inner ? .041 : .046,
+      [[.013,.47,0],radial(a,inner ? .055 : .148,.56),fork,tip],8)
+    const bud = radial(a+.435,inner ? .101 : .262,tip[1]+.07)
+    cord(root,'#a36844',.024,[fork,radial(a+.324,.194,tip[1]-.024),bud],5)
+    leaves(root,tip,.149,.114,.142,'#455829','#88ad3c',a)
+    leaves(root,bud,.111,.097,.123,'#59682e','#b3bc41',a+1)
+  }
+  return root
+}
+
+function eucalyptus() {
+  const root = joint(null,'BlueGum')
+  stem(root,[[0,.082],[.06,.053,-.014],[.19,.042,-.033],[.33,.035,.019],
+    [.44,.031,.029],[.58,.026,-.026],[.69,.018,-.014],[.83,.012,.042]],
+  (y,a) => blend('#ac7957','#ffe8c0',.62+.32*sin(3*a+y*7)+.17*cos(7*a-y*4)))
+  for (let i=0;i<5;i++) {
+    const a = 1.25+i*2.4, y = .487+i*.086
+    const branch = radial(a,.243-.023*i,y)
+    const base = i>2 ? [-.02,.57,0] : [.02,.33,0]
+    cord(root,'#dcc09a',.021,[base,radial(a,.162,y-.12),branch],8)
+    leaves(root,branch,.139,.127,.142,'#214d48',i%2 ? '#8db875' : '#68af91',a)
+    for (const side of [-1,1]) {
+      const end = radial(a+.38*side,.315-.024*i,y-.068)
+      leaves(root,end,.064,.136,.077,'#23595b','#71a984',a+side)
+    }
+  }
+  leaves(root,[.023,.882,0],.178,.132,.153,'#366957','#a0c78c',2)
+  return root
+}
+
+function cherry() {
+  const root = joint(null,'FloweringBroadleaf')
+  stem(root,[[0,.094],[.084,.056],[.219,.053,-.037],[.31,.046],[.44,.036,.077],[.68,.02,.044]],
+    (y,a) => blend('#593737','#a75d46',.4+.14*sin(3*a+7*y)))
+  for (let i=0;i<10;i++) {
+    const a = i*2.4, high = i>5
+    const y = high ? .765+.039*cos(a) : .56+.09*cos(3*a+.4)
+    const r = high ? .114 : .264
+    const tip = radial(a,r,y)
+    const start = high ? [.069,.443,0] : [-.025,.247,0]
+    cord(root,'#77433a',.026,[start,radial(a-.18,r*.73,y-.157),tip],6)
+    leaves(root,tip,.22,high ? .194 : .161,.204,'#b54867',high ? '#ffddd9' : '#ffadb7',a)
+    for (const offset of [-.145,.27]) {
+      const b = a+offset
+      const flower = sewn(root,[[-.025,0],[0,.039],[.013,.042],[.014,.018],[.016,0]],15,
+        ([v,r],c) => {
+          const span = r*(1+.2*cos(5*c))
+          return [span*sin(c),v,span*cos(c)]
+        },([v,r]) => v>0 && r<.02 ? '#ffb655' : offset>0 ? '#ffdddc' : '#fff4ea')
+      flower.position.set(tip[0]+.195*sin(b),y+.061+.017*sin(9*b),tip[2]+.195*cos(b))
+      flower.rotation.set(1.11,b,0,'YXZ')
+    }
+  }
+  return root
+}
+
+// Each named group becomes one reusable, vertex-painted patch. Local zero is
+// the soil line; the undersides of rocks, bulbs and stems extend into it.
+function understory() {
+  const root = joint(null,'Understory')
+  const grass = joint(root,'Tuft',0,4.35)
+  for (let i=0;i<5;i++) {
+    const a = i*2.4, h = 1-.1*i
+    const blade = sewn(grass,[[0,.08],[.18,.16],[.55,.125],[.88,.075],[1,0]],6,
+      ([t,r],b) => [r*sin(b),h*t-.08,.074*r*cos(b)+.084*(i+.4)+(.16+.088*i)*t*t],
+      ([t]) => blend('#9a913d','#fff8a0',t))
+    blade.rotation.y = a
+  }
+
+  const stones = joint(root,'Pebbles',0,1.29)
+  oval(stones,'#928380',-.21,.02,0,.61,.31,.41,10)
+  oval(stones,'#cdb592',.41,.03,.27,.32,.22,.31,9)
+  oval(stones,'#bb9d86',.59,0,-.26,.21,.138,.16,8)
+  const moss = joint(root,'Moss',0,2.02)
+  oval(moss,'#508849',-.19,0,0,.66,.232,.458,10)
+  oval(moss,'#799f44',.34,.036,.15,.42,.149,.393,9)
+  oval(moss,'#97b647',.08,.026,-.29,.354,.138,.32,8)
+  for (const side of [-1,1]) {
+    const leaf = oval(moss,side<0 ? '#e8b546' : '#d28439',side*.31,.22,side*.1,.128,.046,.267,8)
+    leaf.rotation.set(.19,side*.94,-side*.24)
+  }
+
+  const fungi = joint(root,'Mushrooms',0,2.97)
+  for (const [x,z,s] of [[-.22,0,1],[.29,.14,.66]]) {
+    oval(fungi,'#fce4b9',x,.273*s,z,.128*s,.411*s,.128*s,8)
+    sewn(fungi,[[.51,0],[.51,.28],[.566,.4],[.704,.36],[.88,.235],[.931,0]],10,
+      ([y,r],a) => [x+s*r*sin(a),s*y,z+s*r*cos(a)],
+      ([y]) => y<.54 ? '#f7cf95' : blend('#ad422c','#ff9944',(y-.55)*2.5))
+  }
+  const ridge = joint(root,'Outcrop',0,0)
+  for (const [x,z,s] of [[-.31,0,.72],[.28,0,1],[.04,.45,.47]]) {
+    sewn(ridge,[[-.59,.57],[.06,.65],[.22,.611],[.47,.51],[.54,.49],[.7,.32],[.77,.16],[.79,0]],12,
+      ([y,r],a) => [x+s*(r*sin(a)+y*.22),s*(y+.19*r*cos(3*a+x)),z+s*r*cos(a)*.82],
+      ([y],a) => {
+        const stone = blend('#726b83','#cfc1cb',.46+.52*y+.08*cos(4*a))
+        return blend(stone,'#fff9ed',(y+.12*sin(3*a+z)-.51)*6)
+      })
+  }
+  return root
+}
+
+for (const [name,create] of Object.entries({birch,acacia,baobab,eucalyptus,cherry,understory})) {
+  await exportModel(name,create)
+}

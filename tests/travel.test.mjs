@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Quaternion, Vector3 } from 'three'
 import { frame, Journey, jump, normal, travel } from '../src/travel.ts'
-import { animals, earth, landmarks } from '../src/world.ts'
+import { animals, earth, encounters, encounterId, footprints, landmarks } from '../src/world.ts'
 
 for (const fps of [24, 60, 120]) {
   test(`equator, date line and both poles at ${fps} fps`, () => {
@@ -45,20 +45,21 @@ const clearance = pose => location(pose).angleTo(tower) * earth.radius
 
 test('tap travel detours around Paris, stops on arrival, and supports replacing or cancelling a route', () => {
   const path = new Journey()
+  const land = () => ({swim:0})
   const pose = frame(earth.tower.lat-5,earth.tower.lon,0)
   const goal = normal(earth.tower.lat+5,earth.tower.lon)
   path.walkTo(pose,goal)
   for (let i=0;i<150 && path.moving;i++) {
-    assert.ok(path.step(pose,.05)<=.042001)
+    assert.ok(path.step(pose,.05,land)<=.042001)
     assert.ok(clearance(pose)>=earth.tower.clearance-1e-7)
   }
   assert.ok(!path.moving && location(pose).distanceTo(goal)<.001)
   path.walkTo(pose,tower)
   path.walkTo(pose,normal(earth.tower.lat+7,earth.tower.lon))
-  path.step(pose,.1)
+  path.step(pose,.1,land)
   assert.ok(clearance(pose)>.9)
   path.steer(0,0)
-  assert.equal(path.step(pose,1),0)
+  assert.equal(path.step(pose,1,land),0)
 })
 
 test('a long frame cannot carry her through the tower and she can back away', () => {
@@ -95,22 +96,50 @@ test('globe jumps reach the requested surface normal except inside a landmark', 
   }
 })
 
-test('walking, swimming and jumping cannot put the mouse inside either animal of a pair', () => {
+test('walking, swimming and jumping cannot put the mouse inside an animal', () => {
   for (const site of animals) {
     const center = normal(site.lat,site.lon)
     const pose = frame(site.lat,site.lon,-site.rotation)
     const before = new Vector3(1,0,0).applyQuaternion(pose)
-    pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),.53/earth.radius))
+    const margin=.2+footprints[site.name].halfWidth*site.height
+    pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),(margin+.1)/earth.radius))
     const open = pose.clone()
     jump(open,location(pose))
     assert.ok(open.angleTo(pose)<1e-7,`approach to ${site.id} is obstructed`)
     travel(pose,1,0,1.5)
     assert.ok(location(pose).dot(before)<0,`crossed ${site.id}`)
     const stop = location(pose).angleTo(center)*earth.radius
-    assert.ok(stop>.28 && stop<.53,`stopped ${stop} from ${site.id}`)
+    assert.ok(Math.abs(stop-margin)<1e-6,`stopped ${stop} from ${site.id}`)
     travel(pose,-1,0,.15)
     assert.ok(location(pose).angleTo(center)*earth.radius > stop+.1,`stuck beside ${site.id}`)
     jump(pose,center)
     assert.ok(location(pose).angleTo(center)*earth.radius>.28,`landed inside ${site.id}`)
+  }
+})
+
+test('each encounter has an open approach and lets the mouse slide around its edge', () => {
+  for (const site of encounters) {
+    const radius=site.clearance ?? .2+footprints[site.name].halfWidth*site.height
+    const center=normal(site.lat,site.lon)
+    const directions=[1,-1].map(sign=>{
+      const pose=frame(site.lat,site.lon,-site.rotation)
+      pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),sign*(radius+.12)/earth.radius))
+      return {sign,pose}
+    })
+    const start=directions.find(({pose})=>{
+      const safe=pose.clone()
+      jump(safe,location(pose))
+      return safe.angleTo(pose)<1e-7
+    })
+    assert.ok(start,`no safe approach to ${encounterId(site)}`)
+    const {sign,pose}=start
+    const before=pose.clone()
+    let closest=Infinity
+    for(let i=0;i<40;i++){
+      travel(pose,sign,.35,.02)
+      closest=Math.min(closest,location(pose).angleTo(center)*earth.radius)
+    }
+    assert.ok(closest>=radius-1e-6 && closest<radius+.04,encounterId(site))
+    assert.ok(location(pose).applyQuaternion(before.invert()).z<-.01,encounterId(site))
   }
 })
