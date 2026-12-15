@@ -1,14 +1,14 @@
-# Small Earth
+# Tiny Earth
 
-[Play Small Earth](https://psticea.github.io/tiny-earth/)
+[Play Tiny Earth](https://psticea.github.io/tiny-earth/)
 
-A portrait browser toy. Drag on open ground in the lower screen or hold
-the **arrow keys** on PC to move. Combine arrows to travel diagonally.
-Hold Right to turn once: the globe rotates until you're looking over her
-shoulder, and she continues straight. Release and steer again to turn
-relative to the new view. Walk around the Eiffel Tower and tap or click it to light it. Use the globe
+A full-screen mobile toy. Steer with the fixed bottom-right joystick or the
+**arrow keys** on PC. Tap the ground or water to walk or swim there.
+The view stays steady until you stop and swipe to turn. Tap the Eiffel
+Tower to light it. Use the globe
 button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
-to rotate Earth without moving the mouse character. Tap or click a destination
+to rotate Earth without moving the mouse character. Pinch or scroll to zoom.
+Tap or click a destination
 to jump there, or use the button again to return without moving. The mouse wades through
 lakes and the continental shelf, and swims only in deep ocean water.
 The shallow Amazon and Nile run through the terrain. Watch for little
@@ -30,7 +30,7 @@ the upper left, sea-glass shallows, pear meadows, pine shadows, lavender
 rock and ivory snow. No outlines, map labels, borders or angular facets.
 Frame the mouse from behind at about 15% of portrait height. Keep the bronze
 tower clear of her ears and leave the lower third free for the player's thumb.
-One standing mouse is one unit; Earth is 15 across. Each landmark and the
+One standing mouse is one unit; Earth is 20 across. Each landmark and the
 highest Himalayan summit are one unit high. The tree crowns top out at
 0.5 units and animals range from 0.25 to 0.45 units.
 

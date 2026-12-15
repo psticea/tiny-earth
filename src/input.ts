@@ -1,109 +1,143 @@
 import { Vector2 } from 'three'
-import type { FollowHeading } from './travel.ts'
+import type { Journey } from './travel.ts'
 import type { Encounter } from './world.ts'
 
-export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, follow: FollowHeading,
-  toggle: () => void, hit: (x: number, y: number) => Encounter | undefined, explore: (target: Encounter) => void,
-  canMove: () => boolean, inOverview: () => boolean, jump: (x: number, y: number) => void,
-  rotate: (dx: number, dy: number) => void) {
+type Actions = {
+  mode: () => 'overview' | 'follow' | 'transition'
+  toggle: () => void
+  hit: (x:number,y:number) => Encounter | undefined
+  explore: (site:Encounter) => void
+  select: (x:number,y:number) => void
+  look: (dx:number) => void
+  rotate: (dx:number,dy:number) => void
+  zoom: (factor:number) => void
+}
+
+export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, journey: Journey, actions: Actions) {
   const stick = document.querySelector<HTMLElement>('#stick')!
   const knob = stick.querySelector('i')!
-  const stickOffset = new Vector2()
   const keys = new Set<string>()
-  const anchor = new Vector2()
-  const last = new Vector2()
-  let pointer: number | undefined
+  const pointers = new Map<number,Vector2>()
+  const anchor = new Vector2(), last = new Vector2()
+  let gesture: 'stick'|'rotate'|'pinch'|'look'|'moving'|'button'|'ignore' = 'ignore'
   let dragged = false
-  let steering = false
   let picked: Encounter | undefined
-  let choosing = false
 
   function stop() {
-    pointer = undefined
-    canvas.classList.remove('rotating')
+    pointers.clear()
     keys.clear()
-    stick.hidden = true
-    follow.steer(0,0,false)
+    canvas.classList.remove('rotating')
+    knob.style.transform = ''
+    journey.steer(0,0)
+    gesture='ignore'
   }
+  const horizontal = () => Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
+  const vertical = () => Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'))
   function arrows(e: KeyboardEvent) {
     if (!['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.key)) return
-    if (e.type === 'keydown' && (e.altKey || e.ctrlKey || e.metaKey)) return
+    if (e.type==='keydown' && (e.altKey || e.ctrlKey || e.metaKey)) return
     e.preventDefault()
-    if (pointer !== undefined || (!canMove() && !inOverview())) return
-    if (e.type === 'keyup') {
+    if (e.type==='keyup') {
       if (!keys.delete(e.key)) return
     } else {
-      if (e.repeat || keys.has(e.key)) return
+      if (e.repeat || actions.mode()==='transition' || gesture==='stick') return
       keys.add(e.key)
     }
-    if (canMove()) follow.steer(
-      Number(keys.has('ArrowRight')) - Number(keys.has('ArrowLeft')),
-      Number(keys.has('ArrowUp')) - Number(keys.has('ArrowDown')),
-      true,
-    )
+    if (actions.mode()==='follow') journey.steer(horizontal(),vertical())
   }
-  window.addEventListener('keydown', arrows)
-  window.addEventListener('keyup', arrows)
+  window.addEventListener('keydown',arrows)
+  window.addEventListener('keyup',arrows)
+
   function update(e: PointerEvent) {
-    if (e.pointerId !== pointer) return
-    const x = e.clientX - anchor.x
-    const y = e.clientY - anchor.y
-    if (Math.hypot(x, y) > 7) dragged = true
-    if (choosing && dragged && inOverview()) {
+    const point=pointers.get(e.pointerId)
+    if (!point) return
+    if (gesture==='pinch') {
+      if (pointers.size!==2) return
+      const [a,b]=pointers.values()
+      const before=a.distanceTo(b)
+      point.set(e.clientX,e.clientY)
+      if (before>4 && a.distanceTo(b)>4) actions.zoom(a.distanceTo(b)/before)
+      return
+    }
+    point.set(e.clientX,e.clientY)
+    if (gesture==='stick') {
+      const offset=point.clone().sub(anchor).divideScalar(stick.clientWidth*.36).clampLength(0,1)
+      if (offset.length()<.12) offset.set(0,0)
+      journey.steer(offset.x,-offset.y)
+      knob.style.transform=`translate(${offset.x*stick.clientWidth*.33}px,${offset.y*stick.clientWidth*.33}px)`
+      return
+    }
+    if (point.distanceTo(anchor)>7) dragged=true
+    if (!dragged) return
+    if (gesture==='rotate') {
       canvas.classList.add('rotating')
-      rotate(e.clientX-last.x,e.clientY-last.y)
-      last.set(e.clientX,e.clientY)
-    }
-    if (steering && dragged) {
-      stickOffset.set(x, -y).divideScalar(52).clampLength(0, 1)
-      if (Math.hypot(x,y) <= 7) stickOffset.set(0,0)
-      follow.steer(stickOffset.x,stickOffset.y,false)
-      knob.style.transform = `translate(${52 * stickOffset.x}px,${-52 * stickOffset.y}px)`
-      stick.hidden = false
-    }
+      actions.rotate(point.x-last.x,point.y-last.y)
+    } else if (gesture==='look' && !journey.moving) actions.look(point.x-last.x)
+    last.copy(point)
   }
-  for (const target of [canvas, button] as HTMLElement[]) {
-    target.addEventListener('pointerdown', e => {
-      if (pointer !== undefined || !e.isPrimary || e.button !== 0 || (!canMove() && !inOverview())) return
-      stop()
-      pointer = e.pointerId
-      target.setPointerCapture(pointer)
-      anchor.set(e.clientX, e.clientY)
+  for (const target of [canvas,button,stick] as HTMLElement[]) {
+    target.addEventListener('pointerdown',e=>{
+      const mode=actions.mode()
+      if (mode==='transition' || e.button!==0) return
+      if (pointers.size) {
+        if (mode!=='overview' || target!==canvas || gesture!=='rotate') return
+        pointers.set(e.pointerId,new Vector2(e.clientX,e.clientY))
+        target.setPointerCapture(e.pointerId)
+        gesture='pinch'
+        return
+      }
+      if (!e.isPrimary) return
+      target.setPointerCapture(e.pointerId)
+      anchor.set(e.clientX,e.clientY)
       last.copy(anchor)
-      dragged = false
-      choosing = target === canvas && inOverview()
-      const rect = canvas.getBoundingClientRect()
-      picked = target === canvas && canMove() ? hit(e.clientX, e.clientY) : undefined
-      steering = target === canvas && canMove() && e.clientY > rect.top + rect.height * 0.44 && !picked
-      stick.style.left = `${e.clientX - rect.left}px`
-      stick.style.top = `${e.clientY - rect.top}px`
+      pointers.set(e.pointerId,anchor.clone())
+      dragged=false
+      picked=undefined
+      if (target===button) gesture='button'
+      else if (target===stick) {
+        keys.clear()
+        const rect=stick.getBoundingClientRect()
+        anchor.set(rect.left+rect.width/2,rect.top+rect.height/2)
+        gesture='stick'
+        update(e)
+      } else if (mode==='overview') gesture='rotate'
+      else {
+        gesture=journey.moving ? 'moving' : 'look'
+        picked=actions.hit(e.clientX,e.clientY)
+      }
     })
-    target.addEventListener('pointermove', update)
-    target.addEventListener('pointerup', e => {
-      if (e.pointerId !== pointer) return
+    target.addEventListener('pointermove',update)
+    target.addEventListener('pointerup',e=>{
+      if (!pointers.has(e.pointerId)) return
       update(e)
-      stop()
-      if (dragged) return
-      if (target === button) toggle()
-      else if (choosing && inOverview()) jump(e.clientX,e.clientY)
-      else if (picked && canMove() && hit(e.clientX, e.clientY) === picked) explore(picked)
+      pointers.delete(e.pointerId)
+      if (pointers.size) return
+      const ended=gesture
+      gesture='ignore'
+      canvas.classList.remove('rotating')
+      if (ended==='stick') { stop(); return }
+      if (dragged || ended==='pinch') return
+      if (ended==='button') { stop(); actions.toggle() }
+      else if (picked) {
+        if (actions.hit(e.clientX,e.clientY)===picked) actions.explore(picked)
+      } else if (!keys.size) actions.select(e.clientX,e.clientY)
     })
-    for (const event of ['pointercancel', 'lostpointercapture'] as const) {
-      target.addEventListener(event, e => { if (pointer === e.pointerId) stop() })
+    for (const event of ['pointercancel','lostpointercapture'] as const) {
+      target.addEventListener(event,e=>{ if (pointers.has(e.pointerId)) stop() })
     }
   }
-  button.addEventListener('click', e => {
-    if (e.detail === 0) {
-      stop()
-      toggle()
-    }
-  })
-  document.addEventListener('visibilitychange', stop)
-  window.addEventListener('blur', stop)
-  return (dt: number) => {
-    if (!inOverview() || !keys.size) return
-    const speed = canvas.clientWidth * .55 * dt
-    rotate((Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft')))*speed,
-      (Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp')))*speed)
+  button.addEventListener('click',e=>{ if (e.detail===0) { stop(); actions.toggle() } })
+  canvas.addEventListener('wheel',e=>{
+    if (actions.mode()!=='overview') return
+    e.preventDefault()
+    actions.zoom(Math.exp(-e.deltaY*(e.deltaMode===0 ? .002 : .04)))
+  },{passive:false})
+  document.addEventListener('visibilitychange',stop)
+  window.addEventListener('blur',stop)
+  window.addEventListener('resize',stop)
+  return (dt:number) => {
+    if (actions.mode()!=='overview' || !keys.size) return
+    const speed=Math.min(canvas.clientWidth,canvas.clientHeight)*.55*dt
+    actions.rotate(horizontal()*speed,-vertical()*speed)
   }
 }

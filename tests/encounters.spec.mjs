@@ -11,7 +11,7 @@ for (const site of encounters) {
     page.on('console',msg=>{ if (msg.type()==='error') errors.push(msg.text()) })
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
     await page.goto(`/?check=${name}`)
-    const canvas = page.locator('canvas')
+    const canvas = page.locator('main > canvas').first()
     const targets = async () => JSON.parse(await canvas.getAttribute('data-frame')).targets
     await expect(canvas).toHaveAttribute('data-frame',/targets/)
     await expect.poll(async ()=>(await targets()).length).toBe(16)

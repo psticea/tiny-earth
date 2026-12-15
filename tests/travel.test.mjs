@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Quaternion, Vector3 } from 'three'
-import { frame, jump, normal, travel } from '../src/travel.ts'
+import { frame, Journey, jump, normal, travel } from '../src/travel.ts'
 import { animals, earth, landmarks } from '../src/world.ts'
 
 for (const fps of [24, 60, 120]) {
@@ -10,21 +10,21 @@ for (const fps of [24, 60, 120]) {
       // Use a meridian that doesn't cross the Paris landmark.
       const pose = frame(0, 90, heading)
       const start = pose.clone()
-      const quarter = Math.PI * 15 / 4 / 0.84
+      const quarter = Math.PI * 20 / 4 / 0.84
       let seconds = 0
       for (let i = 1; i <= 4; i++) {
         while (seconds < i * quarter) {
           const before = pose.clone()
           const dt = Math.min(1 / fps, i * quarter - seconds)
           travel(pose, 0, 1, dt)
-          assert.ok(before.angleTo(pose) <= 0.112 * dt + 1e-7)
+          assert.ok(before.angleTo(pose) <= 0.084 * dt + 1e-7)
           seconds += dt
         }
         const expected = heading ? normal(0, 90 + i * 90) : normal(i * 90, 90)
         assert.ok(new Vector3(0, 1, 0).applyQuaternion(pose).distanceTo(expected) < 1e-9)
       }
       assert.ok(start.angleTo(pose) < 1e-7)
-      assert.ok(Math.abs(seconds - 56.1) < 0.01)
+      assert.ok(Math.abs(seconds - 74.8) < 0.01)
     }
   })
 }
@@ -34,7 +34,7 @@ test('a diagonal drag is capped, reversible and stops on release', () => {
   const start = pose.clone()
   assert.equal(travel(pose, 1, 1, 1), 0.84)
   assert.equal(travel(pose, 0, 0, 50), 0)
-  assert.ok(Math.abs(start.angleTo(pose) - 0.112) < 1e-9)
+  assert.ok(Math.abs(start.angleTo(pose) - 0.084) < 1e-9)
   travel(pose, -1, -1, 1)
   assert.ok(start.angleTo(pose) < 1e-7)
 })
@@ -42,6 +42,24 @@ test('a diagonal drag is capped, reversible and stops on release', () => {
 const tower = normal(earth.tower.lat,earth.tower.lon)
 const location = pose => new Vector3(0,1,0).applyQuaternion(pose)
 const clearance = pose => location(pose).angleTo(tower) * earth.radius
+
+test('tap travel detours around Paris, stops on arrival, and supports replacing or cancelling a route', () => {
+  const path = new Journey()
+  const pose = frame(earth.tower.lat-5,earth.tower.lon,0)
+  const goal = normal(earth.tower.lat+5,earth.tower.lon)
+  path.walkTo(pose,goal)
+  for (let i=0;i<150 && path.moving;i++) {
+    assert.ok(path.step(pose,.05)<=.042001)
+    assert.ok(clearance(pose)>=earth.tower.clearance-1e-7)
+  }
+  assert.ok(!path.moving && location(pose).distanceTo(goal)<.001)
+  path.walkTo(pose,tower)
+  path.walkTo(pose,normal(earth.tower.lat+7,earth.tower.lon))
+  path.step(pose,.1)
+  assert.ok(clearance(pose)>.9)
+  path.steer(0,0)
+  assert.equal(path.step(pose,1),0)
+})
 
 test('a long frame cannot carry her through the tower and she can back away', () => {
   const pose = frame(earth.tower.lat-7,earth.tower.lon,0)

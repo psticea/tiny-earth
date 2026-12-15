@@ -127,5 +127,5 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     marks.update(dt)
     return here
   }
-  return Object.assign(animate,{reset})
+  return Object.assign(animate,{reset,faceForward(){target=Math.PI}})
 }

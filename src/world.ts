@@ -41,7 +41,7 @@ function grove(family: Tree, locations: [number,number,number][]) {
 }
 
 export const earth = {
-  radius: 7.5,
+  radius: 10,
   summit: 1,
   speed: 0.84,
   start: { lat: 51.7, lon: 8, heading: 178 },

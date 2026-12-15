@@ -32,39 +32,6 @@ const obstacles = encounters.map(site => {
 })
 const closest = new Vector3()
 
-// Keep steering in the transported tangent frame. Feeding the animated view
-// back into a held direction would turn a straight walk into a circle.
-export class FollowHeading {
-  readonly move = new Vector2()
-  readonly rotation = new Quaternion()
-  private heading = 0
-  private start = 0
-  private turn = 0
-  private elapsed = 0
-  private reference = 0
-
-  steer(right: number, forward: number, newDirection: boolean) {
-    if (newDirection || !this.move.lengthSq()) this.reference = this.heading
-    const angle = this.reference + Math.atan2(right,forward)
-    const speed = Math.min(1,Math.hypot(right,forward))
-    this.move.set(Math.sin(angle)*speed, Math.cos(angle)*speed)
-    if (!speed) return
-    const change = angle - (this.start + this.turn)
-    if (Math.abs(Math.sin(change/2)) < 1e-6) return
-    this.start = this.heading
-    const delta = angle - this.start
-    this.turn = Math.atan2(Math.sin(delta),Math.cos(delta))
-    this.elapsed = 0
-  }
-
-  update(dt: number, reduced: boolean) {
-    this.elapsed += dt
-    const duration = reduced ? .15 : .32 + .48 * Math.abs(this.turn) / Math.PI
-    this.heading = this.start + this.turn * MathUtils.smootherstep(this.elapsed,0,duration)
-    this.rotation.setFromAxisAngle(up,this.heading)
-  }
-}
-
 // Project onto the nearest point of the animal's spine on the sphere.
 // Landmarks and round animals use a zero-length spine.
 function clearObstacles(point: Vector3, fallback: Vector3) {
@@ -110,7 +77,7 @@ export function travel(pose: Quaternion, right: number, forward: number, dt: num
   axis.set(-forward, 0, -right).normalize()
   from.copy(up).applyQuaternion(pose)
   // Split near an obstacle so even a slow frame cannot step through its center.
-  const near = obstacles.some(({center,reach}) => from.angleTo(center)*earth.radius <= distance + reach)
+  const near = obstacles.some(({center,reach}) => from.dot(center) >= Math.cos(Math.min(Math.PI,(distance+reach)/earth.radius)))
   const steps = near ? Math.ceil(distance / .02) : 1
   const step = distance / steps
   let moved = 0
@@ -129,4 +96,100 @@ export function travel(pose: Quaternion, right: number, forward: number, dt: num
     from.copy(to)
   }
   return moved
+}
+
+// Test the shorter arc against the same solid footprints used by walking.
+const probe = new Vector3()
+function clearArc(a: Vector3, b: Vector3) {
+  const steps = Math.ceil(a.distanceTo(b)*earth.radius/.055)
+  for (let i=1;i<=steps;i++) {
+    probe.lerpVectors(a,b,i/steps).normalize()
+    if (clearObstacles(probe,a)) return false
+  }
+  return true
+}
+
+// Only plan when a tap is blocked. Search a small grid in the starting
+// tangent plane, then remove waypoints with clear line of sight.
+function route(pose: Quaternion, goal: Vector3) {
+  const origin = up.clone().applyQuaternion(pose)
+  const end = goal.clone().normalize()
+  clearObstacles(end,origin)
+  if (clearArc(origin,end)) return [end]
+  const toward = end.clone().projectOnPlane(origin).normalize()
+  const across = new Vector3().crossVectors(origin,toward)
+  const length = origin.angleTo(end)*earth.radius
+  const cell = .105
+  const margin = 18
+  const span = 2*margin+1
+  const count = Math.ceil(length/cell)
+  const start = margin*span+margin
+  const size = (count+span)*span
+  const parent = new Int32Array(size).fill(-1)
+  const queue = [start]
+  const points: Vector3[] = []
+  points[start] = origin
+  parent[start] = start
+  let best = start
+  for (let i=0;i<queue.length;i++) {
+    const key=queue[i], p=points[key]
+    if (p.distanceToSquared(end)<points[best].distanceToSquared(end)) best=key
+    if (p.distanceTo(end)*earth.radius<cell*2 && clearArc(p,end)) {
+      best=key
+      break
+    }
+    for (let dx=-1;dx<=1;dx++) for (let dy=-1;dy<=1;dy++) {
+      const next=key+dx*span+dy
+      if (next<0 || next>=size || key%span+dy<0 || key%span+dy>=span || parent[next]!==-1) continue
+      const x=(Math.floor(next/span)-margin)*cell, y=(next%span-margin)*cell
+      const angle=Math.hypot(x,y)/earth.radius
+      const dest=toward.clone().multiplyScalar(x).addScaledVector(across,y)
+        .setLength(Math.sin(angle)).addScaledVector(origin,Math.cos(angle))
+      if (!clearArc(p,dest)) continue
+      points[next]=dest
+      parent[next]=key
+      queue.push(next)
+    }
+  }
+  const path: Vector3[] = []
+  if (clearArc(points[best],end)) path.push(end)
+  for (let key=best; key!==start; key=parent[key]) {
+    if (!path.length || !clearArc(points[parent[key]],path[path.length-1])) path.push(points[key])
+  }
+  return path
+}
+
+export class Journey {
+  readonly move = new Vector2()
+  private path: Vector3[] = []
+  private inverse = new Quaternion()
+  get moving() { return this.move.lengthSq()>0 || this.path.length>0 }
+
+  steer(x: number,y: number) {
+    this.path.length=0
+    this.move.set(x,y).clampLength(0,1)
+  }
+  walkTo(pose: Quaternion, destination: Vector3) {
+    this.move.set(0,0)
+    this.path=route(pose,destination)
+  }
+  step(pose: Quaternion, dt: number) {
+    if (!this.path.length) return travel(pose,this.move.x,this.move.y,dt)
+    let total=0
+    while (this.path.length && dt>0) {
+      const target=this.path[this.path.length-1]
+      to.copy(target).applyQuaternion(this.inverse.copy(pose).invert())
+      const remaining=to.angleTo(up)*earth.radius
+      const slice=Math.min(dt,remaining/earth.speed)
+      this.move.set(to.x,-to.z).normalize()
+      const moved=travel(pose,this.move.x,this.move.y,slice)
+      total+=moved
+      dt-=slice
+      const left=up.clone().applyQuaternion(pose).distanceTo(target)*earth.radius
+      if (left<.005) this.path.pop()
+      else if (left>=remaining-.000001) this.path.length=0
+    }
+    if (!this.path.length) this.move.set(0,0)
+    return total
+  }
 }

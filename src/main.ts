@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
-import { FollowHeading, frame, jump, travel } from './travel.ts'
+import { Journey, frame, jump } from './travel.ts'
 import { animals, earth, encounterId, encounters, landmarks, type Encounter, type ModelName } from './world.ts'
 import { controls } from './input.ts'
 import { surface } from './surface.ts'
@@ -8,7 +8,7 @@ import { rig } from './mouse.ts'
 import { populate } from './props.ts'
 
 const canvas = document.querySelector('canvas')!
-const button = document.querySelector('button')!
+const button = document.querySelector<HTMLButtonElement>('#globe')!
 const pin = document.querySelector<HTMLElement>('#pin')!
 const { radius, start } = earth
 const pose = frame(start.lat, start.lon, start.heading)
@@ -21,8 +21,8 @@ const inverse = new T.Quaternion()
 const scene = new T.Scene()
 const camera = new T.PerspectiveCamera(46, 1, 0.08, 150)
 const world = new T.Group()
-const follow = new FollowHeading()
-const facing = new T.Group()
+const journey = new Journey()
+let magnification = 1
 const sun = new T.DirectionalLight(0xffedd0, 2.25)
 sun.target.position.set(0,radius,0)
 sun.position.set(-6, radius+9, 3)
@@ -42,6 +42,7 @@ function toggle() {
   if (zoom !== 0 && zoom !== 1) return
   wide = !wide
   if (wide) {
+    magnification = 1
     const p = point.copy(up).applyQuaternion(pose)
     latitude = T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(p.y, -1, 1))) * .49
     longitude = T.MathUtils.radToDeg(Math.atan2(p.x, p.z))
@@ -52,7 +53,7 @@ function toggle() {
 
 function rotate(dx: number, dy: number) {
   // Match the surface speed near the center of the globe, keeping north up.
-  const degrees = 180 / (Math.PI * canvas.clientWidth * .44)
+  const degrees = 180 / (Math.PI * Math.min(canvas.clientWidth,canvas.clientHeight) * .44 * magnification)
   longitude = (longitude - dx * degrees) % 360
   latitude = T.MathUtils.clamp(latitude + dy * degrees,-90,90)
   overview.copy(frame(latitude,longitude,0))
@@ -61,11 +62,10 @@ function rotate(dx: number, dy: number) {
 function aim(dt: number, elevation: number) {
   zoom = T.MathUtils.clamp(zoom + (wide ? 1 : -1) * dt / (reduced.matches ? .1 : .85), 0, 1)
   const t = T.MathUtils.smootherstep(zoom, 0, 1)
-  const angle = Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * camera.aspect * .88)
+  const angle = Math.atan(Math.tan(T.MathUtils.degToRad(camera.fov / 2)) * Math.min(1,camera.aspect) * .88 * magnification)
   const far = radius / Math.sin(angle)
-  world.quaternion.copy(pose).invert().premultiply(follow.rotation)
+  world.quaternion.copy(pose).invert()
     .slerp(inverse.copy(overview).invert(), T.MathUtils.smoothstep(t,.32,1))
-  facing.quaternion.copy(follow.rotation)
   const base = radius + elevation
   camera.position.set(0, T.MathUtils.lerp(base + 4.5, far, t * t), 4.6 * (1 - t))
   camera.rotation.x = -Math.atan2(camera.position.y - (base + .32)*(1-t), camera.position.z + .76*(1-t))
@@ -103,18 +103,16 @@ async function startGame() {
   const check = import.meta.env.DEV ? new URLSearchParams(location.search).get('check') : null
   if (import.meta.env.DEV) {
     const name = new URLSearchParams(location.search).get('viewer')
-    const model = Object.keys(earth.assets).find((key): key is ModelName => key !== 'surface' && key === name)
-    if (model) {
+    if (name && /^[a-z]+$/.test(name)) {
       const { inspect } = await import('./viewer.ts')
       button.hidden = true
-      inspect(renderer, scene, camera, await load(model))
+      inspect(renderer, scene, camera, (await loader.loadAsync(`${name}.glb`)).scene)
       return
     }
   }
   const [ground, player, tower, oak] = await Promise.all([surface(),load('mouse'),load('tower'),load('oak')])
   world.add(ground.mesh)
-  facing.add(player)
-  scene.add(facing)
+  scene.add(player)
   const props = populate(world,ground,tower,oak)
   function approach(site: Encounter) {
     const offset = 'clearance' in site ? 1.48 : 1.02
@@ -122,7 +120,6 @@ async function startGame() {
     const side = encounterId(site)==='panda-qinling' ? -.38 : .38
     pose.multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,side).normalize(),offset/radius))
     jump(pose,point.copy(up).applyQuaternion(pose))
-    pose.multiply(follow.rotation)
   }
   if (import.meta.env.DEV && check) {
     const destination = encounters.find(s => encounterId(s) === check)
@@ -133,12 +130,16 @@ async function startGame() {
   const animate = rig(player,world,ground)
   const ray = new T.Raycaster()
   function choose(x: number, y: number) {
-    // A tap can arrive before the next render after a drag.
-    world.quaternion.copy(overview).invert()
+    // A tap can arrive before the next render after a drag or pinch.
+    aim(0,height)
     world.updateMatrixWorld()
     const rect = canvas.getBoundingClientRect()
     ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
     const [hit] = ray.intersectObject(ground.mesh)
+    if (!wide) {
+      if (hit) journey.walkTo(pose,world.worldToLocal(hit.point))
+      return
+    }
     // A tiny model in overview is a destination, not a place to stand.
     const destination = [...props.sites].find(([,entry]) => {
       if (!entry.anchor.visible) return false
@@ -153,9 +154,18 @@ async function startGame() {
     toggle()
   }
   const canMove = () => !wide && zoom === 0
-  const { move } = follow
-  const rotateKeys = controls(canvas, button, follow, toggle, (x,y) => props.hit(camera,canvas,x,y), props.explore,
-    canMove, () => wide && zoom === 1, choose, rotate)
+  const { move } = journey
+  const rotateKeys = controls(canvas,button,journey,{
+    mode: () => canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
+    toggle, rotate, select:choose, explore:props.explore,
+    hit:(x,y) => props.hit(camera,canvas,x,y),
+    zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
+    look:dx=>{
+      if (!dx) return
+      pose.multiply(inverse.setFromAxisAngle(up,dx*Math.PI/canvas.clientWidth)).normalize()
+      animate.faceForward()
+    },
+  })
   let previous = 0
   let height = 0
   let time = 0
@@ -166,8 +176,7 @@ async function startGame() {
     previous = now
     time += dt
     rotateKeys(dt)
-    if (canMove()) follow.update(dt,reduced.matches)
-    const distance = canMove() ? travel(pose,move.x,move.y,dt) : 0
+    const distance = canMove() ? journey.step(pose,dt) : 0
     const here = animate(pose,move,distance,dt,time)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const t = aim(dt,height)
@@ -192,7 +201,7 @@ async function startGame() {
       canvas.dataset.frame = JSON.stringify({
         pose: pose.toArray(), world: world.quaternion.toArray(),
         facing: player.getWorldDirection(point).toArray(),
-        zoom, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
+        zoom, magnification, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
         elevation: here.elevation, targets,
       })
     }
