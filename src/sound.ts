@@ -41,10 +41,8 @@ function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, l
   const pitch = .88 + Math.random()*.24
   const level = (left ? .81 : .72) + Math.random()*.15
   if (depth > .025) {
-    // A short splash on entry, then a lower, longer pull through deep water.
-    air(0, (860-350*swim)*pitch, .063*level, .23+.19*swim, .022+.067*swim, 220+120*swim)
-    air(.028+.055*swim, 1260*pitch, (.034-.016*swim)*level, .17+.12*swim, .041, 2080*pitch)
-    if (Math.random() < .32) bubbles(.072+.06*swim, swim>.6 ? 2 : 1, .007)
+    air(0, (860-350*swim)*pitch, .031*level, .16+.1*swim, .022+.036*swim, 220+120*swim)
+    if (Math.random() < .14) bubbles(.07, 1, .004)
   } else if (lat < -60 || lat > 67 || (lat > 59 && lon < -12 && lon > -74) || elevation > .4) {
     if (!depth) crunch()
     air(0, 690*pitch, .082*level, .26, .04, 250)
@@ -82,7 +80,6 @@ function scene(context: AudioContext) {
   const fields = fieldRecordings(context, background)
   const { channel, breeze } = instruments(context)
   const wind = breeze(background, 250, 1.1)
-  const surf = breeze(background, 490, .64)
   const leaves = breeze(background, 1560, .85)
   const song = channel(background), peakSong = channel(fields.ridge), bird = channel(background,true)
   const feet = [channel(background), channel(background), channel(background)]
@@ -124,13 +121,13 @@ function scene(context: AudioContext) {
         fields.quiet(.22)
         for (const part of [...cues, song, peakSong, bird]) part.fade(.22)
         wind(0,250)
-        surf(0,490)
         leaves(0,1560)
         stride = .5
       } else nextMix = 0
     }
     if (wide) return
-    stride += state.distance/(.18+.15*state.swim)
+    // Sound one full paddle cycle, not every paw. Leave air between strokes.
+    stride += state.distance/(state.depth>.025 ? .36+.3*state.swim : .18)
     if (stride >= 1) {
       stride %= 1
       const foot = feet[heel++ % feet.length]
@@ -150,16 +147,12 @@ function scene(context: AudioContext) {
     const polar = place === 'arctic' || place === 'antarctica'
     const high = Math.min(1, elevation*2.5)
     const gust = .5 + .26*Math.sin(time*.83) + .24*Math.sin(time*1.57)
-    const swell = (.5 + .5*Math.sin(time*1.37 + .51*Math.sin(time*.95)))**2
-    const wash = swell*(.72+.28*Math.sin(time*.41)) + .22*(.5+.5*Math.sin(time*2.3+.9))
-    const shore = river > 0 ? river*.54 : depth > 0 ? 1-.59*depth :
-      (soft || place === 'islands') && elevation < .026 && !polar && place !== 'sahara' ? .65 : 0
-    const local = habitat(place, depth, elevation, night, !river && shore > 0)
+    const shore = !river && !polar && elevation < .026 && (depth>0 || soft || place==='islands')
+    const local = habitat(place, depth, elevation, night, shore)
     if (fields.mix(local) === 'rainforest') nextBird = Math.max(nextBird, now + 2)
     const dry = place === 'sahara' || place === 'savanna'
-    wind((.021 + high*.053 + (polar ? .031 : 0))*(.76+gust*.5), 205+high*198+gust*96)
-    surf(shore*(.027+wash*.058), river ? 950+190*gust : 315+460*wash)
-    leaves((.005 + .019*woods + .009*shore*swell + (dry ? .013*gust : 0))*(gust+.37),
+    wind((high*.042 + (polar ? .026 : 0))*gust, 205+high*198+gust*96)
+    leaves((.015*woods + (dry ? .012*gust : 0))*gust,
       (dry ? 1810 : 1080)+gust*720)
     if (inWoods && woods < .24) bird.fade(.26)
     inWoods = woods >= .24

@@ -98,6 +98,8 @@ swimming in deep water at night. These passing sights need no taps.
 
 Sound starts on interaction. Listen for quieter footsteps, slower paddle
 strokes in deep water and occasional crickets in the woods after dusk.
+Pause at the waterline for one soft wash of waves. Surf doesn't loop or
+follow you into deep water, and resting afloat makes no paddle sounds.
 The Amazon's birds, shore waves, alpine wind and crunch of snow use short
 [field recordings](docs/field-recordings.md) mixed with the synthesized
 sounds. They play in their habitats and work offline after installation.
@@ -195,7 +197,10 @@ Earth data](https://www.naturalearthdata.com/about/terms-of-use/) in `.cache`:
 `npm run map` builds the optional overlays from the same
 [Natural Earth release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).
 `map.png` packs 1:50m land boundaries and approximate conventional continental
-divides. Home sites in `src/world.ts` are based on selected 1:50m populated
+divides for the overview. At closer zoom, `borders.zlib` supplies the same
+paths indexed by half-degree cells, so the renderer draws narrow, antialiased
+lines instead of stretching the overview pixels. Finer grass, stone and sand
+marks fade in as the ground comes closer. Home sites in `src/world.ts` are based on selected 1:50m populated
 places, adjusted for the simplified terrain. `places.json` stores half-degree
 rows from 1:110m countries and 1:50m marine polygons. Romanian region names
 come from Node's `Intl.DisplayNames` and `tools/romanian.mjs` at generation

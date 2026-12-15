@@ -6,7 +6,7 @@ type Recording = Habitat | 'snow'
 export function habitat(place: Region, depth: number, elevation: number, night: number, coast: boolean): Habitat | undefined {
   if (!depth && (place === 'himalayas' || elevation > .34)) return 'mountain'
   if (place === 'amazon' && !coast && depth <= .15 && night <= .55) return 'rainforest'
-  if (coast && depth < .46) return 'surf'
+  if (coast && depth < .12) return 'surf'
 }
 
 export function fieldRecordings(context: AudioContext, background: GainNode) {
@@ -69,6 +69,7 @@ export function fieldRecordings(context: AudioContext, background: GainNode) {
   const ambience = voice(), snow = voice()
   let current: Habitat | undefined
   let next = 0, ending = 0, nextStep = 0, step = Math.floor(Math.random()*4)
+  let nextShore = 0
   const take = { rainforest: 0, surf: 0, mountain: 0 }
   function mix(place: Habitat | undefined) {
     const now = context.currentTime
@@ -76,16 +77,21 @@ export function fieldRecordings(context: AudioContext, background: GainNode) {
       ambience.fade(.32)
       current = place
       ending = 0
-      next = now + .45 + Math.random()*.65
+      next = place==='surf' ? Math.max(nextShore,now+3.5) : now + .45 + Math.random()*.65
     }
     if (!place) return
     const buffer = sample(place)
     // Only a fresh mix tick may start a sound, never a late fetch completion.
     if (buffer && now >= next) {
       const offset = (take[place]++ % 2)*6.5
-      ending = ambience.play(buffer, offset, 6.5, place === 'rainforest' ? .074 : .11,
+      const level = place==='surf' ? .038 : place==='rainforest' ? .074 : .11
+      ending = ambience.play(buffer, offset, 6.5, level,
         place === 'mountain' ? ridge : background)
-      next = ending + 8 + Math.random()*13
+      if (place==='surf') {
+        // One wash per visit. Crossing the waterline repeatedly isn't a new beach.
+        nextShore = ending + 40
+        next = Infinity
+      } else next = ending + 8 + Math.random()*13
     }
     if (now < ending) return place
   }

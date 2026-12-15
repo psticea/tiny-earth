@@ -39,6 +39,22 @@ export const materialShader = /* glsl */ `
     vec3 ground = mix(col,col*vec3(.89,.75,.69)+vec3(.09,.04,.014),bank);
     ground += (soil + bank*.12*stroke.b)*(1.-water);
 
+    // Add finer, differently oriented marks only when a pixel resolves them.
+    // Keep the original pool light, beach wash and river colours untouched.
+    float nearLand=(1.-smoothstep(.005,.02,length(fwidth(p))))*
+      smoothstep(.55,.82,coast)*(1.-smoothstep(.025,.14,river));
+    if (nearLand>0.) {
+      vec3 q=p*.83+vec3(.39,.11,.57);
+      vec3 fine=texture2D(brushMap,q.yz).rgb*w.x
+               +texture2D(brushMap,q.zx).rgb*w.y
+               +texture2D(brushMap,q.yx).rgb*w.z;
+      fine=2.*(fine-vec3(128./255.));
+      float grain=mix(mix(fine.g,fine.b,rock),fine.r,sand);
+      vec3 pigment=mix(vec3(.126,.14,.064),vec3(.14,.128,.11),max(sand,rock));
+      vec3 marks=soil*.37+grain*pigment;
+      ground+=nearLand*mix(marks,.065*fine.r*vec3(.84,.88,1.),ice);
+    }
+
     // A translucent tongue of water runs over the darker wet strip. Keep it
     // tied to the atlas's sea level; filter its broken rim across steep banks.
     float shore = smoothstep(.326,.375,coast)*(1.-smoothstep(.5,.675,coast))*(1.-stream)*(1.-ice);

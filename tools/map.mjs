@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises'
+import { deflateSync } from 'node:zlib'
 import { createCanvas } from '@napi-rs/canvas'
 import { source } from './source.mjs'
 import { romanian } from './romanian.mjs'
@@ -32,28 +33,66 @@ ctx.scale(canvas.width/360, canvas.height/180)
 ctx.translate(180,90)
 ctx.scale(1,-1)
 ctx.lineCap=ctx.lineJoin='round'
-function line(points) {
+
+// The overview uses filtered ink. At high magnification draw the actual
+// segments instead, looking up only the ones near this half-degree cell.
+const columns=720, rowsOfInk=360
+const cells=new Map()
+function indexLine([lon,lat],[endLon,endLat],divide) {
+  const x=(lon+180)*2, y=(90-lat)*2
+  const dx=(endLon-lon)*2, dy=(lat-endLat)*2
+  const steps=Math.ceil(Math.max(Math.abs(dx),Math.abs(dy)))
+  for(let i=0;i<steps;i++) {
+    const a=x+dx*i/steps, b=y+dy*i/steps
+    const c=x+dx*(i+1)/steps, d=y+dy*(i+1)/steps
+    // Pad both sides for the stroke and its antialiased edge at cell seams.
+    for(let v=Math.floor(Math.min(b,d)-.45);v<=Math.max(b,d)+.45;v++) {
+      for(let u=Math.floor(Math.min(a,c)-.45);u<=Math.max(a,c)+.45;u++) {
+        if (u<0 || u>=columns || v<0 || v>=rowsOfInk) continue
+        const key=v*columns+u
+        if (!cells.has(key)) cells.set(key,{segments:[],countries:0})
+        const cell=cells.get(key)
+        cell.segments.push(a,b,c,d)
+        if (!divide) cell.countries++
+      }
+    }
+  }
+}
+function line(points,divide=false) {
   ctx.beginPath()
   points.forEach(([x,y],i)=>i ? ctx.lineTo(x,y) : ctx.moveTo(x,y))
   ctx.stroke()
+  for (let i=1;i<points.length;i++) indexLine(points[i-1],points[i],divide)
 }
 ctx.strokeStyle='red'
 ctx.lineWidth=.18
 for (const {geometry} of borders) {
   if (geometry.type==='LineString') line(geometry.coordinates)
-  else geometry.coordinates.forEach(line)
+  else for (const points of geometry.coordinates) line(points)
 }
 // Approximate conventional land divides: Urals / Ural River / Caucasus,
 // Turkish Straits, Suez, and the Panama–Colombia isthmus.
 ctx.strokeStyle='#00ff00'
 ctx.lineWidth=.38
-line([[66,69],[65,67],[60,63],[59,59],[60,55],[59,53],[58.5,51],[55,51.7],[51.4,51.2],[51.9,47],[51.5,46]])
-line([[47.9,41.8],[44.5,42.7],[42,43.3],[39,43.8],[36.7,44.5]])
-line([[29.2,41.4],[29,41],[27.6,40.6],[26.2,40]])
-line([[32.3,31.4],[32.35,30.6],[32.56,30],[32.55,29.8]])
-line([[-77.4,8.7],[-77.25,8.2],[-77.75,7.6],[-77.9,7.2]])
+line([[66,69],[65,67],[60,63],[59,59],[60,55],[59,53],[58.5,51],[55,51.7],[51.4,51.2],[51.9,47],[51.5,46]],true)
+line([[47.9,41.8],[44.5,42.7],[42,43.3],[39,43.8],[36.7,44.5]],true)
+line([[29.2,41.4],[29,41],[27.6,40.6],[26.2,40]],true)
+line([[32.3,31.4],[32.35,30.6],[32.56,30],[32.55,29.8]],true)
+line([[-77.4,8.7],[-77.25,8.2],[-77.75,7.6],[-77.9,7.2]],true)
 
 await writeFile('public/map.png',canvas.toBuffer('image/png'))
+
+// One RGBA texel per cell header and one per segment. The country paths
+// precede the continental divides in each list, as on the overview.
+let offset=columns*rowsOfInk
+const count=Array.from(cells.values()).reduce((n,c)=>n+c.segments.length/4,0)
+const lines=new Float32Array(Math.ceil((offset+count)/columns)*columns*4)
+for (const [key,{segments,countries}] of cells) {
+  lines.set([offset,countries,segments.length/4,0],key*4)
+  lines.set(segments,offset*4)
+  offset+=segments.length/4
+}
+await writeFile('public/borders.zlib',deflateSync(new Uint8Array(lines.buffer)))
 
 // Scan polygons offline into half-degree rows. At runtime only the row under
 // the mouse is searched; no point-in-polygon work or GeoJSON downloads.

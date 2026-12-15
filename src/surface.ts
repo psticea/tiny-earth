@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { unzlibSync } from 'fflate'
 import { earth } from './world.ts'
 import { shapeLandscape } from './landscape.ts'
 import { materialShader } from './materials.ts'
@@ -98,10 +99,20 @@ export async function surface(closeStrength={value:0}) {
   const solar = { value: new T.Vector3() }
   const brushMap={value:new T.Texture()}
   const tidePool={value:new T.Texture()}
+  const linework={value:new T.DataTexture()}
+  async function loadBorders() {
+    const response=await fetch('borders.zlib')
+    if (!response.ok) throw new Error(`Could not load borders: ${response.status}`)
+    const data=new Float32Array(unzlibSync(new Uint8Array(await response.arrayBuffer())).buffer)
+    const texture=new T.DataTexture(data,720,data.length/(720*4),T.RGBAFormat,T.FloatType)
+    texture.needsUpdate=true
+    linework.value=texture
+  }
   async function loadMaterials() {
     const [brush,pool]=await Promise.all([
       loader.loadAsync('materials.webp'),
       loader.loadAsync(new URL('./tidepool.svg',import.meta.url).href),
+      loadBorders().catch(error=>console.warn('Using overview borders',error)),
     ])
     for (const map of [brush,pool]) map.wrapS=map.wrapT=T.RepeatWrapping
     pool.premultiplyAlpha=true
@@ -111,7 +122,7 @@ export async function surface(closeStrength={value:0}) {
   const material = new T.ShaderMaterial({
     lights: true,
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap,
-      ink: { value: ink }, borders, solar, closeStrength, tidePool },
+      ink: { value: ink }, borders, solar, closeStrength, tidePool, linework },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -141,6 +152,7 @@ export async function surface(closeStrength={value:0}) {
       varying vec3 p, n, eye;
       uniform sampler2D atlas;
       uniform sampler2D ink;
+      uniform highp sampler2D linework;
       uniform float borders;
       uniform vec3 solar;
       uniform float time;
@@ -157,6 +169,33 @@ export async function surface(closeStrength={value:0}) {
           mix(mix(hash(a+s.yyx),hash(a+s.xyx),b.x),mix(hash(a+s.yxx),hash(a+s.xxx),b.x),b.y),b.z);
       }
       ${materialShader}
+      // Project the nearest paths into pixel space. Stroke width stays even
+      // on hills and at high latitudes, independently of the atlas resolution.
+      vec2 boundaryInk(vec2 uv) {
+        vec2 coarse=texture2D(ink,uv).rg;
+        int columns=textureSize(linework,0).x;
+        vec2 cell=vec2(uv.x,(1.-uv.y)*.5)*float(columns);
+        mat2 jacobian=mat2(dFdx(cell),dFdy(cell));
+        float stepSize=max(length(jacobian[0]),length(jacobian[1]));
+        float blend=1.-smoothstep(.11,.19,stepSize);
+        if (columns<=1 || blend<=0. || abs(determinant(jacobian))<1e-9) return coarse;
+        ivec2 tile=clamp(ivec2(cell),ivec2(0),ivec2(columns-1,columns/2-1));
+        ivec3 list=ivec3(texelFetch(linework,tile,0).xyz);
+        vec2 dist2=vec2(100.);
+        mat2 toPixel=inverse(jacobian);
+        for (int i=0;i<list.z;i++) {
+          int k=list.x+i;
+          vec4 edge=texelFetch(linework,ivec2(k%columns,k/columns),0);
+          vec2 a=toPixel*(edge.xy-cell), d=toPixel*(edge.zw-edge.xy);
+          vec2 delta=a+d*clamp(-dot(a,d)/max(.00001,dot(d,d)),0.,1.);
+          float square=dot(delta,delta);
+          if (i<list.y) dist2.x=min(dist2.x,square);
+          else dist2.y=min(dist2.y,square);
+        }
+        vec2 width=vec2(.93,1.53)+vec2(.52,.78)*(1.-smoothstep(.028,.11,stepSize));
+        vec2 stroke=1.-smoothstep(width-.68,width+.68,sqrt(dist2));
+        return mix(coarse,stroke,blend);
+      }
       void main() {
         vec4 map = texture2D(atlas,st);
         map.r=max(map.r,contact.g);
@@ -228,10 +267,10 @@ export async function surface(closeStrength={value:0}) {
           col += vec3(.15,.058,.014)*dusk;
         }
         if (borders > 0.) {
-          vec2 print = texture2D(ink,st).rg;
+          vec2 print = boundaryInk(st);
           float landInk = smoothstep(.38,.48,map.r);
           float coastInk = 1.-smoothstep(.0,.12,abs(map.r-.405));
-          float line = max(.55*coastInk,landInk*max(.82*print.r,1.35*print.g));
+          float line = max(.55*coastInk,landInk*max(.76*print.r,.94*print.g));
           vec3 stroke = mix(vec3(.24,.19,.16),vec3(.99,.88,.63),night);
           col = mix(col,stroke,min(line,.95)*borders);
         }
