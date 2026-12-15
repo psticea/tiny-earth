@@ -5,6 +5,14 @@
   font-display: swap;
   src: url('/nunito/nunito-latin-wght-normal.woff2') format('woff2');
 }
+@font-face {
+  font-family: Nunito;
+  font-style: normal;
+  font-weight: 200 1000;
+  font-display: swap;
+  src: url('/nunito/nunito-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-024F;
+}
 * { box-sizing: border-box; }
 body {
   font-family: Nunito, ui-rounded, system-ui, sans-serif;
@@ -90,6 +98,21 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   touch-action: manipulation;
 }
 #options button:disabled { opacity: .6; cursor: default; }
+#language {
+  display: flex;
+  gap: 4px;
+  margin: 4px 0 6px;
+  background: #e9e7d3;
+  border-radius: 14px;
+}
+#options #language button {
+  justify-content: center;
+  border-radius: inherit;
+}
+#options #language [aria-pressed=true] {
+  background: #227466;
+  color: white;
+}
 #options [role=switch]::after {
   content: '';
   width: 40px;
@@ -109,6 +132,7 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   border-top: 1px solid #d6cdb6;
 }
 .layers span:nth-child(-n+3) { text-align: center; font-size: .875rem; }
+:lang(ro) .layers { grid-template-columns: 1fr 23% 31%; }
 #options .layers button { justify-content: center; }
 .app-actions {
   display: flex;
@@ -154,7 +178,7 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
 }
 #map span { position: absolute; top: 0; left: 0; }
 #map .ocean, #map .continent { width: min-content; white-space: normal; }
-#map .country { font-size: 13px; font-weight: 820; }
+#map .country { font-size: 13px; font-weight: 820; max-width: 116px; white-space: normal; }
 #map .ocean { font-size: 14px; font-weight: 800; letter-spacing: .015em; }
 #map .ocean, #place.dark {
   color: #f4fbff;

@@ -1,9 +1,29 @@
 import * as T from 'three'
 import { earth } from './world.ts'
 import type { Surface } from './surface.ts'
+import { Gestures } from './gestures.ts'
 
-const { lerp, damp } = T.MathUtils
+const { lerp, damp, smoothstep } = T.MathUtils
 const up = new T.Vector3(0,1,0)
+
+function breath() {
+  const canvas=document.createElement('canvas')
+  canvas.width=canvas.height=48
+  const ctx=canvas.getContext('2d')!
+  const cloud=ctx.createRadialGradient(24,24,0,24,24,24)
+  cloud.addColorStop(0,'#ffffff')
+  cloud.addColorStop(.55,'#f4fcffab')
+  cloud.addColorStop(1,'#eefaff00')
+  ctx.fillStyle=cloud
+  ctx.fillRect(0,0,48,48)
+  const mist=new T.Sprite(new T.SpriteMaterial({ map:new T.CanvasTexture(canvas),color:0xd9f6ff,depthWrite:false }))
+  mist.visible=false
+  return mist
+}
+
+function pulse(p:number) {
+  return smoothstep(p,0,.25)*(1-smoothstep(p,.68,1))
+}
 
 function tracks(world: T.Group) {
   const ring = new T.RingGeometry(.95,1,36).rotateX(-Math.PI / 2)
@@ -12,15 +32,19 @@ function tracks(world: T.Group) {
     const mesh = new T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>(print, new T.MeshBasicMaterial({ transparent:true, depthWrite:false }))
     mesh.visible = false
     world.add(mesh)
-    return { mesh, age: 0 }
+    return { mesh, age: 0, small: false }
   })
   let next = 0
   return {
-    leave(pose: T.Quaternion, offset: T.Vector3, yaw: number, ripple: boolean, wet: boolean) {
+    leave(pose: T.Quaternion, offset: T.Vector3, yaw: number, ripple: boolean, wet: boolean, small=false) {
       const mark = pool[next++ % pool.length]
       mark.age = 0
+      mark.small = small
       const { mesh } = mark
       mesh.geometry = ripple ? ring : print
+      mesh.material.opacity = ripple ? .88 : .53
+      if (ripple) mesh.scale.setScalar(small ? .057 : .13)
+      else mesh.scale.set(.036,1,.061)
       mesh.material.color.set(ripple ? 0xfffcec : wet ? 0x225f6a : 0x925e39)
       mesh.position.copy(offset).applyQuaternion(pose)
       mesh.quaternion.copy(pose)
@@ -36,8 +60,7 @@ function tracks(world: T.Group) {
         const u = mark.age / (ripple ? 1.2 : 3)
         mesh.visible = u < 1
         mesh.material.opacity = (ripple ? .88 : .53) * (1-u)
-        if (ripple) mesh.scale.setScalar(.13 + u*.38)
-        else mesh.scale.set(.036,1,.061)
+        if (ripple) mesh.scale.setScalar(mark.small ? .057+u*.24 : .13+u*.38)
       }
     },
   }
@@ -67,7 +90,36 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   const marks = tracks(world)
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = 2.28, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
-  let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, still=0, balance=0
+  let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
+  const gestures=new Gestures()
+  const mist=breath()
+  head.add(mist)
+  const yawn=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:0x783c38}))
+  yawn.position.set(0,.018,.217)
+  yawn.rotation.x=.54
+  yawn.visible=false
+  head.add(yawn)
+  let waveSide=1, patRings=0
+  const tapPoint=new T.Vector3()
+  function hit(camera:T.Camera,canvas:HTMLCanvasElement,x:number,y:number) {
+    const rect=canvas.getBoundingClientRect()
+    function near(joint:T.Object3D, lift:number, radius:number) {
+      tapPoint.set(0,lift,0).applyMatrix4(joint.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+      const pixels=rect.height*camera.projectionMatrix.elements[5]/(-2*tapPoint.z)
+      tapPoint.applyMatrix4(camera.projectionMatrix)
+      const dx=x-rect.left-(1+tapPoint.x)*rect.width/2
+      const dy=y-rect.top-(1-tapPoint.y)*rect.height/2
+      return Math.hypot(dx,dy)<=Math.max(22,pixels*radius)
+    }
+    return near(head,.1,.20) || near(body,.28,.18) || near(body,.12,.19) ||
+      near(pack,0,.15) || limbs.some(({ear})=>near(ear,0,.09))
+  }
+  function hello() {
+    if (!gestures.hello()) return false
+    waveSide=Math.sin(yaw)>0 ? -1 : 1
+    gazeTime=0
+    return true
+  }
   const powder = new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshStandardMaterial({color:0xfff9ed}),14)
   powder.count=0
   powder.frustumCulled=false
@@ -75,16 +127,18 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
   body.add(powder)
   powder.raycast=()=>{}
   function reset() {
-    wet = wake = stride = step = still = snow = gazeTime = shake = floating = 0
+    wet = wake = stride = step = snow = gazeTime = shake = floating = 0
+    gestures.interrupt()
     swam=false
   }
   function lookAt(point:T.Vector3) {
+    gestures.interrupt()
     const delta=Math.atan2(point.x,point.z)-yaw
     gaze=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1,1)
     gazeTime=1.5
   }
   function animate(pose: T.Quaternion, move: T.Vector2, distance: number, dt: number, time: number,
-    wind:number,reduced:boolean) {
+    wind:number,reduced:boolean,following:boolean) {
     const here = ground.sample(normal.copy(up).applyQuaternion(pose))
     const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
     snow=damp(snow,cold?1:0,cold?.46:1.1,dt)
@@ -101,13 +155,18 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       }
       powder.instanceMatrix.needsUpdate=true
     }
-    still=distance?0:still+dt
+    gestures.update(dt,following,!!distance || !!move.lengthSq(),cold,here.depth)
     gazeTime=Math.max(0,gazeTime-dt)
     if (here.swim>.65) swam=true
     if (swam && here.depth<.015) {swam=false; shake=.68}
     shake=Math.max(0,shake-dt)
-    const dry=reduced?0:Math.sin(shake*31)*Math.sin(shake*Math.PI/.68)
-    const adjust=still>0 && !here.depth && !reduced ? Math.sin(Math.PI*T.MathUtils.clamp((still%13-5)/1.7,0,1)) : 0
+    const dry=reduced || gestures.current ? 0 : Math.sin(shake*31)*Math.sin(shake*Math.PI/.68)
+    const adjust=reduced ? 0 : pulse(gestures.progress('strap'))
+    const waveAge=gestures.progress('hello'), wave=pulse(waveAge)
+    const stretchAge=gestures.progress('stretch'), stretch=pulse(stretchAge)
+    const warmAge=gestures.progress('warm'), warm=pulse(warmAge)
+    const patAge=gestures.progress('pat'), pat=pulse(patAge)
+    const amplitude=reduced ? .3 : 1
     const look=T.MathUtils.smoothstep(gazeTime,0,.45)*T.MathUtils.smoothstep(1.5-gazeTime,0,.15)
     const mode = here.swim > .5 ? 'swim' : distance ? 'walk' : 'idle'
     if (move.lengthSq()) target = Math.atan2(move.x,-move.y)
@@ -124,11 +183,26 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     const wading = Math.min(.39,here.depth*.82)
     model.position.y = y - lerp(wading,.47 - .025*bob,floating)
     model.rotation.y = yaw
-    body.position.y = .22 + bounce*.018 + .006*bob
-    body.rotation.x = floating*.55 + walk*.08
-    head.rotation.x = -.04 - floating*.5 + .035*bob
-    head.rotation.y = lerp(.17*Math.sin(time*1.7)-.28*(1-stride)+.48*adjust,gaze*.83,look)+.24*dry
-    body.rotation.z=.11*dry-.06*adjust
+    const glance=waveSide*Math.min(2.72,Math.acos(Math.cos(yaw)))
+    const twist=wave*glance*(reduced ? .2 : .54)
+    body.position.y = .22 + bounce*.018 + .006*bob + .041*stretch*amplitude
+    body.rotation.x = floating*.55 + walk*.08 + amplitude*(.08*warm-.09*stretch)
+    body.rotation.y = twist-amplitude*(.82*warm+.67*stretch)
+    body.rotation.z=.11*dry-.06*adjust-.08*waveSide*wave*amplitude
+    head.rotation.x = -.04 - floating*.5 + .035*bob + amplitude*(.24*warm+.18*pat-.39*stretch-.43*wave)
+    const idleLook=lerp(.17*Math.sin(time*1.7)-.28*(1-stride)+.48*adjust,gaze*.83,look)+.24*dry
+    head.rotation.y = lerp(idleLook,glance*.46,wave)-amplitude*(.6*pat+.1*warm+.65*stretch)
+    head.rotation.z = waveSide*wave*.13+amplitude*(.12*stretch-.13*warm)
+    const open=smoothstep(stretchAge,.12,.4)*(1-smoothstep(stretchAge,.57,.84))
+    yawn.visible=open>0
+    if (yawn.visible) yawn.scale.set(.019,.024*open,.01)
+    const puff=smoothstep(warmAge,.3,.49)*(1-smoothstep(warmAge,.54,.86))
+    mist.visible=!reduced && puff>0
+    if (mist.visible) {
+      mist.position.set(-.06*warmAge,.11+warmAge*.33,.22+warmAge*.38)
+      mist.scale.setScalar(.13+.36*warmAge)
+      mist.material.opacity=.88*puff
+    }
     pack.position.y = .215 + .014*bounce + .022*adjust
     knot.rotation.z = .13*Math.sin(step*2)*walk + .05*bob + .27*wind
     foot.set(0,earth.radius,.12).applyAxisAngle(up,yaw).normalize().applyQuaternion(pose)
@@ -139,16 +213,42 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
     })
     if (here.depth > .025) wet = 1
     else wet = Math.max(0,wet-distance)
+    marks.update(dt)
     wake -= dt
-    if (here.depth > .025 && wake <= 0 && (distance || mode === 'swim')) {
+    if (here.depth > .025 && wake <= 0 && !pat && (distance || mode === 'swim')) {
       marks.leave(pose,foot.set(0,y+.008,0),yaw,true,false)
       wake = distance ? lerp(.33,.17,floating) : .8
     }
+    if (!patAge) patRings=0
     for (const { side, arm, leg, ear } of limbs) {
       const swing = Math.sin(step)*side
       arm.rotation.x = swing*.51*walk + floating*(.55+.65*Math.sin(step+time*2)*side) - (side===1?adjust*2.3:0)
       arm.rotation.z = side*(.45+.72*floating+.85*walk*balance+.15*dry)
-      ear.rotation.x = .08*bob + side*.12*bounce + .15*wind + side*.16*look
+      if (side===waveSide && wave) {
+        arm.rotation.x=lerp(arm.rotation.x,-.17,wave)
+        arm.rotation.z=lerp(arm.rotation.z,side*(2.32-.12*floating+amplitude*.29*Math.sin(21*waveAge)),wave)
+      }
+      if (stretch) {
+        arm.rotation.z=lerp(arm.rotation.z,side*2.3,stretch*amplitude)
+        arm.rotation.x=-.36*stretch*amplitude
+      }
+      if (warm) {
+        arm.rotation.x=lerp(arm.rotation.x,-1.69,warm*amplitude)
+        arm.rotation.z=lerp(arm.rotation.z,-side*.42,warm*amplitude)
+      }
+      if (pat && side===-1) {
+        const dip=Math.cos((patAge-.34)*Math.PI*6)
+        arm.rotation.x=lerp(arm.rotation.x,-.5,pat)
+        arm.rotation.z=lerp(arm.rotation.z,-1.65+.44*dip*amplitude,pat)
+        if (!reduced && patAge>=(patRings ? .67 : .34) && patRings<2) {
+          arm.localToWorld(foot.set(0,-.24,0))
+          foot.y=y+.008
+          marks.leave(pose,foot,yaw,true,false,true)
+          patRings++
+          wake=.8
+        }
+      }
+      ear.rotation.x = .08*bob + side*.12*bounce + .15*wind + side*.16*look + .34*warm-.18*stretch
       const advance = Math.asin(swing) * (.18 / Math.PI) * walk
       foot.set(side*.046,earth.radius,advance).applyAxisAngle(up,yaw)
       const contact = ground.sample(normal.copy(foot).normalize().applyQuaternion(pose))
@@ -157,14 +257,13 @@ export function rig(model: T.Group, world: T.Group, ground: Surface) {
       const offset = T.MathUtils.clamp(floor-here.elevation+wading,-.095,.095)
       leg.position.y = .257 + offset*(1-floating) + lift
       leg.position.z = advance
-      leg.rotation.x = floating*(1.05+.28*swing)
+      leg.rotation.x = floating*(1.05+.28*swing)+.17*stretch*amplitude
       if (mode === 'walk' && !contact.depth && (contact.soft || wet) && Math.cos(previous)*side > 0 && Math.cos(step)*side <= 0) {
         foot.y += contact.elevation+.008
         marks.leave(pose,foot,yaw,false,wet>0)
       }
     }
-    marks.update(dt)
     return here
   }
-  return Object.assign(animate,{reset,lookAt,faceForward(){target=Math.PI}})
+  return Object.assign(animate,{reset,lookAt,hit,hello,gestures,faceForward(){target=Math.PI}})
 }

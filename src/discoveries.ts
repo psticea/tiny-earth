@@ -1,0 +1,155 @@
+import * as T from 'three'
+
+type Discovery = 'castillo'|'registan'|'borobudur'|'torres'
+type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number,night:number)=>void
+type Gesture = (age:number,power:number,phase:number,reduced:boolean,night:number,restart:boolean)=>void
+const {sin,cos,PI}=Math
+const {lerp,smoothstep}=T.MathUtils
+
+// Work in the stone's own coordinates so the painted light follows the carved
+// relief, even when the lower courses have been fitted to a hillside.
+function paint(group:T.Object3D,key:string,fragment:string) {
+  const state={value:new T.Vector3()}
+  const material=new T.MeshStandardMaterial({roughness:.94,vertexColors:true})
+  material.customProgramCacheKey=()=>key
+  material.onBeforeCompile=shader=>{
+    shader.uniforms.gesture=state
+    shader.vertexShader='varying vec3 stone;\n'+shader.vertexShader
+      .replace('#include <begin_vertex>',`#include <begin_vertex>
+        stone=position;`)
+    shader.fragmentShader='varying vec3 stone; uniform vec3 gesture;\n'+shader.fragmentShader
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        float power=gesture.x, phase=gesture.y, night=gesture.z;
+        ${fragment}`)
+  }
+  for(const child of group.children) if(child instanceof T.Mesh) child.material=material
+  return state.value
+}
+
+function serpent(model:T.Group):Gesture {
+  const state=paint(model.getObjectByName('Castillo')!,'castillo',`
+    if (power>0.) {
+      // Unfold all four staircases, measuring downhill along the balustrade.
+      vec2 p=abs(stone.z)>abs(stone.x) ? stone.xz : vec2(-stone.z,stone.x);
+      float across=p.x*sign(p.y), down=(abs(p.y)-.36)*1.52;
+      float path=smoothstep(-.04,.02,down)*(1.-smoothstep(.97,1.08,down));
+      float behind=phase-down;
+      float spine=across+.199+.038*sin(24.*max(0.,behind)+3.*phase);
+      float feathers=1.-abs(2.*fract(7.*behind+spine*2.)-1.);
+      float body=abs(spine)-(.042+.068*feathers*feathers);
+      float tail=smoothstep(.01,.09,behind)*(1.-smoothstep(.36,.68,behind));
+      float head=length(vec2(spine,behind*.79))-.085;
+      float shadow=max(tail*(1.-smoothstep(-.012,.008,body)),1.-smoothstep(-.009,.009,head));
+      float eye=1.-smoothstep(.009,.021,length(vec2(abs(spine)-.04,behind+.019)));
+      shadow*=1.-eye;
+      float sun=(1.-smoothstep(.08,.22,abs(across+.199)))*path*power;
+      totalEmissiveRadiance+=vec3(.41,.21,.035)*sun*(1.-shadow+eye);
+      diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.044,.021,.061),path*shadow*power);
+    }`)
+  return (_,power,phase,reduced,night)=>{
+    state.set(power,reduced ? .77 : .075+.932*phase,night)
+  }
+}
+
+function tiles(model:T.Group):Gesture {
+  const schools=['UlughBeg','TilyaKori','SherDor'].map(name=>paint(model.getObjectByName(name)!,'registan',`
+    float glazed=smoothstep(-.02,.068,diffuseColor.b-diffuseColor.r);
+    totalEmissiveRadiance+=night*glazed*vec3(.006,.049,.079);
+    if (power>0.) {
+      float delay=stone.x*.42+stone.y*.19;
+      float arrival=phase-delay;
+      float crest=1.-smoothstep(.036,.33,abs(arrival));
+      float wake=1.-smoothstep(.08,.38,abs(arrival-.23));
+      float ripple=max(crest,.73*wake)*power;
+      vec3 enamel=mix(vec3(.003,.059,.79),vec3(.008,.89,.72),crest);
+      totalEmissiveRadiance+=ripple*enamel*(.08+.61*glazed);
+      diffuseColor.rgb=mix(diffuseColor.rgb,enamel,.52*glazed*ripple);
+    }`))
+  return (age,power,phase,reduced,night)=>{
+    for(let i=0;i<schools.length;i++) {
+      const arrival=phase*1.53-.03-i*.54
+      const echo=smoothstep(age,1.38,1.59)*(1-smoothstep(age,1.59,1.93))
+      schools[i].set(power*(reduced ? .58 : 1),reduced ? .13 : lerp(arrival,.14,.41*echo),night)
+    }
+  }
+}
+
+function flight(model:T.Group):Gesture {
+  const flock=[0,1,2].map(i=>{
+    const bird=model.getObjectByName(`Bird${i}`)!
+    bird.traverse(child=>{ child.raycast=()=>{} })
+    const start=bird.position.clone()
+    const wings=['L','R'].map(s=>model.getObjectByName(`Wing${i}${s}`)!)
+    return {bird,wings,start,angle:Math.atan2(start.x,start.z)}
+  })
+  let turns=0,from=0,to=1
+  return (age,power,_,reduced,_night,restart)=>{
+    if(restart) {
+      from=turns
+      to=Math.floor(turns+.38)+1
+    }
+    turns=age>=2 || reduced ? 0 : lerp(from,to,smoothstep(age,.045,1.94))
+    const lap=turns*PI*2
+    for(let i=0;i<flock.length;i++) {
+      const {bird,wings,angle,start}=flock[i]
+      const a=angle+lap
+      const lift=power*(reduced ? .16 : 1)
+      const beat=reduced ? 0 : sin(5*lap+i*1.3)
+      const r=.255+lift*(.339+.086*cos(a+i))
+      bird.position.set(r*sin(a),start.y+lift*(.437+.082*i+.051*sin(2*a)-.016*beat),r*cos(a))
+      bird.rotation.set(.1*lift*sin(lap),a+PI/2,.31*lift,'YXZ')
+      for(let j=0;j<2;j++) {
+        const side=j ? 1 : -1
+        wings[j].rotation.y=side*(.62-.54*lift)
+        wings[j].rotation.z=side*(-.38+lift*(.56+.78*beat))
+      }
+    }
+  }
+}
+
+function pass(model:T.Group):Gesture {
+  const tips=paint(model.getObjectByName('Torres')!,'torres',`
+    totalEmissiveRadiance+=power*vec3(.48,.28,.126)*smoothstep(.68,.93,stone.y);`)
+  const cloud=model.getObjectByName('Wisp')!
+  const mist=new T.MeshBasicMaterial({color:'#fff9ec',transparent:true,depthWrite:false})
+  mist.onBeforeCompile=shader=>{
+    shader.vertexShader='varying float veil;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      veil=max(0.,normalize(normalMatrix*normal).z);`)
+    shader.fragmentShader='varying float veil;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      diffuseColor.a*=veil*veil;`)
+  }
+  for(const child of cloud.children) if(child instanceof T.Mesh) {
+    child.material=mist
+    child.castShadow=false
+    child.raycast=()=>{}
+  }
+  return (_,power,phase,reduced,night)=>{
+    const through=reduced ? 0 : smoothstep(phase,0,.82)
+    const drift=power*through
+    cloud.position.set(-.13+.453*drift,.822-.147*drift,.122-.351*drift)
+    cloud.scale.set(1-.47*drift,1-.26*drift,1)
+    mist.opacity=(.92-.24*night)*(1-power*(reduced ? .93 : .21+.79*through))
+    tips.set(power,phase,night)
+  }
+}
+
+export function discoveryReaction(name:Discovery,model:T.Group):Reaction {
+  const animate={castillo:serpent,registan:tiles,borobudur:flight,torres:pass}[name](model)
+  let previous=Infinity,variant=-1,power=0,carry=0,phase=0,from=0
+  return (age,_time,tap,reduced,_attention,night)=>{
+    const restart=age<previous || tap!==variant
+    if(restart) {
+      carry=previous<2 ? power : name==='borobudur' ? .033 : .22
+      from=previous<2 ? phase : 0
+    }
+    const fade=1-smoothstep(age,1.43,2)
+    power=lerp(carry,1,smoothstep(age,0,name==='borobudur' ? .35 : .17))*fade
+    const progress=smoothstep(age,-.15,1.78)
+    phase=lerp(from,progress,smoothstep(age,0,.34))
+    animate(age,power,phase,reduced,night,restart)
+    previous=age
+    variant=tap
+  }
+}

@@ -1,6 +1,7 @@
 import { MathUtils, Vector3, type PerspectiveCamera, type Quaternion } from 'three'
 import { normal } from './travel.ts'
 import { earth } from './world.ts'
+import { language, onLanguageChange } from './language.ts'
 
 type Anchor = [name: string, lat: number, lon: number, minZoom?: number]
 const continents: Anchor[] = [
@@ -13,7 +14,7 @@ const oceans: Anchor[] = [
   ['Pacific Ocean',-12,163], ['Southern Ocean',-61,-118], ['Southern Ocean',-62,139],
   ['Atlantic Ocean',-29,-17],
 ]
-type Places = { names: string[], rows: number[][], labels: Anchor[] }
+type Places = { names: string[], rows: number[][], labels: Anchor[], ro: Record<string,string> }
 export function placeAt(places: Places, lat: number, lon: number) {
   const row = places.rows[MathUtils.clamp(Math.floor((90-lat)*2),0,359)]
   const x = ((lon+180)*2+720)%720
@@ -31,7 +32,6 @@ export async function geography(canvas: HTMLCanvasElement, camera: PerspectiveCa
     return anchors.map(([name,lat,lon,minZoom=1])=>{
       const tag = document.createElement('span')
       tag.className = kind
-      tag.textContent = name
       map.append(tag)
       return { tag, name, minZoom, location: normal(lat,lon), width: 0, height: 0 }
     })
@@ -49,13 +49,18 @@ export async function geography(canvas: HTMLCanvasElement, camera: PerspectiveCa
   const shown = new Set<string>()
   const lastRotation = camera.quaternion.clone()
   let lastWidth = 0, lastHeight = 0, lastDistance = 0
+  const translate = (name: string) => language==='ro' ? places.ro[name] : name
+  onLanguageChange(()=>{
+    for (const {tag,name} of all) tag.textContent=translate(name)
+    lastWidth=0
+  })
   // If the player opens the globe before the font arrives, reflow the labels once it loads.
   document.fonts.addEventListener('loadingdone',()=>{ lastWidth=0 })
   return (rotation: Quaternion, zoom: number, scale: number, globe: boolean, explore: boolean, lat: number, lon: number) => {
     const hideLocal = !explore || zoom!==0
     if (local.hidden!==hideLocal) local.hidden=hideLocal
     if (!local.hidden) {
-      const name = placeAt(places,lat,lon)
+      const name = translate(placeAt(places,lat,lon))
       if (local.textContent!==name) local.textContent = name
     }
     const hideMap = !globe || zoom!==1

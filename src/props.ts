@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { earth, type Encounter, type Tree } from './world.ts'
+import { cottages, earth, type Encounter, type Tree } from './world.ts'
 import { frame, normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { nightAt } from './daylight.ts'
@@ -76,7 +76,7 @@ function groundBase(anchor:T.Group,model:T.Group,ground:Surface,site:Encounter) 
   const center=anchor.position.length()
   const waterfall=site.name==='niagara'||site.name==='victoria'
   const water=site.name==='liberty'||site.name==='bridge'||site.name==='sugarloaf'
-  const irregular=site.name==='fuji'||site.name==='machu'||site.name==='uluru'||site.name==='wall'
+  const irregular=site.name==='fuji'||site.name==='machu'||site.name==='uluru'||site.name==='wall'||site.name==='torres'
   model.updateMatrixWorld()
   model.traverse(node=>{
     if (node.parent?.name==='Boat' || node.parent?.name==='Cabin') return
@@ -114,7 +114,8 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   const contact = shadow(.45)
   world.parent!.add(contact)
   const sites = new Map<Encounter,Site>()
-  const forests: { batch: T.InstancedMesh, matrices: T.Matrix4[] }[] = []
+  const scenery: { batch: T.InstancedMesh, matrices: T.Matrix4[], windows: boolean }[] = []
+  const daylight = new T.Color('#537681'), lamplight = new T.Color('#ffcf88'), pane = new T.Color()
 
   function place(object: T.Object3D, lat: number, lon: number) {
     const n = normal(lat,lon)
@@ -122,27 +123,31 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     object.quaternion.setFromUnitVectors(up,n)
   }
 
-  function plant(family: Tree | 'flowers', model: T.Group) {
+  function addScenery(family: Tree | 'flowers' | 'cottage', model: T.Group) {
     model.updateMatrixWorld()
-    const plants = family === 'flowers'
+    const locations = family === 'cottage' ? cottages : family === 'flowers'
       ? earth.meadows.map(([lat,lon,height])=>({lat,lon,height}))
       : earth.woods.filter(t => t.family === family)
     const transform = new T.Object3D()
-    const roots = plants.map(({lat,lon,height}) => {
+    const roots = locations.map(site => {
+      const {lat,lon}=site
       place(transform,lat,lon)
       transform.rotateY(lon)
       if (family === 'flowers') transform.translateY(-.008)
-      transform.scale.setScalar(height)
+      if (family === 'cottage') transform.translateY(-.034)
+      transform.scale.setScalar('scale' in site ? site.scale : site.height)
       transform.updateMatrix()
       return transform.matrix.clone()
     })
     model.traverse(source => {
       if (!(source instanceof T.Mesh)) return
-      const batch = new T.InstancedMesh(source.geometry,source.material,plants.length)
+      const windows = source.parent?.name==='Windows'
+      const material = windows ? new T.MeshBasicMaterial() : source.material
+      const batch = new T.InstancedMesh(source.geometry,material,locations.length)
       batch.name = family
       batch.frustumCulled = false
       const matrices = roots.map(root => root.clone().multiply(source.matrixWorld))
-      forests.push({batch,matrices})
+      scenery.push({batch,matrices,windows})
       world.add(batch)
     })
   }
@@ -155,7 +160,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     const scale = 'height' in site ? site.height : site.rise
     anchor.scale.setScalar(scale)
     if ('width' in site) anchor.scale.set(site.width,site.rise,site.depth)
-    if (site.name === 'dolphin' || site.name === 'turtle') anchor.translateY(-.35*scale)
+    if ('immersion' in site) anchor.translateY(-site.immersion*scale)
     else if (site.name==='sloth') {
       anchor.translateY(.06)
       const branch=new T.CatmullRomCurve3([
@@ -171,7 +176,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     sites.set(site,{ anchor, model, update, elapsed: Infinity, height: scale, variant:-1, attention:0 })
   }
 
-  plant('oak',oak)
+  addScenery('oak',oak)
   addEncounter(earth.tower,tower,towerReaction(tower))
   const center = new T.Vector3()
   const point = new T.Vector3()
@@ -235,7 +240,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     frustum.setFromProjectionMatrix(projection)
     const front = point.copy(eye).normalize()
     const horizon = Math.cos(Math.acos(earth.radius / eye.length()) + .67)
-    for (const {batch,matrices} of forests) {
+    for (const {batch,matrices,windows} of scenery) {
       if (wide && batch.name === 'flowers') {
         batch.visible = false
         continue
@@ -244,6 +249,11 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       for (const matrix of matrices) {
         const origin = treeBounds.center.setFromMatrixPosition(matrix)
         if (front.dot(origin) < earth.radius*horizon || !frustum.intersectsSphere(treeBounds)) continue
+        if (batch.name==='cottage') {
+          if (windows) batch.setColorAt(count,pane.lerpColors(daylight,lamplight,nightAt(ground.solar.value,origin)))
+          batch.setMatrixAt(count++,matrix)
+          continue
+        }
         const distance=origin.distanceTo(player)
         const angle=batch.name==='flowers' ? .86*(1-T.MathUtils.smoothstep(distance,.09,.35)) :
           wind*.027*Math.sin(time*1.65+origin.x*5+origin.z)
@@ -253,7 +263,8 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       }
       batch.count = count
       batch.visible = count > 0
-      batch.castShadow = !wide && batch.name !== 'flowers'
+      batch.castShadow = !wide && batch.name !== 'flowers' && !windows
+      if (batch.instanceColor) batch.instanceColor.needsUpdate=true
       batch.instanceMatrix.needsUpdate = true
     }
     feedback.visible=false
@@ -283,7 +294,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   }
 
   return {
-    contact, addEncounter, plant, hit, update, sites,
+    contact, addEncounter, addScenery, hit, update, sites,
     explore(site: Encounter) {
       const target = sites.get(site)
       if (!target) throw new Error('Encounter is not loaded')

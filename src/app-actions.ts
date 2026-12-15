@@ -1,3 +1,5 @@
+import { onLanguageChange, t } from './language.ts'
+
 interface InstallPrompt extends Event {
   prompt(): Promise<void>
   userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }>
@@ -19,14 +21,16 @@ export function appActions() {
   const fullscreenLaunch = matchMedia('(display-mode: fullscreen)').matches
   const launched = fullscreenLaunch || matchMedia('(display-mode: standalone)').matches ||
     ('standalone' in navigator && navigator.standalone===true)
-  const instructions = apple
-    ? 'In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.'
-    : /Android/.test(navigator.userAgent)
-      ? 'In Chrome, open the ⋮ menu and choose Add to Home screen or Install app.'
-      : 'Open Tiny Earth in Chrome or Edge. Look for the install icon in the address bar or Install in the browser menu.'
-  function message(text: string) {
-    help.textContent=text
-    if (text) help.scrollIntoView({block:'nearest'})
+  const instructions = apple ? 'apple' : /Android/.test(navigator.userAgent) ? 'android' : 'desktop'
+  const fallback = launched ? 'largest' : 'fromIcon'
+  let notice: 'apple'|'android'|'desktop'|'largest'|'fromIcon'|'installed'|'cancelled'|'exitHelp'|undefined
+  function renderHelp() {
+    help.textContent = notice==='fromIcon' ? `${t(notice)} ${t(instructions)}` : notice ? t(notice) : ''
+  }
+  function message(key?: typeof notice) {
+    notice=key
+    renderHelp()
+    if (key) help.scrollIntoView({block:'nearest'})
   }
 
   let offer: InstallPrompt | undefined
@@ -39,18 +43,18 @@ export function appActions() {
   window.addEventListener('appinstalled',()=>{
     offer=undefined
     install.hidden=true
-    message('Tiny Earth is installed. Open it from its icon to play.')
+    message('installed')
   })
   install.addEventListener('click',async()=>{
     if (!offer) return message(instructions)
     const prompt=offer
     offer=undefined
     install.disabled=true
-    message('')
+    message()
     try {
       await prompt.prompt()
       const choice=await prompt.userChoice
-      if (choice.outcome==='dismissed') message('Installation cancelled.')
+      if (choice.outcome==='dismissed') message('cancelled')
     } catch (error) {
       console.warn('Install prompt unavailable',error)
       message(instructions)
@@ -65,12 +69,13 @@ export function appActions() {
   } = document
   const root: HTMLElement & { webkitRequestFullscreen?: () => void } = doc.documentElement
   const active = () => !!(doc.fullscreenElement || doc.webkitFullscreenElement)
-  const fallback = launched
-    ? 'This is the largest view this device allows for the app.'
-    : `For a view without browser bars, open Tiny Earth from its app icon. ${instructions}`
+  onLanguageChange(()=>{
+    caption.textContent = t(active() ? 'exit' : 'full')
+    if (help.textContent) renderHelp()
+  })
   function sync() {
-    caption.textContent = active() ? 'Exit full screen' : 'Full screen'
-    message('')
+    caption.textContent = t(active() ? 'exit' : 'full')
+    message()
   }
   doc.addEventListener('fullscreenchange',sync)
   doc.addEventListener('webkitfullscreenchange',sync)
@@ -84,7 +89,7 @@ export function appActions() {
       else message(fallback)
     } catch (error) {
       console.warn('Full screen request failed',error)
-      message(active() ? 'Use the browser’s exit control to leave full screen.' : fallback)
+      message(active() ? 'exitHelp' : fallback)
     }
   })
 }

@@ -12,6 +12,7 @@ import { settings } from './settings.ts'
 import { geography } from './geography.ts'
 import { daylight } from './daylight.ts'
 import { appActions } from './app-actions.ts'
+import { setupLanguage, t } from './language.ts'
 
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
@@ -133,15 +134,18 @@ async function startGame() {
   const props = populate(world,ground,tower,oak)
   let detail: ReturnType<typeof import('./understory.ts').addUnderstory> | undefined
   function approach(site: Encounter) {
-    const offset = 'clearance' in site ? Math.max(1.12,site.clearance+.58) : 1.02
-    const ocean=site.name==='dolphin'||site.name==='turtle'
+    const offset = 'clearance' in site ? Math.max(1.12,site.clearance+.58) : Math.max(1.02,site.height*2.15)
+    const ocean='immersion' in site
     const axis=new T.Vector3(1,0,.38).normalize()
     const candidate=new T.Quaternion()
     const back=new T.Quaternion()
     // Islands can have no dry approach at the preferred distance.
-    for (const distance of [offset,1.36,1.53,1.76,.94]) {
+    const distances=site.name==='borobudur' ? [.84,.76,.69,.61] : [offset,1.36,1.53,1.76,.94,.84]
+    const bearings = [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]
+    if ('approach' in site) bearings.unshift(site.approach)
+    for (const distance of distances) {
       back.setFromAxisAngle(axis,distance/radius)
-      for (const bearing of [0,30,-30,60,-60,90,-90,120,-120,150,-150,180]) {
+      for (const bearing of bearings) {
         candidate.copy(frame(site.lat,site.lon,bearing)).multiply(back)
         const landing=ground.sample(point.copy(up).applyQuaternion(candidate))
         if (ocean ? landing.swim<=.95 : landing.depth>0) continue
@@ -170,6 +174,7 @@ async function startGame() {
     const regions:Record<string,[number,number]> = {
       arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-3,37],
       himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[36,138.5],
+      taiga:[56,-102], southern:[-61,-135],
     }
     if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
   }
@@ -197,20 +202,31 @@ async function startGame() {
     if (destination) approach(destination[0])
     else if (hit) jump(pose,world.worldToLocal(hit.point))
     else return
+    journey.resetContact()
     animate.reset()
     height = ground.sample(point.copy(up).applyQuaternion(pose)).elevation
     toggle()
   }
   const canMove = () => !wide && zoom === 0
   const { move } = journey
+  function explore(site: Encounter | 'mouse') {
+    if (site==='mouse') {
+      if (animate.hello()) {
+        audio.react('mouse',0)
+        reactionAge=0
+      }
+      return
+    }
+    const entry=props.sites.get(site)
+    if (!entry) return // Models load progressively after the opening scene.
+    audio.react(site.name,props.explore(site))
+    reactionAge=0
+    animate.lookAt(entry.anchor.getWorldPosition(point))
+  }
   const rotateKeys = controls(canvas,button,journey,{
     mode: () => canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
-    toggle, rotate, select:choose, explore:site=>{
-      audio.react(site.name,props.explore(site))
-      reactionAge=0
-      animate.lookAt(props.sites.get(site)!.anchor.getWorldPosition(point))
-    },
-    hit:(x,y) => props.hit(camera,canvas,x,y),
+    toggle, rotate, select:choose, explore,
+    hit:(x,y) => animate.hit(camera,canvas,x,y) ? 'mouse' : props.hit(camera,canvas,x,y),
     zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
     look:dx=>{
       if (!dx) return
@@ -242,13 +258,15 @@ async function startGame() {
       }
     }
     rotateKeys(dt)
-    const distance = canMove() ? journey.step(pose,dt,ground.sample) : 0
+    const following=canMove()
+    const distance = following ? journey.step(pose,dt,ground.sample) : 0
     position.copy(up).applyQuaternion(pose)
     reactionAge+=dt
     const wind=reduced.matches?0:Math.sin(time*.73+position.x*5)*.55+.38
-    const here = animate(pose,move,distance,dt,time,wind,reduced.matches)
+    const here = animate(pose,move,distance,dt,time,wind,reduced.matches,following)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const t = aim(dt,height)
+    if (following && journey.bump) explore(journey.bump)
     illuminate(options.cycle(),dt,position,t)
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
       options.globe.borders() ? .83 : 0,t)
@@ -291,7 +309,7 @@ async function startGame() {
       }
       canvas.dataset.frame = JSON.stringify({
         pose: pose.toArray(), world: world.quaternion.toArray(),
-        facing: player.getWorldDirection(point).toArray(),
+        facing: player.getWorldDirection(point).toArray(), gesture:animate.gestures.current ?? null,
         zoom, magnification, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
         elevation: here.elevation, targets,region:regionAt(lat,lon,here.depth,here.elevation),lowPower,
       })
@@ -302,11 +320,13 @@ async function startGame() {
   await new Promise<void>(resolve => requestAnimationFrame(() => resolve()))
   const {atmosphere}=await import('./atmosphere.ts')
   weather=atmosphere(document.querySelector('main')!,{world,camera,ground})
-  await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry'] as const).map(async family => {
-    props.plant(family,await load(family))
+  await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','cottage'] as const).map(async family => {
+    props.addScenery(family,await load(family))
   }))
-  const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed] = await Promise.all([
+  const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed,
+    {forestReaction},{oceanReaction},{discoveryReaction}] = await Promise.all([
     import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./places.ts'),import('./understory.ts'),load('understory'),
+    import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./discoveries.ts'),
   ])
   detail=addUnderstory(world,ground,bed)
   // Limit simultaneous decodes and reuse the same mesh data for each pair.
@@ -319,12 +339,15 @@ async function startGame() {
         if ('height' in site) {
           const model = source.clone()
           const species=site.name
-          const react=species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
+          const react=species==='bear'||species==='lemur' ? forestReaction(species,model)
+            : species==='manta'||species==='whale' ? oceanReaction(species,model)
+            : species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
             ? animalReaction(species,model) : wildlifeReaction(species,model)
           props.addEncounter(site,model,react)
         } else if (site.name!=='tower') {
           const id=site.name
-          const react=id==='giza'||id==='wall'||id==='sydney'||id==='machu'||id==='niagara'
+          const react=id==='castillo'||id==='registan'||id==='borobudur'||id==='torres' ? discoveryReaction(id,source)
+            : id==='giza'||id==='wall'||id==='sydney'||id==='machu'||id==='niagara'
             ? landmarkReaction(id,source) : placeReaction(id,source)
           props.addEncounter(site,source,react)
         }
@@ -337,12 +360,11 @@ async function startGame() {
   }
 }
 // The browser can offer installation while the first scene is still loading.
+setupLanguage()
 appActions()
 startGame().catch(error => {
   console.error(error)
   const output = document.querySelector('output')!
   output.hidden = false
-  output.value = canvas.getContext('webgl2')
-    ? 'Tiny Earth could not load its models or map. Please reload the page.'
-    : 'Tiny Earth needs WebGL 2. Try opening it in a recent mobile browser.'
+  output.value = t(canvas.getContext('webgl2') ? 'loadError' : 'webgl')
 })

@@ -1,6 +1,6 @@
 import { MathUtils, Vector3 } from 'three'
 import { frame, normal } from './travel.ts'
-import { earth, landmarks } from './world.ts'
+import { animals, earth, landmarks } from './world.ts'
 
 const { smoothstep, lerp } = MathUtils
 const { radius } = earth
@@ -11,12 +11,33 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
   const relief = new Float32Array(heights.length * 3)
   const local = new Vector3()
   const stride = columns+1
+  // Ease just the clearing under large quadrupeds. Preserve the original
+  // coastline and curve the soil to meet the four feet on their tangent plane.
+  for (const site of animals) {
+    if (site.name!=='elephant' && site.name!=='bison' && site.name!=='bear') continue
+    const u=Math.round((site.lon+180)/360*columns), v=Math.round((90-site.lat)/180*rows)
+    const base=heights[v*stride+u]
+    const inverse=frame(site.lat,site.lon,-site.rotation).invert()
+    const extent=Math.ceil(site.height*1.5*rows/(Math.PI*radius))
+    const dx=Math.ceil(extent/Math.cos(MathUtils.degToRad(site.lat)))
+    for (let j=v-extent;j<=v+extent;j++) {
+      for (let i=u-dx;i<=u+dx;i++) {
+        const k=j*stride+i
+        if (heights[k]===0) continue
+        local.copy(normal(90-j/rows*180,i/columns*360-180)).applyQuaternion(inverse).multiplyScalar(radius)
+        const {x,z}=local
+        const falloff=1-smoothstep(Math.hypot(x*1.5,z)/site.height,.7,1.36)
+        heights[k]=lerp(heights[k],base+(x*x+z*z)/(2*radius),falloff*smoothstep(heights[k],0,.018))
+      }
+    }
+  }
   for (const site of landmarks) {
     const {lat,lon,name,clearance} = site
     if (name==='tower') continue
     const fall=name==='niagara'||name==='victoria'
     const coastal=name==='liberty'||name==='sugarloaf'||name==='bridge'||name==='sydney'
-    const volcanic=name==='fuji'||name==='uluru'||name==='machu'
+    const volcanic=name==='fuji'||name==='uluru'||name==='machu'||name==='torres'
+    const narrow=name==='torres'||name==='borobudur'||name==='castillo'
     const inverse=frame(lat,lon,-site.rotation).invert()
     const u=(lon+180)/360*columns, v=(90-lat)/180*rows
     const center=Math.round(v)*stride+Math.round(u)
@@ -36,7 +57,7 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
         if (!fall) {
           // Bring earth up to the model's edge, then feather into the slope.
           const r=d/(clearance-.12)
-          const influence=1-smoothstep(r+waviness,.72,1.4)
+          const influence=(1-smoothstep(r+waviness,.72,1.4))*(narrow ? smoothstep(heights[k],0,.022) : 1)
           const rim=smoothstep(r,.06,.68)*(1-smoothstep(r,.8,1.35))
           const lift=site.rise*(coastal ? 0 : volcanic ? .126 : .09)
           const bank=lift*rim*(1+waviness*3)
@@ -53,7 +74,7 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
             heights[k]+=wharf*.034
             relief[k*3+1]=wharf*.86
           }
-          relief[k*3+1]=Math.max(relief[k*3+1],influence*(coastal?0:1))
+          if (!coastal && !narrow) relief[k*3+1]=Math.max(relief[k*3+1],influence)
           relief[k*3+2]=Math.max(relief[k*3+2],influence)
           continue
         }

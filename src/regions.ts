@@ -2,7 +2,10 @@
 export function regionAt(lat: number, lon: number, depth: number, elevation: number) {
   if (lat >= 66) return 'arctic'
   if (lat <= -64) return 'antarctica'
+  if (lat <= -60 && depth >= .76) return 'southern'
   if (depth >= .46) return 'ocean'
+  if (lat >= 50 && depth === 0 && elevation < .34 &&
+    ((lon >= -141 && lon <= -56) || (lon >= 60 && lon <= 150))) return 'taiga'
   if (lat > -14 && lat < 5 && lon > -75 && lon < -48 && elevation < .34) return 'amazon'
   if (lat > 25 && lat < 35 && lon > 72 && lon < 100 && elevation > .19) return 'himalayas'
   if (lat > 30 && lat < 46 && lon > 129 && lon < 146 && lon > lat * .9 + 97) return 'japan'

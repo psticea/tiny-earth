@@ -1,14 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { createCanvas } from '@napi-rs/canvas'
 import { source } from './source.mjs'
+import { romanian } from './romanian.mjs'
 
 await mkdir('.cache',{recursive:true})
 async function layer(name, file) {
   const base='https://raw.githubusercontent.com/nvkelso/natural-earth-vector/v5.1.2/geojson'
   return JSON.parse(await source(`${name}.json`,`${base}/ne_${file}.geojson`)).features
 }
-const [borders,cities,countries,seas] = await Promise.all([
-  layer('boundaries','50m_admin_0_boundary_lines_land'), layer('cities','50m_populated_places_simple'),
+const [borders,countries,seas] = await Promise.all([
+  layer('boundaries','50m_admin_0_boundary_lines_land'),
   layer('countries','110m_admin_0_countries'), layer('seas','50m_geography_marine_polys'),
 ])
 const [,areas]=JSON.parse(await source('area-2022.json',
@@ -52,28 +53,18 @@ line([[29.2,41.4],[29,41],[27.6,40.6],[26.2,40]])
 line([[32.3,31.4],[32.35,30.6],[32.56,30],[32.55,29.8]])
 line([[-77.4,8.7],[-77.25,8.2],[-77.75,7.6],[-77.9,7.2]])
 
-ctx.globalCompositeOperation='lighter'
-for (const {geometry,properties} of cities) {
-  if (properties.pop_max<300000 && !properties.adm0cap) continue
-  const [x,y]=geometry.coordinates
-  const r=.34 + Math.min(.72,Math.sqrt(properties.pop_max/20000000)*.72)
-  const light=ctx.createRadialGradient(x,y,0,x,y,r)
-  light.addColorStop(0,'#0000ff')
-  light.addColorStop(.21,'#0000d8')
-  light.addColorStop(.42,'#00004a')
-  light.addColorStop(1,'#000000')
-  ctx.fillStyle=light
-  ctx.fillRect(x-r,y-r,r*2,r*2)
-}
 await writeFile('public/map.png',canvas.toBuffer('image/png'))
 
 // Scan polygons offline into half-degree rows. At runtime only the row under
 // the mouse is searched; no point-in-polygon work or GeoJSON downloads.
 const names=['']
+const regions=new Intl.DisplayNames('ro',{type:'region',fallback:'none'})
 const rows=Array.from({length:360},()=>new Uint16Array(720))
 for (const {properties:p,geometry:g} of [...seas,...countries]) {
   const name=({CHN:'China',USA:'United States',COD:'DR Congo'})[p.ADM0_A3] ?? p.NAME_EN ?? p.name_en
   if (!name) continue
+  if (p.ISO_A2_EH && !romanian[name]) romanian[name]=regions.of(p.ISO_A2_EH)
+  if (!romanian[name]) throw new Error(`Missing Romanian label: ${name}`)
   const size=area.get(p.ISO_A3==='-99' ? p.ADM0_A3 : p.ISO_A3)
   if (size>=threshold) {
     const [lat,lon]=anchors[p.ADM0_A3] ?? [p.LABEL_Y,p.LABEL_X]
@@ -106,4 +97,4 @@ const runs=rows.map(row=>{
   for (let i=0;i<row.length;i++) if (row[i]!==row[i+1]) result.push(i+1,row[i])
   return result
 })
-await writeFile('public/places.json',JSON.stringify({names,rows:runs,labels}))
+await writeFile('public/places.json',JSON.stringify({names,rows:runs,labels,ro:romanian}))

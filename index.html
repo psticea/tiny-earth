@@ -33,14 +33,18 @@
         </svg>
       </button>
       <section id="options" aria-label="World settings" hidden>
+        <div id="language" role="group" aria-label="Language">
+          <button lang="en" aria-pressed="true">English</button>
+          <button lang="ro" aria-pressed="false">Română</button>
+        </div>
         <button id="mute" role="switch" aria-checked="true">Sound</button>
         <button id="cycle" role="switch" aria-checked="false">Day and night</button>
         <div class="layers">
-          <span></span><span>Globe</span><span>Explore</span>
-          <span>Borders</span>
+          <span></span><span id="globe-heading">Globe</span><span id="explore-heading">Explore</span>
+          <span id="borders-heading">Borders</span>
           <button id="globe-borders" role="switch" aria-label="Globe borders" aria-checked="true"></button>
           <button id="explore-borders" role="switch" aria-label="Explore borders" aria-checked="false"></button>
-          <span>Names</span>
+          <span id="names-heading">Names</span>
           <button id="globe-names" role="switch" aria-label="Globe names" aria-checked="true"></button>
           <button id="explore-names" role="switch" aria-label="Explore names" aria-checked="false"></button>
         </div>
@@ -55,7 +59,7 @@
             <svg viewBox="0 0 24 24" aria-hidden="true">
               <path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/>
             </svg>
-            Install
+            <span>Install</span>
           </button>
         </div>
         <p id="app-help" role="status"></p>

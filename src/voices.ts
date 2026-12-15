@@ -133,6 +133,62 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
     for (let i = 0; i < count; i++) air(.08 + i*interval, hz, .078, .27, .06, hz*.36)
   }
   switch (name) {
+    case 'mouse':
+      note(0,587,.024,.21,'flute',.035,693,754)
+      note(.2,740,.02,.32,'flute',.052,587,865)
+      break
+    case 'bear':
+      if (variant%2) {
+        air(.28,1100,.052,.54,.14,440)
+        air(.77,750,.044,.55,.12,1510)
+      } else {
+        air(.64,390,.064,.32,.055,1450)
+        air(1.04,440,.055,.38,.068,1640)
+        note(1.35,141,.023,.4,'felt',.11,104)
+      }
+      break
+    case 'lemur':
+      note(.04,635,.022,.25,'flute',.04,414,770)
+      if (variant%2) note(.32,527,.016,.41,'flute',.06,366)
+      else {
+        air(.23,550,.04,.51,.13,1450)
+        note(.81,237,.034,.22,'wood',.012,132)
+        note(1.57,265,.024,.2,'wood',.012,157)
+      }
+      break
+    case 'manta':
+      air(0,280,.071,1.74,.41,1310)
+      air(.48,1260,.048,1.29,.26,250)
+      bubbles(variant%2 ? .62 : 1.06,3,.012)
+      break
+    case 'whale':
+      note(0,157,.038,1.86,'flute',.29,126,225)
+      if (variant%2) {
+        air(.36,382,.096,1.27,.12,1830)
+        air(.69,1720,.058,1.07,.23,680)
+      } else {
+        air(.77,225,.071,1.22,.31,886)
+        bubbles(1.35,4,.013)
+      }
+      break
+    case 'castillo':
+      for (let i=0;i<5;i++) note(.11+i*.24,scale[5-i],.028,.28,'wood',.018)
+      air(.14,1740,.043,1.56,.23,330)
+      break
+    case 'registan':
+      for (const [i,delay] of [.24,.78,1.32].entries()) {
+        note(delay,scale[2+i],.03,.88,'glass',.035)
+        note(delay+.24,scale[2+i],.011,.73,'felt',.055)
+      }
+      break
+    case 'borobudur':
+      for (const t of [.08,.29,.52]) air(t,1450,.046,.26,.066,443)
+      note(.65,1140,.015,.32,'flute',.062,758,1430)
+      break
+    case 'torres':
+      air(0,355,.071,1.95,.51,1650)
+      note(.43,293.66,.023,1.55,'flute',.24,440)
+      break
     case 'tower':
       chimes([0,2,3,5], .28, 'glass')
       note(1.17, 1174.66, .021, 1.04, 'flute')

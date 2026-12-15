@@ -27,8 +27,15 @@ wildflower patches on the grass and wind ripples in the sand.
 At Niagara and Victoria Falls the river runs over the lip, through spray
 and into a shallow channel. Walk through the outflow to see the ripples.
 
-The world has **138 trees, 15 landmarks and 16 animals**. Walk or swim
-around animals and landmarks; tapping either triggers a local reaction. Find the
+Tap the mouse for a wave, even while she's on her way somewhere. If you
+pause she may warm her paws in the cold, stretch after a long rest, or pat
+the surface of the ocean to make little ripples.
+
+The world has **138 trees, 19 landmarks and 20 animals across 15 species**. Walk or swim
+around animals and landmarks; tapping either triggers a local reaction.
+Bumping into an animal while walking or swimming also makes it react.
+It responds once per contact, so you can stay beside it without restarting
+the animation. Move away and come back, or tap it, to see another response. Find the
 pyramids in Egypt, the Great Wall in China, Niagara Falls in North America,
 Machu Picchu in Peru or the Opera House on Sydney Harbour. Look for elephants
 in Kenya and Botswana, pandas in Sichuan and the Qinling Mountains, kangaroos
@@ -41,14 +48,26 @@ in the Amazon canopy, a llama in the Andes, a bison on the Great Plains,
 a reindeer in Scandinavia, a fennec in the Sahara and a Hawaiian sea turtle.
 Tap animals again for a different response.
 
+Follow a shadow down the steps of El Castillo in Mexico, light the turquoise
+tiles of Samarkand's Registan, startle a little flock at Borobudur in Java
+or part the clouds around Torres del Paine in Patagonia. Look for the brown
+bear in Alaska and the ring-tailed lemur in Madagascar. Swim beside a manta
+ray in the Indian Ocean or watch a humpback lift its flukes in the South Pacific.
+
 The Arctic lights, Antarctic snow, Sahara sand, Amazon showers, savanna dust,
 Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
-blossoms follow your location. Sound starts on interaction.
+blossoms follow your location. In the northern forests, watch for a cone
+dropping from a branch. Far to the south, an albatross skims the ocean.
+Sound starts on interaction.
+
+Choose **English** or **Română** at the top of **Settings**. The controls,
+installation help and place names change immediately, even offline.
 
 Open **Settings** in the upper left to switch sound and **Day and night**
 on or off. Daylight stays steady unless you enable the four-minute cycle.
-Watch dusk travel across the globe, then visit a city after dark. Look for
-the lights on the Eiffel Tower, the Colosseum arches and Liberty's torch.
+Watch dusk travel across the globe. Most of the land stays dark, but a dozen
+small cottages, including one in Bucharest, light their windows at night.
+Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torch.
 
 Set **Borders** and **Names** separately for **Globe** (both on by default)
 and **Explore** (both off). Zoom in on the globe to see large countries,
@@ -65,7 +84,7 @@ and blue denim in focus against quieter, rounded shapes. Warm light from
 the upper left, sea-glass shallows, pear meadows, pine shadows, lavender
 rock and ivory snow. Avoid angular facets and outlines on the models.
 Optional map lettering and fine borders should stay quieter than the scenery.
-Map and setting labels use the self-hosted Latin variable font
+Map and setting labels use the self-hosted Latin and Latin Extended subsets of
 [Nunito](https://github.com/googlefonts/nunito), distributed by Fontsource
 under the [SIL Open Font License](public/nunito/LICENSE).
 Frame the mouse from behind at about 15% of portrait height. Keep the bronze
@@ -73,7 +92,8 @@ tower clear of her ears and leave the lower third free for the player's thumb.
 One standing mouse is one unit; Earth is 20 across. Landmarks are balanced
 by visual mass: the Eiffel Tower is one unit high and the broad Colosseum
 is half a unit. The tallest Himalayan peak rises one unit. Tree crowns top out at
-0.5 units and animals range from 0.25 to 0.45 units.
+0.5 units. Size wildlife by silhouette and volume: the elephants are broad,
+the reindeer stands tall, and the low manta spreads wide wings.
 
 ## Development
 
@@ -100,11 +120,14 @@ Earth data](https://www.naturalearthdata.com/about/terms-of-use/) in `.cache`:
 - [1:10m hypsometric tints](https://naturalearth.s3.amazonaws.com/10m_raster/HYP_LR.zip) for relative elevation bands, exaggerated along the six mountain ranges (green). These are stylized heights, not measured metres.
 - [Natural Earth II with land cover](https://naturalearth.s3.amazonaws.com/10m_raster/NE2_LR_LC.zip) for a simplified woodland, grassland, dry land and ice palette (blue).
 
-`npm run map` builds the optional overlays and night lights from the same
+`npm run map` builds the optional overlays from the same
 [Natural Earth release](https://github.com/nvkelso/natural-earth-vector/tree/v5.1.2/geojson).
-`map.png` packs 1:50m land boundaries, approximate conventional continental
-divides and lights based on populated places. `places.json` stores half-degree
-rows from 1:110m countries and 1:50m marine polygons. Globe labels use the
+`map.png` packs 1:50m land boundaries and approximate conventional continental
+divides. Cottage sites in `src/world.ts` are based on selected 1:50m populated
+places, adjusted for the simplified terrain. `places.json` stores half-degree
+rows from 1:110m countries and 1:50m marine polygons. Romanian region names
+come from Node's `Intl.DisplayNames` and `tools/romanian.mjs` at generation
+time. Globe labels use the
 [World Bank surface area indicator](https://data.worldbank.org/indicator/AG.SRF.TOTL.K2)
 (FAO, 2022, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) with
 Romania as the inclusive cutoff. Western Sahara is included separately.

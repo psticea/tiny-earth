@@ -1,6 +1,7 @@
 import { regionAt, type Region } from './regions.ts'
 import { encounter, instruments, scale, type Channel } from './voices.ts'
 import { earth } from './world.ts'
+import { onLanguageChange, t } from './language.ts'
 
 type State = {
   lat: number, lon: number, depth: number, elevation: number, soft: boolean,
@@ -11,13 +12,14 @@ const phrases: Record<Region, number[]> = {
   arctic: [3,6,5], antarctica: [7,5,3,2], sahara: [0,3,2,1],
   amazon: [5,3,6,5], savanna: [0,2,3,0], himalayas: [1,4,6],
   islands: [3,5,4,3], ocean: [2,1,0], meadows: [2,3,5,3],
+  taiga: [1,3,2,0], southern: [5,2,0],
   japan: [5,4,1,2], other: [0,2,1,3],
 }
 
 function phrase({ note }: Channel, region: Region) {
   const glass = region === 'arctic' || region === 'antarctica' || region === 'japan'
-  const wood = region === 'amazon' || region === 'islands' || region === 'savanna'
-  const flute = region === 'himalayas' || region === 'ocean' || region === 'sahara'
+  const wood = region === 'amazon' || region === 'islands' || region === 'savanna' || region==='taiga'
+  const flute = region === 'himalayas' || region === 'ocean' || region === 'sahara' || region==='southern'
   const beat = wood ? .39 : .58
   const octave = Math.random() < .5 && !glass ? .5 : 1
   phrases[region].forEach((n,i) => {
@@ -181,7 +183,7 @@ export function sound(button: HTMLButtonElement) {
 
   function label() {
     button.setAttribute('aria-checked', String(!muted && !button.disabled))
-    button.textContent = button.disabled ? 'Sound unavailable' : 'Sound'
+    button.textContent = t(button.disabled ? 'unavailable' : 'sound')
   }
   function unavailable() {
     muted = button.disabled = true
@@ -222,9 +224,9 @@ export function sound(button: HTMLButtonElement) {
     hidden = document.hidden
     if (context) sync()
   }
+  onLanguageChange(label)
   if (!Audio) unavailable()
   else {
-    label()
     for (const event of ['pointerdown','pointerup','touchend','keydown','click']) {
       document.addEventListener(event, gesture, { capture: true, passive: true })
     }

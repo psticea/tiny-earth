@@ -2,11 +2,12 @@ import { Vector2 } from 'three'
 import type { Journey } from './travel.ts'
 import type { Encounter } from './world.ts'
 
+type Target = Encounter | 'mouse'
 type Actions = {
   mode: () => 'overview' | 'follow' | 'transition'
   toggle: () => void
-  hit: (x:number,y:number) => Encounter | undefined
-  explore: (site:Encounter) => void
+  hit: (x:number,y:number) => Target | undefined
+  explore: (site:Target) => void
   select: (x:number,y:number) => void
   look: (dx:number) => void
   rotate: (dx:number,dy:number) => void
@@ -22,7 +23,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   const anchor = new Vector2(), last = new Vector2()
   let gesture: 'stick'|'rotate'|'pinch'|'look'|'moving'|'button'|'ignore' = 'ignore'
   let dragged = false
-  let picked: Encounter | undefined
+  let picked: Target | undefined
 
   function stop() {
     pointers.clear()

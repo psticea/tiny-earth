@@ -17,6 +17,10 @@ export const landmarks = [
   { name:'victoria', lat:-16.65, lon:28.25, rotation:12, clearance:.59, width:.61, rise:.49, depth:.61 },
   { name:'petra', lat:30.6, lon:37.4, rotation:15, clearance:.55, width:.63, rise:.57, depth:.63 },
   { name:'uluru', lat:-25.34, lon:131.03, rotation:-23, clearance:.70, width:.61, rise:.43, depth:.57 },
+  { name:'castillo', lat:19.36, lon:-89.22, rotation:-20, approach:45, clearance:.47, width:.226, rise:.27, depth:.226 },
+  { name:'registan', lat:39.65, lon:66.97, rotation:0, clearance:.81, width:.39, rise:.46, depth:.38 },
+  { name:'borobudur', lat:-7.46, lon:110.9, rotation:-5, approach:75, clearance:.425, width:.208, rise:.245, depth:.114 },
+  { name:'torres', lat:-50.82, lon:-72.74, rotation:110, approach:-165, clearance:.61, width:.55, rise:.65, depth:.46 },
 ] as const
 
 // Half-width and rear/front reach in model heights. Include the trunk,
@@ -33,32 +37,50 @@ export const footprints = {
   reindeer: {halfWidth:.39,rear:.51,front:.97},
   fennec: {halfWidth:.62,rear:.87,front:.62},
   turtle: {halfWidth:1.57,rear:1.72,front:1.94},
+  bear: {halfWidth:.42,rear:.98,front:1.07},
+  lemur: {halfWidth:.65,rear:.92,front:.70},
+  manta: {halfWidth:1.59,rear:1.59,front:1.59},
+  whale: {halfWidth:1.37,rear:2.34,front:1.90},
 }
 
 export const animals = [
-  { id:'elephant', name:'elephant', lat:-3.9, lon:38.15, rotation:85, height:.45 },
-  { id:'elephant-chobe', name:'elephant', lat:-19.45, lon:21.1, rotation:-38, height:.38 },
-  { id:'panda', name:'panda', lat:28.55, lon:102.1, rotation:-18, height:.36 },
-  { id:'panda-qinling', name:'panda', lat:33.7, lon:106.55, rotation:-28, height:.29 },
-  { id:'kangaroo', name:'kangaroo', lat:-21, lon:143.6, rotation:-52, height:.45 },
-  { id:'kangaroo-west', name:'kangaroo', lat:-31.5, lon:119.2, rotation:54, height:.39 },
-  { id:'penguin', name:'penguin', lat:-70.3, lon:-65, rotation:6, height:.37 },
-  { id:'penguin-adelie', name:'penguin', lat:-67.7, lon:142.4, rotation:-20, height:.33 },
-  { id:'dolphin', name:'dolphin', lat:27, lon:-35, rotation:68, height:.31 },
-  { id:'dolphin-pacific', name:'dolphin', lat:24, lon:-155, rotation:-72, height:.28 },
-  { id:'llama', name:'llama', lat:-19.5, lon:-66, rotation:-32, height:.45 },
-  { id:'bison', name:'bison', lat:43, lon:-102, rotation:54, height:.45 },
+  { id:'elephant', name:'elephant', lat:-3.97, lon:38.03, rotation:80, height:.61 },
+  { id:'elephant-chobe', name:'elephant', lat:-19.45, lon:21.1, rotation:-38, approach:45, height:.51 },
+  { id:'panda', name:'panda', lat:27.55, lon:102.7, rotation:-18, height:.40 },
+  { id:'panda-qinling', name:'panda', lat:33.7, lon:106.55, rotation:-28, height:.32 },
+  { id:'kangaroo', name:'kangaroo', lat:-21, lon:142.8, rotation:-32, height:.53 },
+  { id:'kangaroo-west', name:'kangaroo', lat:-31.5, lon:119.2, rotation:54, height:.42 },
+  { id:'penguin', name:'penguin', lat:-70.3, lon:-65, rotation:6, height:.34 },
+  { id:'penguin-adelie', name:'penguin', lat:-68.7, lon:142, rotation:-20, height:.29 },
+  { id:'dolphin', name:'dolphin', lat:27, lon:-35, rotation:68, height:.31, immersion:.35 },
+  { id:'dolphin-pacific', name:'dolphin', lat:24, lon:-155, rotation:-72, height:.28, immersion:.35 },
+  { id:'llama', name:'llama', lat:-19.9, lon:-64.8, rotation:-22, height:.54 },
+  { id:'bison', name:'bison', lat:43, lon:-102, rotation:34, height:.52 },
   { id:'sloth', name:'sloth', lat:-4.5, lon:-60, rotation:0, height:.26 },
-  { id:'reindeer', name:'reindeer', lat:67, lon:22, rotation:-36, height:.45 },
-  { id:'fennec', name:'fennec', lat:25, lon:3, rotation:25, height:.38 },
-  { id:'turtle', name:'turtle', lat:18, lon:-161.9, rotation:-42, height:.26 },
+  { id:'reindeer', name:'reindeer', lat:67, lon:22, rotation:-36, height:.65 },
+  { id:'fennec', name:'fennec', lat:25, lon:3, rotation:25, height:.29 },
+  { id:'turtle', name:'turtle', lat:18, lon:-161.9, rotation:-42, height:.22, immersion:.35 },
+  { id:'bear', name:'bear', lat:64.6, lon:-150, rotation:38, height:.49 },
+  { id:'lemur', name:'lemur', lat:-22.5, lon:45.68, rotation:-124, approach:155, height:.36 },
+  { id:'manta', name:'manta', lat:-8, lon:72, rotation:-23, height:.29, immersion:.398 },
+  { id:'whale', name:'whale', lat:-18, lon:-150, rotation:34, height:.34, immersion:.504 },
 ] as const
 
 export type Encounter = typeof landmarks[number] | typeof animals[number]
 export const encounters = [...landmarks,...animals]
 export const encounterId = (site: Encounter) => 'id' in site ? site.id : site.name
 export type Tree = typeof newTrees[number]['family']
-export type ModelName = Tree | Encounter['name'] | 'mouse' | 'flowers' | 'understory'
+export type ModelName = Tree | Encounter['name'] | 'mouse' | 'flowers' | 'understory' | 'cottage'
+
+// A few dry city sites, far enough apart to leave long stretches unlit.
+export const cottages = [
+  {city:'Córdoba',lat:37.88,lon:-4.77}, {city:'Bucharest',lat:44.44,lon:26.1},
+  {city:'Kazan',lat:55.75,lon:49.12}, {city:'Harbin',lat:45.75,lon:126.65},
+  {city:'Hyderabad',lat:17.4,lon:78.48}, {city:'Dallas',lat:32.77,lon:-96.39},
+  {city:'Mexico City',lat:19.44,lon:-99.13}, {city:'Brasília',lat:-15.78,lon:-47.92},
+  {city:'Buenos Aires',lat:-34.79,lon:-59.03}, {city:'Bamako',lat:12.65,lon:-8},
+  {city:'Kinshasa',lat:-4.33,lon:15.31}, {city:'Johannesburg',lat:-26.53,lon:27.83},
+].map(site=>({...site,scale:.31,clearance:.36}))
 
 function grove(family: Tree, locations: [number,number,number][]) {
   return locations.map(([lat,lon,height]) => ({ family,lat,lon,height }))
@@ -72,6 +94,7 @@ export const earth = {
   start: { lat: 51.7, lon: 8, heading: 178 },
   assets: {
     surface: 'earth.png',
+    cottage: 'cottage.glb',
     mouse: 'mouse.glb',
     tower: 'tower.glb',
     oak: 'oak.glb',
@@ -93,6 +116,8 @@ export const earth = {
     bridge:'bridge.glb', sugarloaf:'sugarloaf.glb', victoria:'victoria.glb', petra:'petra.glb', uluru:'uluru.glb',
     llama:'llama.glb', bison:'bison.glb', sloth:'sloth.glb', reindeer:'reindeer.glb',
     fennec:'fennec.glb', turtle:'turtle.glb',
+    bear:'bear.glb', lemur:'lemur.glb', manta:'manta.glb', whale:'whale.glb',
+    castillo:'castillo.glb', registan:'registan.glb', borobudur:'borobudur.glb', torres:'torres.glb',
     birch:'birch.glb', acacia:'acacia.glb', baobab:'baobab.glb', eucalyptus:'eucalyptus.glb',
     cherry:'cherry.glb', understory:'understory.glb',
   },
@@ -115,7 +140,7 @@ export const earth = {
       [7,-69,.4], [-7,143,.42],
     ]),
     ...grove('palm', [
-      [17,-90,.45], [-12,-42,.39], [7,7,.43], [-17,47,.46],
+      [16,-92,.45], [-12,-42,.39], [7,7,.43], [-17,47,.46],
       [10,77,.44], [4,102,.47], [-16,144,.39],
       [4,12,.42],
     ]),

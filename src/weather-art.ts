@@ -4,10 +4,11 @@ import type { Region } from './regions.ts'
 const { sin, cos, abs, min, max, PI } = Math
 const wrap = (n: number, length: number) => n - Math.floor(n / length) * length
 const fade = (n: number) => min(1,max(0,n))
+type Point = { x: number, y: number }
 const tints = {
   arctic:'#948ed9', antarctica:'#a0cbe7', sahara:'#ffb059', amazon:'#60aab4',
   savanna:'#ffca69', himalayas:'#b5b5da', islands:'#57d7cb', ocean:'#91dce3',
-  meadows:'#ffe3ad', japan:'#ffc0ce', other:'#ffecc6',
+  meadows:'#ffe3ad', japan:'#ffc0ce', taiga:'#9dc7b6', southern:'#a0d7f1', other:'#ffecc6',
 }
 
 // Draw in a height-relative space; x is free to expand in landscape. Curves
@@ -21,6 +22,7 @@ export class WeatherArt {
   private wind = 0
   private rain = 0
   private actor = NaN
+  private passing = false
   private readonly haze: Partial<Record<Region, CanvasGradient>> = {}
   private readonly cloud = new Path2D('M-82 0 Q-75 -9 -58 -8 Q-49 -23 -35 -19 C-30 -46 -2 -48 10 -27 C23 -31 35 -24 39 -15 Q56 -17 61 -9 Q80 -10 89 0 Q8 10 -82 0')
   private readonly star = new Path2D('M0 -6 Q.5 -.5 5 0 Q.5 .5 0 6 Q-.5 .5 -5 0 Q-.5 -.5 0 -6')
@@ -29,6 +31,10 @@ export class WeatherArt {
   private readonly fish = new Path2D('M-7 0 Q-11 -1 -12 -4 Q-13 0 -12 4 L-7 1 Q2 8 10 0 Q3 -8 -7 0')
   private readonly shell = new Path2D('M0 3 Q-8 -1 -4 -3 Q-3 -5 -1 -4 Q1 -6 3 -4 Q8 -2 0 3')
   private readonly ribbon = new Path2D('M-34 1 C-14 1 5 -12 35 -6 C10 -8 1 2 -34 1')
+  private readonly bough = new Path2D('M0 -4 C8 -6 14 0 23 0 Q21 5 16 4 Q11 7 8 4 Q4 6 0 2')
+  private readonly cone = new Path2D('M0 -7 C-7 -8 -8 -1 -5 3 Q-4 7 0 9 Q5 7 6 1 C8 -5 4 -8 0 -7')
+  private readonly span = new Path2D('M-6 -3 C5 -12 14 -20 21 -23 C30 -26 40 -29 49 -29 Q47 -26 42 -24 Q33 -18 23 -16 Q14 -9 7 -1 Q4 4 -2 7 L-23 23 C-31 26 -46 30 -57 29 Q-55 27 -50 26 Q-37 21 -29 16 L-8 3 Z')
+  private readonly plumage = new Path2D('M-5 0 Q-12 -3 -16 -2 Q-13 0 -17 2 L-7 3 Q-2 8 9 5 Q15 5 17 0 Q18 -5 12 -5 Q9 -5 7 -3 Q2 -3 -5 0')
   private readonly c: CanvasRenderingContext2D
   private readonly cloudLight: CanvasGradient
   private readonly shadow: CanvasGradient
@@ -100,6 +106,7 @@ export class WeatherArt {
     const c = this.c, w = this.width
     if (time < this.t || time % 12 < .55) this.actor = NaN
     this.t = time
+    this.passing = false
     this.strength = opacity
     this.spare = state.reduced || state.lowPower
     this.still = state.reduced
@@ -231,7 +238,8 @@ export class WeatherArt {
       case 'himalayas':
       case 'sahara': this.spindrift(phase,region === 'himalayas'); break
       case 'islands': this.beach(phase); break
-      case 'ocean': this.swells(phase); break
+      case 'ocean':
+      case 'southern': this.swells(phase); break
     }
     c.restore()
   }
@@ -338,6 +346,98 @@ export class WeatherArt {
     this.oval(-1,-3,3,1.2,'#ffa578')
   }
 
+  pine(root: Point, tip: Point, cone: Point, floor: Point, scale: number, spin: number, lift: number, alpha: number) {
+    const c = this.c, opacity = this.strength * alpha
+    const dx = tip.x-root.x, dy = tip.y-root.y
+    c.save()
+    c.globalAlpha = opacity
+    c.translate(root.x,root.y)
+    c.rotate(Math.atan2(dy,dx))
+    c.scale(Math.hypot(dx,dy)/21,Math.sign(dx)*scale)
+    c.fillStyle = '#245546'
+    c.fill(this.bough)
+    this.oval(10,-1,10,2.6,'#367259',.19)
+    if (!this.spare) this.oval(11,-2,6,.95,'#59906a',.21)
+    c.restore()
+    const height = min(1,lift/.34)
+    this.wash(floor.x+1.6*scale,floor.y,scale*(11+5*height),scale*5,opacity*(.68-.48*height))
+    c.save()
+    c.globalAlpha = opacity
+    c.translate(cone.x,cone.y)
+    c.rotate(spin)
+    c.scale(scale,scale)
+    this.oval(0,-7,1.1,3.4,'#67402f',.24)
+    c.fillStyle = '#713e2b'
+    c.fill(this.cone)
+    this.oval(-1,0,4.9,7.1,'#a85c32',-.13)
+    for (let i = 0; i < 3; i++) {
+      const y = 3.7*i-4.4, width = 2.9-.34*i
+      this.oval(-width,y,width,1.65,'#de9048',.45)
+      this.oval(width,y,width,1.65,'#c2763c',-.45)
+      this.oval(-.4,y+1.1,width*.72,1.65,'#ecab60')
+    }
+    c.restore()
+  }
+
+  albatross(bird: Point, sea: Point, scale: number, bank: number, u: number, alpha: number) {
+    this.passing = true
+    if (!alpha) return
+    const c = this.c, opacity = this.strength * alpha
+    const shadow = opacity * (1-bank)
+    const swell = sin(26*u)
+    c.save()
+    c.translate(sea.x+11,sea.y+2*swell)
+    c.scale(scale*.95,abs(scale)*(.69+.06*swell))
+    c.rotate(-bank*.5)
+    this.wash(-2,1,29,11,shadow*.43)
+    c.globalAlpha = shadow*(this.spare ? .27 : .11)
+    c.fillStyle = '#112f54'
+    c.fill(this.span)
+    c.fill(this.plumage)
+    if (!this.spare) {
+      c.translate(0,-2)
+      c.fill(this.span)
+      c.translate(0,4)
+      c.fill(this.span)
+    }
+    c.restore()
+
+    c.save()
+    c.translate(bird.x,bird.y)
+    c.scale(scale,abs(scale))
+    c.rotate(.12-.48*bank)
+    c.globalAlpha = opacity
+    c.save()
+    c.rotate(.11*sin(6*u)-.48*bank)
+    c.fillStyle = '#29394c'
+    c.fill(this.span)
+    c.fillStyle = '#c3d5da'
+    c.beginPath()
+    c.moveTo(-4,-3)
+    c.quadraticCurveTo(12,-19,22,-23)
+    c.lineTo(33,-26)
+    c.quadraticCurveTo(30,-21,23,-19)
+    c.quadraticCurveTo(14,-13,4,0)
+    c.fill()
+    c.fillStyle = '#fff9e6'
+    c.beginPath()
+    c.moveTo(4,2)
+    c.quadraticCurveTo(-10,14,-25,21)
+    c.lineTo(-41,26)
+    c.quadraticCurveTo(-34,18,-23,13)
+    c.quadraticCurveTo(-10,3,-7,-1)
+    c.fill()
+    c.restore()
+    this.oval(-14,0,4,3.3,'#344457')
+    c.fillStyle = '#fff9ea'
+    c.fill(this.plumage)
+    this.oval(2,3,8.5,2.3,'#cad7d9',-.06)
+    this.oval(13,-1.6,1.2,1.2,'#273647')
+    this.oval(19.6,-.3,4.5,1.6,'#ffc478',.12)
+    this.oval(23,1,1,1.7,'#e99860',-.2)
+    c.restore()
+  }
+
   private swells(phase: number) {
     const c = this.c, t = this.t
     c.globalAlpha *= .49 + .34 * cos(phase * 3 + t)
@@ -345,7 +445,7 @@ export class WeatherArt {
     this.oval(0,5*swell,8 + 10*swell,1.3,'#fffcceaa',-.08)
     this.oval(10,5*swell+5,6,1,'#fffdda9c',-.08)
     const u = t % 12
-    if (this.still || phase !== this.actor || u < 1 || u > 2.55) return
+    if (this.still || this.passing || phase !== this.actor || u < 1 || u > 2.55) return
     c.translate(38*min(1,u-1) - 19,0)
     if (u < 2) {
       c.translate(0,-23*sin(PI*(u-1)))

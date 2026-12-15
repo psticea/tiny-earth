@@ -1,0 +1,80 @@
+const messages = {
+  language: ['Language','Limbă'],
+  settings: ['Settings','Setări'],
+  options: ['World settings','Setări pentru glob și explorare'],
+  overview: ['Globe overview','Vezi globul'],
+  play: [
+    'Tap to walk or explore. Swipe while still to look around. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
+    'Atinge ecranul ca să mergi sau să explorezi. Când stai pe loc, glisează ca să privești în jur. Trage de glob ca să îl rotești, apropie sau depărtează două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
+  ],
+  sound: ['Sound','Sunet'],
+  unavailable: ['Sound unavailable','Sunet indisponibil'],
+  cycle: ['Day and night','Zi și noapte'],
+  globe: ['Globe','Glob'],
+  explore: ['Explore','Explorare'],
+  borders: ['Borders','Granițe'],
+  names: ['Names','Denumiri'],
+  globeBorders: ['Globe borders','Granițe pe glob'],
+  exploreBorders: ['Explore borders','Granițe în explorare'],
+  globeNames: ['Globe names','Denumiri pe glob'],
+  exploreNames: ['Explore names','Denumiri în explorare'],
+  full: ['Full screen','Ecran complet'],
+  exit: ['Exit full screen','Ieși din ecranul complet'],
+  install: ['Install','Instalează'],
+  installed: ['Tiny Earth is installed. Open it from its icon to play.','Tiny Earth s-a instalat. Atinge pictograma jocului ca să începi.'],
+  cancelled: ['Installation cancelled.','Instalarea a fost anulată.'],
+  apple: [
+    'In Safari, tap Share, then Add to Home Screen. Turn on Open as Web App if shown, then tap Add.',
+    'În Safari, apasă pe Partajați, apoi pe Adăugați la ecranul principal. Dacă apare opțiunea Deschideți ca aplicație web, activeaz-o, apoi apasă pe Adăugați.',
+  ],
+  android: [
+    'In Chrome, open the ⋮ menu and choose Add to Home screen or Install app.',
+    'În Chrome, deschide meniul ⋮ și alege Adaugă pe ecranul de pornire sau Instalează aplicația.',
+  ],
+  desktop: [
+    'Open Tiny Earth in Chrome or Edge. Look for the install icon in the address bar or Install in the browser menu.',
+    'Deschide Tiny Earth în Chrome sau Edge. Caută pictograma de instalare în bara de adrese sau opțiunea de instalare în meniu.',
+  ],
+  largest: ['This is the largest view this device allows for the app.','Acesta este cel mai mare ecran disponibil pentru joc pe acest dispozitiv.'],
+  fromIcon: ['For a view without browser bars, open Tiny Earth from its app icon.','Ca să ascunzi barele browserului, deschide Tiny Earth de la pictograma jocului.'],
+  exitHelp: ['Use the browser’s exit control to leave full screen.','Folosește butonul browserului pentru a ieși din modul ecran complet.'],
+  loadError: ['Tiny Earth could not load its models or map. Please reload the page.','Tiny Earth nu a putut încărca modelele sau harta. Reîncarcă pagina.'],
+  webgl: ['Tiny Earth needs WebGL 2. Try opening it in a recent mobile browser.','Tiny Earth are nevoie de WebGL 2. Încearcă să deschizi jocul într-un browser mai nou.'],
+}
+
+export let language: 'en' | 'ro' = 'en'
+export const t = (key: keyof typeof messages) => messages[key][language==='ro' ? 1 : 0]
+const listeners: (()=>void)[] = []
+
+export function onLanguageChange(render: ()=>void) {
+  listeners.push(render)
+  render()
+}
+
+export function setupLanguage() {
+  const key='tiny-earth:language'
+  try {
+    if (localStorage.getItem(key)==='ro') language='ro'
+  } catch { /* Private browsing. */ }
+  const buttons=document.querySelectorAll<HTMLButtonElement>('#language button')
+  function render() {
+    document.documentElement.lang=language
+    for (const button of buttons) button.setAttribute('aria-pressed',String(button.lang===language))
+    for (const [selector,id] of [
+      ['canvas','play'],['#globe','overview'],['#language','language'],['#options','options'],['#settings','settings'],
+      ['#globe-borders','globeBorders'],['#explore-borders','exploreBorders'],
+      ['#globe-names','globeNames'],['#explore-names','exploreNames'],
+    ] as const) document.querySelector(selector)!.setAttribute('aria-label',t(id))
+    for (const [selector,id] of [
+      ['#cycle','cycle'],['#globe-heading','globe'],['#explore-heading','explore'],
+      ['#borders-heading','borders'],['#names-heading','names'],['#install span','install'],
+    ] as const) document.querySelector(selector)!.textContent=t(id)
+    for (const update of listeners) update()
+  }
+  for (const button of buttons) button.addEventListener('click',()=>{
+    language=button.lang==='ro' ? 'ro' : 'en'
+    try { localStorage.setItem(key,language) } catch { /* Keep the session choice. */ }
+    render()
+  })
+  render()
+}

@@ -7,8 +7,9 @@ import { animals, earth, encounters, encounterId, footprints, landmarks } from '
 for (const fps of [24, 60, 120]) {
   test(`equator, date line and both poles at ${fps} fps`, () => {
     for (const heading of [0, 90]) {
-      // Use a meridian that doesn't cross the Paris landmark.
-      const pose = frame(0, 90, heading)
+      // Cross both poles along a meridian clear of solid encounters.
+      const longitude = heading ? 90 : -15
+      const pose = frame(0, longitude, heading)
       const start = pose.clone()
       const quarter = Math.PI * 20 / 4 / 0.84
       let seconds = 0
@@ -20,7 +21,7 @@ for (const fps of [24, 60, 120]) {
           assert.ok(before.angleTo(pose) <= 0.084 * dt + 1e-7)
           seconds += dt
         }
-        const expected = heading ? normal(0, 90 + i * 90) : normal(i * 90, 90)
+        const expected = heading ? normal(0, longitude + i * 90) : normal(i * 90, longitude)
         assert.ok(new Vector3(0, 1, 0).applyQuaternion(pose).distanceTo(expected) < 1e-9)
       }
       assert.ok(start.angleTo(pose) < 1e-7)
@@ -115,6 +116,50 @@ test('walking, swimming and jumping cannot put the mouse inside an animal', () =
     jump(pose,center)
     assert.ok(location(pose).angleTo(center)*earth.radius>.28,`landed inside ${site.id}`)
   }
+})
+
+test('contact greets each animal once until the mouse moves away',()=>{
+  for (const site of animals) {
+    const journey=new Journey()
+    const pose=frame(site.lat,site.lon,-site.rotation)
+    const margin=.2+footprints[site.name].halfWidth*site.height
+    pose.multiply(new Quaternion().setFromAxisAngle(new Vector3(0,0,1),(margin+.1)/earth.radius))
+    const step=dt=>journey.step(pose,dt,()=>({swim:Number('immersion' in site)}))
+    journey.steer(1,0)
+    step(.05)
+    assert.equal(journey.bump,undefined)
+    step(.2)
+    assert.equal(journey.bump,site,site.id)
+    step(3)
+    assert.equal(journey.bump,undefined)
+    journey.steer(0,0)
+    step(.2)
+    journey.steer(1,0)
+    step(.1)
+    assert.equal(journey.bump,undefined)
+    journey.steer(-1,0)
+    step(.1)
+    journey.steer(1,0)
+    step(.25)
+    assert.equal(journey.bump,site)
+  }
+})
+
+test('route planning, globe jumps and contact with buildings do not greet animals',()=>{
+  const journey=new Journey()
+  const pose=frame(earth.tower.lat-5,earth.tower.lon,0)
+  journey.steer(0,1)
+  journey.step(pose,1,()=>({swim:0}))
+  assert.equal(journey.bump,undefined)
+  const animal=animals[0]
+  const point=normal(animal.lat,animal.lon)
+  const start=frame(animal.lat-6,animal.lon,0)
+  journey.walkTo(start,point)
+  assert.equal(journey.bump,undefined)
+  journey.steer(0,0)
+  jump(start,point)
+  journey.step(start,.2,()=>({swim:0}))
+  assert.equal(journey.bump,undefined)
 })
 
 test('each encounter has an open approach and lets the mouse slide around its edge', () => {

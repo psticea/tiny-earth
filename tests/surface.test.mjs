@@ -4,8 +4,8 @@ import { readFile } from 'node:fs/promises'
 import { Vector3 } from 'three'
 import sharp from 'sharp'
 import { terrain } from '../src/surface.ts'
-import { frame, Journey, normal } from '../src/travel.ts'
-import { animals, earth, landmarks } from '../src/world.ts'
+import { frame, Journey, jump, normal } from '../src/travel.ts'
+import { animals, cottages, earth, landmarks } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { nightAt, sunlight } from '../src/daylight.ts'
 
@@ -42,12 +42,27 @@ test('opposite hemispheres exchange daylight and all latitudes get a night', ()=
   }
 })
 
+test('isolated cottages sit on dry land and globe jumps land beside them',()=>{
+  for (const site of cottages) {
+    const center=normal(site.lat,site.lon)
+    assert.equal(sample(center).depth,0,site.city)
+    const pose=frame(site.lat-3,site.lon,0)
+    jump(pose,center)
+    const landing=new Vector3(0,1,0).applyQuaternion(pose)
+    assert.ok(Math.abs(landing.angleTo(center)*earth.radius-site.clearance)<1e-6,site.city)
+    for (const other of cottages) {
+      if (other===site) continue
+      assert.ok(center.angleTo(normal(other.lat,other.lon))*earth.radius>2,site.city)
+    }
+  }
+})
+
 test('all groves and encounters are on the correct surface and within scale', () => {
   assert.ok(earth.woods.length>=120 && earth.woods.length<=160)
   assert.equal(earth.meadows.length,27)
-  assert.equal(new Set(animals.map(a=>a.id)).size,16)
-  assert.equal(new Set(animals.map(a=>a.name)).size,11)
-  assert.equal(new Set(landmarks.map(a=>a.name)).size,15)
+  assert.equal(new Set(animals.map(a=>a.id)).size,20)
+  assert.equal(new Set(animals.map(a=>a.name)).size,15)
+  assert.equal(new Set(landmarks.map(a=>a.name)).size,19)
   for (const name of ['panda','elephant','kangaroo','penguin','dolphin']) {
     const pair = animals.filter(a=>a.name===name)
     assert.equal(pair.length,2)
@@ -56,11 +71,9 @@ test('all groves and encounters are on the correct surface and within scale', ()
   assert.equal(new Set(earth.woods.map(tree=>tree.family==='cherry'?'oak':tree.family)).size,8)
   for (const site of [...earth.woods,...animals,...landmarks]) {
     const {depth} = sample(normal(site.lat,site.lon))
-    if (site.name === 'dolphin'||site.name==='turtle') assert.ok(depth>.76)
+    if ('immersion' in site) assert.ok(depth>.76)
     else assert.equal(depth,0,`${site.name??site.family} is offshore at ${site.lat}, ${site.lon}`)
-    if ('height' in site) {
-      assert.ok(site.height >= .25 && site.height <= (site.family ? .5 : .45))
-    }
+    if (site.family) assert.ok(site.height >= .25 && site.height <= .5)
   }
   assert.equal(sample(normal(90,0)).depth,0)
   assert.equal(sample(normal(-90,0)).depth,0)

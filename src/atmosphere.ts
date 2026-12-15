@@ -2,6 +2,7 @@ import { Vector3, type Camera, type Object3D } from 'three'
 import { earth } from './world.ts'
 import type { Surface } from './surface.ts'
 import { regionAt, type Region } from './regions.ts'
+import { regionalVisitors } from './regional-visitors.ts'
 import { WeatherArt } from './weather-art.ts'
 
 export { regionAt }
@@ -10,7 +11,7 @@ export type WeatherState = {
   moving: boolean, wide: boolean, reduced: boolean, active: boolean, wind: number, lowPower: boolean
 }
 
-type View = { camera: Camera, world: Object3D, ground: Pick<Surface, 'sample'> }
+export type View = { camera: Camera, world: Object3D, ground: Pick<Surface, 'sample'> }
 const radians = Math.PI / 180
 
 // Keep well-spaced specks of scenery fixed to the rolling terrain. Only resample
@@ -27,6 +28,8 @@ function locations(view: View) {
     const { depth, elevation } = view.ground.sample(n)
     if (lastRegion === 'islands') {
       if (depth > .16 || elevation > .012) return
+    } else if (lastRegion === 'southern' || lastRegion === 'ocean') {
+      if (depth < .46 || lat <= -64 || lat >= 66) return
     } else if (regionAt(lat,lon,depth,elevation) !== lastRegion) return
     n.multiplyScalar(earth.radius + elevation + lift)
     count++
@@ -88,6 +91,7 @@ export function atmosphere(host: HTMLElement, view?: View) {
   const ctx = canvas.getContext('2d')!
   const art = new WeatherArt(ctx)
   const drawLocations = view && locations(view)
+  const visitors = view && regionalVisitors(view)
   let region: Region = 'other'
   let opacity = 0, quiet = 1, elapsed = 0, time = 0, drift = 0
   let hidden = true, active = false, reduced = false
@@ -110,6 +114,7 @@ export function atmosphere(host: HTMLElement, view?: View) {
         region = target
         time = 0
         stepAge = 10
+        visitors?.reset()
       }
     } else opacity = Math.min(1, opacity + dt * 1.8)
     quiet = state.active ? Math.max(.12,quiet - dt * 8) : Math.min(1,quiet + dt * 2)
@@ -140,7 +145,8 @@ export function atmosphere(host: HTMLElement, view?: View) {
     reduced = state.reduced
     ctx.clearRect(0,0,art.width,844)
     art.air(region,state,opacity * quiet,reduced ? 1.7 : time,drift,stepAge)
-    if (region === 'other' || region === 'arctic' || region === 'antarctica') return
+    if (region === 'taiga' || region === 'southern') visitors?.draw(art,region,state,time,opacity * quiet)
+    if (region === 'other' || region === 'arctic' || region === 'antarctica' || region === 'taiga') return
     if (drawLocations) drawLocations(art, region,state.lat,state.lon)
     else {
       art.patch(region,.18 * art.width,475,.7)

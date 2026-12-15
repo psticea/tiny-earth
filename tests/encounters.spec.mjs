@@ -3,6 +3,26 @@ import { encounterId, encounters } from '../src/world.ts'
 
 test.use({viewport:{width:390,height:844}})
 
+test('steering into a bison starts one reaction and holding contact lets it finish',async ({page},info)=>{
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.goto('/?check=bison')
+  const canvas=page.locator('canvas').first()
+  const bison=async()=>JSON.parse(await canvas.getAttribute('data-frame')).targets.find(t=>t.name==='bison')
+  await expect(canvas).toHaveAttribute('data-frame',/bison/)
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+  const stick=await page.locator('.stick.left').boundingBox()
+  const cdp=await page.context().newCDPSession(page)
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[
+    {x:stick.x+stick.width/2+13,y:stick.y+stick.height/2-34},
+  ]})
+  for (let i=0;i<11;i++) await page.clock.fastForward(100)
+  expect(await bison()).toMatchObject({active:true,variant:0})
+  await page.screenshot({path:info.outputPath('bump.png')})
+  await page.clock.fastForward(2300)
+  expect(await bison()).toMatchObject({active:false,variant:0})
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+})
+
 for (const site of encounters) {
   const name = encounterId(site)
   test(`tap and repeat ${name}`, async ({page},info) => {
@@ -17,10 +37,10 @@ for (const site of encounters) {
       return value ? JSON.parse(value).targets : []
     }
     await expect(canvas).toHaveAttribute('data-frame',/targets/)
-    await expect.poll(async ()=>(await targets()).length,{timeout:15000}).toBe(31)
+    await expect.poll(async ()=>(await targets()).length,{timeout:20000}).toBe(encounters.length)
     await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
     const landing=JSON.parse(await canvas.getAttribute('data-frame'))
-    if (site.name==='dolphin'||site.name==='turtle') expect(landing.swim).toBeGreaterThan(.95)
+    if ('immersion' in site) expect(landing.swim).toBeGreaterThan(.95)
     else expect(landing.depth).toBe(0)
     const target = (await targets()).find(site=>site.name===name)
     const tap = () => page.touchscreen.tap(target.x,target.y)

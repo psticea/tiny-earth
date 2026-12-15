@@ -1,7 +1,7 @@
 // Wander toward a silhouette, tap to bring it to life, then follow the coast or
 // cross the horizon. Recognizing coastlines helps with navigation; no end state.
 import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
-import { earth, encounters, footprints } from './world.ts'
+import { cottages, earth, encounters, footprints, type animals } from './world.ts'
 
 export function normal(lat: number, lon: number) {
   return new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - lat), MathUtils.degToRad(lon))
@@ -20,47 +20,52 @@ const axis = new Vector3()
 const up = new Vector3(0,1,0)
 const from = new Vector3()
 const to = new Vector3()
-const obstacles = encounters.map(site => {
+const obstacles = [...encounters,...cottages].map(site => {
   const center = normal(site.lat,site.lon)
-  if ('clearance' in site) return {center, radius:site.clearance, reach:site.clearance}
+  if ('clearance' in site) return {site,center, radius:site.clearance, reach:site.clearance}
   const profile = footprints[site.name]
   const radius = .20 + profile.halfWidth*site.height
   const rear = (profile.rear-profile.halfWidth)*site.height
   const front = (profile.front-profile.halfWidth)*site.height
   const direction = new Vector3(0,0,1).applyQuaternion(frame(site.lat,site.lon,-site.rotation))
-  return {center,radius,reach:radius+Math.max(rear,front),direction,rear,front}
+  return {site,center,radius,reach:radius+Math.max(rear,front),direction,rear,front}
 })
 const closest = new Vector3()
 
 // Project onto the nearest point of the animal's spine on the sphere.
 // Landmarks and round animals use a zero-length spine.
-function clearObstacles(point: Vector3, fallback: Vector3) {
+function obstacleAt(point: Vector3, padding=0) {
   for (const obstacle of obstacles) {
     const {center,radius,reach,direction} = obstacle
     const dot = center.dot(point)
-    if (dot <= Math.cos(reach / earth.radius)) continue
+    if (dot <= Math.cos((reach+padding) / earth.radius)) continue
     closest.copy(center)
     if (direction) {
       const along = MathUtils.clamp(Math.atan2(direction.dot(point),dot),
         -obstacle.rear/earth.radius,obstacle.front/earth.radius)
       closest.multiplyScalar(Math.cos(along)).addScaledVector(direction,Math.sin(along))
     }
-    const angle = radius / earth.radius
-    if (closest.dot(point) <= Math.cos(angle)) continue
-    point.projectOnPlane(closest)
-    if (point.lengthSq() < 1e-12) {
-      if (direction) {
-        point.crossVectors(direction,center)
-        if (point.dot(fallback)<0) point.negate()
-      } else {
-        point.copy(fallback).projectOnPlane(center)
-        if (point.lengthSq() < 1e-12) point.copy(up).projectOnPlane(center)
-      }
-    }
-    point.setLength(Math.sin(angle)).addScaledVector(closest,Math.cos(angle))
-    return true
+    if (closest.dot(point) > Math.cos((radius+padding)/earth.radius)) return obstacle
   }
-  return false
+}
+
+function clearObstacles(point: Vector3, fallback: Vector3) {
+  const obstacle=obstacleAt(point)
+  if (!obstacle) return false
+  const {center,radius,direction}=obstacle
+  const angle = radius / earth.radius
+  point.projectOnPlane(closest)
+  if (point.lengthSq() < 1e-12) {
+    if (direction) {
+      point.crossVectors(direction,center)
+      if (point.dot(fallback)<0) point.negate()
+    } else {
+      point.copy(fallback).projectOnPlane(center)
+      if (point.lengthSq() < 1e-12) point.copy(up).projectOnPlane(center)
+    }
+  }
+  point.setLength(Math.sin(angle)).addScaledVector(closest,Math.cos(angle))
+  return true
 }
 
 export function jump(pose: Quaternion, destination: Vector3) {
@@ -161,10 +166,25 @@ function route(pose: Quaternion, goal: Vector3) {
 
 export class Journey {
   readonly move = new Vector2()
+  private contact?: typeof animals[number]
+  bump?: typeof animals[number]
   private path: Vector3[] = []
   private inverse = new Quaternion()
   get moving() { return this.move.lengthSq()>0 || this.path.length>0 }
   get destination() { return this.path[0] }
+
+  resetContact() {
+    this.contact=this.bump=undefined
+  }
+
+  private checkContact(point:Vector3) {
+    // Only actual travel can greet an animal. Allow a little separation before
+    // rearming so a glancing slide or a trembling thumb cannot repeat it.
+    if (this.contact && obstacleAt(point,.04)?.site===this.contact) return
+    const site=obstacleAt(point,1e-6)?.site
+    this.contact=site && 'height' in site ? site : undefined
+    if (this.contact) this.bump=this.contact
+  }
 
   steer(x: number,y: number) {
     this.path.length=0
@@ -175,26 +195,28 @@ export class Journey {
     this.path=route(pose,destination)
   }
   step(pose: Quaternion, dt: number, sample: (n:Vector3)=>{swim:number}) {
+    this.bump=undefined
     let total=0
     while (this.moving && dt>1e-9) {
       const blend=sample(from.copy(up).applyQuaternion(pose)).swim
       const factor=MathUtils.lerp(1,earth.swimMultiplier,blend)
       // Sample again at short intervals so a long frame cannot skip a shore.
       let slice=Math.min(dt,1/60)
-      if (!this.path.length) {
-        total+=travel(pose,this.move.x,this.move.y,slice*factor)
-        dt-=slice
-        continue
-      }
       const target=this.path[this.path.length-1]
-      to.copy(target).applyQuaternion(this.inverse.copy(pose).invert())
-      const remaining=to.angleTo(up)*earth.radius
-      slice=Math.min(slice,remaining/(earth.speed*factor))
-      this.move.set(to.x,-to.z).normalize()
+      let remaining=0
+      if (target) {
+        to.copy(target).applyQuaternion(this.inverse.copy(pose).invert())
+        remaining=to.angleTo(up)*earth.radius
+        slice=Math.min(slice,remaining/(earth.speed*factor))
+        this.move.set(to.x,-to.z).normalize()
+      }
       const moved=travel(pose,this.move.x,this.move.y,slice*factor)
       total+=moved
       dt-=slice
-      const left=from.copy(up).applyQuaternion(pose).distanceTo(target)*earth.radius
+      from.copy(up).applyQuaternion(pose)
+      this.checkContact(from)
+      if (!target) continue
+      const left=from.distanceTo(target)*earth.radius
       if (left<.005) this.path.pop()
       else if (moved<1e-9 || left>=remaining+1e-6) this.path.length=0
       if (!this.path.length) this.move.set(0,0)

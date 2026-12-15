@@ -5,7 +5,8 @@ import { Box3, Quaternion, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals, earth, landmarks } from '../src/world.ts'
-import { normal } from '../src/travel.ts'
+import { frame, normal } from '../src/travel.ts'
+import { terrain } from '../src/surface.ts'
 
 test('all exported encounters are grounded and sized relative to the standing mouse', async () => {
   for (const asset of ['mouse',...landmarks.map(s=>s.name),...animals.map(s=>s.name)]) {
@@ -37,6 +38,31 @@ test('all exported encounters are grounded and sized relative to the standing mo
       })
       assert.ok(radius + .18 <= obstacle.clearance, `${asset} extends beyond its collision boundary`)
     }
+  }
+})
+
+test('the narrow coastal sites fit the existing dry land without extending it', async ()=>{
+  const {data,info}=await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
+  const {sample}=terrain(data,info.width,info.height)
+  for (const site of landmarks.filter(s=>['torres','borobudur','castillo'].includes(s.name))) {
+    const bytes=await readFile(`public/${earth.assets[site.name]}`)
+    const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+    scene.updateMatrixWorld()
+    const rotation=frame(site.lat,site.lon,-site.rotation)
+    const v=new Vector3()
+    let feet=0
+    scene.traverse(mesh=>{
+      if (!mesh.isMesh) return
+      const a=mesh.geometry.attributes.position
+      for (let i=0;i<a.count;i++) {
+        v.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld)
+        if (v.y>.045) continue
+        feet++
+        v.set(v.x*site.width,earth.radius,v.z*site.depth).applyQuaternion(rotation).normalize()
+        assert.equal(sample(v).depth,0,`${site.name} foundation extends over water`)
+      }
+    })
+    assert.ok(feet>0)
   }
 })
 
