@@ -65,8 +65,8 @@ test('homes sit on dry ground in their own countries and globe jumps land beside
 test('all groves and encounters are on the correct surface and within scale', () => {
   assert.ok(earth.woods.length>=120 && earth.woods.length<=160)
   assert.equal(earth.meadows.length,27)
-  assert.equal(new Set(animals.map(a=>a.id)).size,22)
-  assert.equal(new Set(animals.map(a=>a.name)).size,17)
+  assert.equal(new Set(animals.map(a=>a.id)).size,26)
+  assert.equal(new Set(animals.map(a=>a.name)).size,21)
   assert.equal(new Set(landmarks.map(a=>a.name)).size,22)
   for (const name of ['panda','elephant','kangaroo','penguin','dolphin']) {
     const pair = animals.filter(a=>a.name===name)

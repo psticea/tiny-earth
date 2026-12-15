@@ -14,6 +14,7 @@ import { geography } from './geography.ts'
 import { daylight } from './daylight.ts'
 import { appActions } from './app-actions.ts'
 import { setupLanguage, t } from './language.ts'
+import { closeDetail } from './close-detail.ts'
 
 const canvas = document.querySelector('canvas')!
 const button = document.querySelector<HTMLButtonElement>('#globe')!
@@ -112,6 +113,7 @@ async function startGame() {
   }
   new ResizeObserver(resize).observe(canvas)
   const loader = new GLTFLoader()
+  const close=closeDetail()
   async function packedModel(file:string) {
     const response=await fetch(`${file}.zlib`)
     if (!response.ok) throw new Error(`Could not load ${file}: ${response.status}`)
@@ -136,7 +138,7 @@ async function startGame() {
     }
   }
   const [ground, player, tower, oak, names] = await Promise.all([
-    surface(),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
+    surface(close.strength),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
   ])
   const audio=sound(mute)
   const options=settings()
@@ -145,6 +147,7 @@ async function startGame() {
   let weather: ReturnType<typeof import('./atmosphere.ts').atmosphere> | undefined
   world.add(ground.mesh)
   scene.add(player)
+  close.apply('oak',oak)
   const props = populate(world,ground,tower,oak)
   let detail: ReturnType<typeof import('./understory.ts').addUnderstory> | undefined
   function approach(site: Encounter) {
@@ -191,14 +194,15 @@ async function startGame() {
     if (check === 'amazon') pose.copy(frame(-3.871856,-63.653809,95))
     if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
     const regions:Record<string,[number,number]> = {
-      arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-3,37],
+      arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-8,34],
       himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[36,138.5],
       taiga:[56,-102], southern:[-61,-135],
-      alpsnz:[-46.1,169.6],
+      alpsnz:[-46.1,169.6],canopy:[-6.8,-68.4],shore:[-32,27],
     }
     if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
   }
   const animate = rig(player,world,ground)
+  close.apply('mouse',player)
   const position = new T.Vector3()
   let reactionAge=Infinity
   const ray = new T.Raycaster()
@@ -258,8 +262,9 @@ async function startGame() {
     const entry=props.sites.get(site)
     if (!entry) return // Models load progressively after the opening scene.
     entry.anchor.getWorldPosition(point)
-    animate.lookAt(point)
-    audio.react(site.name,props.explore(site),point.project(camera).x)
+    const variant=props.explore(site)
+    animate.lookAt(point,site.name,variant)
+    audio.react(site.name,variant,point.project(camera).x)
     reactionAge=0
   }
   const updateControls = controls(canvas,button,journey,{
@@ -306,11 +311,16 @@ async function startGame() {
     position.copy(up).applyQuaternion(pose)
     reactionAge+=dt
     const wind=reduced.matches?0:Math.sin(time*.73+position.x*5)*.55+.38
-    const here = animate(pose,move,distance,dt,time,wind,reduced.matches,following)
+    const lat=T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(position.y,-1,1)))
+    const lon=T.MathUtils.radToDeg(Math.atan2(position.x,position.z))
+    const here=ground.sample(position)
+    const region=regionAt(lat,lon,here.depth,here.elevation)
+    animate(pose,move,distance,dt,time,wind,reduced.matches,following,region,here)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const lens=options.exploreZoom()
     exploreZoom=reduced.matches || Math.abs(lens-exploreZoom)<.001 ? lens : T.MathUtils.damp(exploreZoom,lens,10,dt)
     const t = aim(dt,height)
+    close.update(T.MathUtils.smoothstep(camera.zoom,1,1.4))
     if (following && journey.bump) explore(journey.bump)
     const night=illuminate(options.cycle(),dt,position,t)
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
@@ -332,13 +342,11 @@ async function startGame() {
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
-    const lat=T.MathUtils.radToDeg(Math.asin(T.MathUtils.clamp(position.y,-1,1)))
-    const lon=T.MathUtils.radToDeg(Math.atan2(position.x,position.z))
     names(world.quaternion,t,magnification,options.globe.names(),options.explore.names(),lat,lon)
     const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,
-      active:reactionAge<2.2,reduced:reduced.matches,moving:distance>0}
+      active:reactionAge<2.2,gesturing:!!animate.gestures.current,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
-    weather?.(state)
+    const moment=weather?.(state)
     if (import.meta.env.DEV && check !== null) {
       const bounds = new T.Box3()
       player.traverseVisible(mesh=>{
@@ -356,7 +364,7 @@ async function startGame() {
         pose: pose.toArray(), world: world.quaternion.toArray(),
         facing: player.getWorldDirection(point).toArray(), gesture:animate.gestures.current ?? null,
         zoom, magnification, lens:camera.zoom, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
-        elevation: here.elevation, targets,region:regionAt(lat,lon,here.depth,here.elevation),lowPower,
+        elevation:here.elevation, targets,region,night,moment,lowPower,
       })
     }
   })
@@ -366,12 +374,16 @@ async function startGame() {
   const {atmosphere}=await import('./atmosphere.ts')
   weather=atmosphere(document.querySelector('main')!,{world,camera,ground,sites:props.sites})
   await Promise.all((['conifer','palm','canopy','flowers','birch','acacia','baobab','eucalyptus','cherry','fern'] as const).map(async family => {
-    props.addScenery(family,await load(family))
+    const tree=await load(family)
+    close.apply(family,tree)
+    props.addScenery(family,tree)
   }))
   const [{animalReaction},{wildlifeReaction},{landmarkReaction},{placeReaction},{addUnderstory},bed,
-    {forestReaction},{oceanReaction},{discoveryReaction,santaReaction},{kiwiReaction}] = await Promise.all([
+    {forestReaction},{oceanReaction},{discoveryReaction,santaReaction},{kiwiReaction},
+    {northernReaction},{plainsSeaReaction}] = await Promise.all([
     import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./places.ts'),import('./understory.ts'),load('understory'),
     import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./discoveries.ts'),import('./kiwi.ts'),
+    import('./northern-animals.ts'),import('./giraffe-otter.ts'),
   ])
   detail=addUnderstory(world,ground,bed)
   // Limit simultaneous decodes and reuse the same mesh data for each pair.
@@ -382,6 +394,7 @@ async function startGame() {
       const source=await load(name)
       const home=homes.find(site=>site.name===name)
       if (home) {
+        close.apply(name,source)
         props.addHome(home,source)
         continue
       }
@@ -390,10 +403,13 @@ async function startGame() {
           const model = source.clone()
           const species=site.name
           const react=species==='kiwi' ? kiwiReaction(model)
+            : species==='muskox'||species==='camel' ? northernReaction(species,model)
+            : species==='giraffe'||species==='otter' ? plainsSeaReaction(species,model)
             : species==='bear'||species==='lemur'||species==='beaver' ? forestReaction(species,model)
             : species==='manta'||species==='whale' ? oceanReaction(species,model)
             : species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
-            ? animalReaction(species,model) : wildlifeReaction(species,model)
+            ? animalReaction(species,model,player) : wildlifeReaction(species,model)
+          close.apply(species,model)
           props.addEncounter(site,model,react)
         } else if (site.name!=='tower') {
           const id=site.name
@@ -402,6 +418,7 @@ async function startGame() {
             ? landmarkReaction(id,source)
             : id==='castillo'||id==='registan'||id==='borobudur'||id==='torres'||id==='gastown'||id==='peles'
             ? discoveryReaction(id,source) : placeReaction(id,source)
+          close.apply(id,source)
           props.addEncounter(site,source,react)
         }
       }

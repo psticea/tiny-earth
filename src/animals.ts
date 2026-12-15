@@ -43,7 +43,7 @@ function splash(model: T.Group) {
   }
 }
 
-function gesture(name: Animal, model: T.Group): Pose {
+function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
   function joint(id: string) {
     const node = model.getObjectByName(id)
     if (!node) throw new Error(`Missing ${name} joint: ${id}`)
@@ -57,31 +57,48 @@ function gesture(name: Animal, model: T.Group): Pose {
   switch (name) {
     case 'elephant': {
       const trunk = joint('Trunk'), bend = weights('Trunk')
+      const skin=trunk.getObjectByProperty('isMesh',true)
+      if (!(skin instanceof T.Mesh)) throw new Error('Missing elephant trunk')
+      const tip=new T.Vector3(), aim=new T.Vector3(), drop=new T.Vector3()
       const head = joint('ElephantHead'), brush = joint('Brush')
       const left = joint('Fan-1'), right = joint('Fan1')
       const spray=new T.InstancedMesh(new T.SphereGeometry(1,6,4),new T.MeshBasicMaterial({color:0xa3eeff}),18)
+      spray.visible=false
       spray.raycast=()=>{}
       spray.frustumCulled=false
       model.add(spray)
       const matrix=new T.Matrix4()
       return (t,time,variant,reduced,attention) => {
         const lift = (smootherstep(t,0,.74)-smootherstep(t,1.18,2))*(variant===2 ? 1.1 : 1)
-        spray.visible=variant===1 && t>.42 && t<1.89
-        if (spray.visible) {
-          spray.count=reduced?5:18
-          for (let i=0;i<spray.count;i++) {
-            const age=clamp((t-.42-i*.035)/.85,0,1)
-            const d=.65+age*(.76+.2*cos(i)), a=attention*.55+.16*sin(4*i)
-            const r=.047*sin(PI*age)
-            matrix.makeScale(r,r*1.38,r).setPosition(d*sin(a),.84+.64*sin(PI*age)-.8*age,d*cos(a))
-            spray.setMatrixAt(i,matrix)
-          }
-          spray.instanceMatrix.needsUpdate=true
-        }
         const curl = 3*(lift + (1-lift)*(.055+.048*sin(time*1.6)))
         for (let i=0;i<bend.length;i++) bend[i] = Math.max(0,1-Math.abs(curl-i-1))
         trunk.rotation.z = .14*sin(time*1.31) + .16*lift
         head.rotation.set(.024*sin(time*1.04)-(variant===2?.38:.18)*lift,.075*sin(time*.79)+attention*.32,.04*lift)
+        const spraying=variant===1 && t>.42 && t<1.75
+        if (spraying && !spray.visible) {
+          // Aim once at the mouse's shoulders. She can walk out of the arc.
+          player.getWorldPosition(aim)
+          aim.y+=.72
+          model.worldToLocal(aim)
+        }
+        spray.visible=spraying
+        if (spray.visible) {
+          // The final ring of the bent trunk closes at the centre of the tip.
+          skin.getVertexPosition(skin.geometry.attributes.position.count-1,tip)
+          model.worldToLocal(skin.localToWorld(tip))
+          spray.count=reduced?5:18
+          for (let i=0;i<spray.count;i++) {
+            const age=clamp((t-.42-i*.035)/.71,0,1)
+            drop.lerpVectors(tip,aim,age)
+            drop.y+=(reduced ? .25 : .85+.12*cos(i*4))*sin(PI*age)
+            drop.x+=.31*age*sin(i*2.4)
+            drop.z+=.31*age*cos(i*2.4)
+            const r=.035*sin(PI*age)**.6
+            matrix.makeScale(r,r*1.38,r).setPosition(drop)
+            spray.setMatrixAt(i,matrix)
+          }
+          spray.instanceMatrix.needsUpdate=true
+        }
         left.rotation.y = .09*sin(time*1.21)+.29*pulse(t,.03,.58,1.71)
         right.rotation.y = -.09*sin(time*1.21+.34)-.29*pulse(t,.1,.67,1.8)
         brush.rotation.z = .2*sin(time*1.96)+.37*lift
@@ -207,8 +224,8 @@ function gesture(name: Animal, model: T.Group): Pose {
   }
 }
 
-export function animalReaction(name: Animal, model: T.Group): Pose {
-  const pose = gesture(name,model)
+export function animalReaction(name: Animal, model: T.Group, player:T.Group): Pose {
+  const pose = gesture(name,model,player)
   // Blend from the exact interrupted pose on a rapid second tap.
   const joints: { node: T.Object3D, from: T.Object3D }[] = []
   const bends: { weights: number[], from: number[] }[] = []

@@ -1,5 +1,6 @@
 import type { WeatherState } from './atmosphere.ts'
 import type { Region } from './regions.ts'
+import { rainLevel } from './quiet-moments.ts'
 
 const { sin, cos, abs, min, max, PI } = Math
 const wrap = (n: number, length: number) => n - Math.floor(n / length) * length
@@ -110,17 +111,18 @@ export class WeatherArt {
     c.restore()
   }
 
-  air(region: Region, state: WeatherState, opacity: number, time: number, drift: number, stepAge: number, feet: number) {
+  air(region: Region, state: WeatherState, opacity: number, elapsed: number, drift: number, stepAge: number, feet: number, passing:boolean) {
     const c = this.c, w = this.width
+    const time=state.reduced ? 1.7 : elapsed
     if (time < this.t || time % 12 < .55) this.actor = NaN
     this.t = time
-    this.passing = false
+    this.passing = passing
     this.strength = opacity
     this.spare = state.reduced || state.lowPower
     this.still = state.reduced
     this.wind = state.reduced ? 0 : state.wind
     this.feet = feet
-    this.rain = fade((5.4 - time % 15) * 1.1)*fade((time%15)*2)
+    this.rain = rainLevel(elapsed)
     c.globalAlpha = opacity * .18
     c.fillStyle = this.haze[region]!
     c.fillRect(0,120,w,318)

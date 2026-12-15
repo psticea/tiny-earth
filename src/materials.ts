@@ -1,5 +1,7 @@
 export const materialShader = /* glsl */ `
   uniform sampler2D brushMap;
+  uniform sampler2D tidePool;
+  uniform float closeStrength;
 
   vec3 paintedSurface(vec3 col, vec3 p, vec4 atlasData, float altitude,
                       float detail, float sand, float ice, float time, float river) {
@@ -49,6 +51,16 @@ export const materialShader = /* glsl */ `
     beach = mix(beach,vec3(.996,1.,.925),foam*(.8+.14*swell+.18*stroke.g));
     ground = mix(ground,beach,shore);
 
+    // The shell beds stay fixed to the sea floor, under the drifting glints.
+    if (closeStrength>0. && coast>.055 && coast<.38) {
+      float clear = smoothstep(.055,.17,coast)*(1.-smoothstep(.30,.38,coast))*(1.-stream)*(1.-ice);
+      vec3 bed = p*.69;
+      vec4 shells = texture2D(tidePool,bed.zy+.18)*w.x
+                  + texture2D(tidePool,bed.xz+.39)*w.y
+                  + texture2D(tidePool,bed.xy)*w.z;
+      float nearness = 1.-smoothstep(6.9,8.65,length(eye));
+      ground += (shells.rgb-ground*shells.a)*closeStrength*nearness*clear*(.54+.05*lap);
+    }
     float shelf = smoothstep(.13,.31,coast)*(1.-.38*stream);
     float pool = (paint.a-.56)*(.15+.076*lap);
     vec2 sunUV = (cameraPosition-eye).xz + vec2(.74,.52);

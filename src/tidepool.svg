@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <g id="stone">
+      <ellipse cx="4" cy="5" rx="23" ry="16" fill="#267683" opacity=".55"/>
+      <path fill="#719f9f" d="M-21 1Q-19-15-2-14Q18-14 21 2Q20 17-5 16Q-23 13-21 1"/>
+      <path fill="#b1cdba" d="M-21-2Q-16-19 3-14Q19-12 20 0Q17 9-3 9Q-21 9-21-2"/>
+      <ellipse cx="-8" cy="-8" rx="7" ry="3" fill="#e4ddbf"/>
+    </g>
+    <g id="grass">
+      <path fill="#237c79" d="M0 0Q-10-5-28-22Q-37-34-29-46Q-31-32 0-10Q-16-43 0-66Q-6-40 5-10Q7-43 31-47Q12-29 11-6Q21-23 32-20Q16-9 11 0Z"/>
+      <path fill="#609a6c" d="M-2 0Q-2-20-18-41Q-4-35 6-7Q5-27 14-37Q10-21 11 0Z"/>
+    </g>
+    <g id="shell">
+      <path fill="#508d91" d="M-21 3Q-30-21-12-18Q5-30 16-13Q28-13 23 4L0 23Z"/>
+      <path fill="#ebbc92" d="M-23-4Q-30-24-15-22Q-9-28-3-25Q6-32 13-21Q20-22 20-14Q28-13 23-4L2 18Z"/>
+      <path fill="none" stroke="#fff1c4" stroke-width="4" stroke-linecap="round" d="M-17-12L0 12M-8-17L1 11M5-20L2 12M16-12L3 12"/>
+    </g>
+  </defs>
+  <use href="#grass" transform="translate(88 118) rotate(-17)"/>
+  <use href="#stone" transform="translate(96 123) rotate(-24) scale(1.3)"/>
+  <use href="#stone" transform="translate(52 124) rotate(28) scale(.68)"/>
+  <use href="#stone" transform="translate(86 151) scale(.53)"/>
+  <use href="#stone" transform="translate(284 48) scale(.54)"/>
+  <use href="#shell" transform="translate(345 150) rotate(33)"/>
+  <use href="#stone" transform="translate(386 172) rotate(-38) scale(.67)"/>
+  <use href="#stone" transform="translate(391 146) scale(.38)"/>
+  <use href="#stone" transform="translate(209 264) scale(.77)"/>
+  <use href="#stone" transform="translate(233 254) scale(.44)"/>
+  <use href="#grass" transform="translate(378 392) rotate(26) scale(1.15)"/>
+  <use href="#grass" transform="translate(390 396) rotate(76) scale(.76)"/>
+  <use href="#stone" transform="translate(371 403) rotate(12) scale(1.22)"/>
+  <use href="#stone" transform="translate(408 427) rotate(26) scale(.62)"/>
+  <use href="#shell" transform="translate(94 401) rotate(-72) scale(.73)"/>
+  <use href="#stone" transform="translate(146 456) scale(.55)"/>
+</svg>

@@ -46,6 +46,10 @@ export const footprints = {
   whale: {halfWidth:1.37,rear:2.34,front:1.90},
   kiwi: {halfWidth:.48,rear:.65,front:1.14},
   beaver: {halfWidth:.53,rear:1.17,front:.98},
+  muskox: {halfWidth:.52,rear:.86,front:1.09},
+  camel: {halfWidth:.30,rear:.79,front:.77},
+  giraffe: {halfWidth:.20,rear:.37,front:.62},
+  otter: {halfWidth:.86,rear:1.34,front:1.81},
 }
 
 export const animals = [
@@ -71,6 +75,10 @@ export const animals = [
   { id:'whale', name:'whale', lat:-18, lon:-150, rotation:34, height:.34, immersion:.504 },
   { id:'kiwi', name:'kiwi', lat:-38.46, lon:175.7, rotation:-49, approach:100, sideView:1.45, distance:.56, height:.29 },
   { id:'beaver', name:'beaver', lat:52.7, lon:-75, rotation:150, approach:150, sideView:.7, distance:.99, height:.39 },
+  { id:'muskox', name:'muskox', lat:72.7, lon:101, rotation:-48, sideView:.75, distance:1.2, height:.48 },
+  { id:'camel', name:'camel', lat:44, lon:101, rotation:-144, approach:75, sideView:.62, distance:1.22, height:.65 },
+  { id:'giraffe', name:'giraffe', lat:-26.1, lon:25, rotation:-57, sideView:.56, distance:1.3, height:.86 },
+  { id:'otter', name:'otter', lat:51, lon:-169, rotation:-51, sideView:.62, distance:1.18, height:.32, immersion:.34 },
 ] as const
 
 export type Encounter = typeof landmarks[number] | typeof animals[number]
@@ -131,6 +139,7 @@ export const earth = {
     fern:'fern.glb', kiwi:'kiwi.glb',
     castillo:'castillo.glb', registan:'registan.glb', borobudur:'borobudur.glb', torres:'torres.glb',
     gastown:'gastown.glb', peles:'peles.glb', santa:'santa.glb', beaver:'beaver.glb',
+    muskox:'muskox.glb', camel:'camel.glb', giraffe:'giraffe.glb', otter:'otter.glb',
     birch:'birch.glb', acacia:'acacia.glb', baobab:'baobab.glb', eucalyptus:'eucalyptus.glb',
     cherry:'cherry.glb', understory:'understory.glb',
   },

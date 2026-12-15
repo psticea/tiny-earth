@@ -136,7 +136,17 @@ function santa(root) {
   puff(arm,spruce,.291,.271,.12,.11,.145,.096,12).rotation.z=-.386
   puff(arm,teal,.2,.276,.166,.063,.09,.064).rotation.z=.49
 
-  // Lift the face toward the orbiting camera, without adding another moving joint.
+  // The parcel stays on the palm, with the ribbon crossing both faces.
+  const gift=joint(arm,'Present',.358,.354,.174)
+  slab(gift,'#009e99',0,0,0,.505,.302,.404,.035)
+  slab(gift,'#37d2be',0,.279,0,.546,.095,.441,.023)
+  slab(gift,gold,0,.002,0,.105,.381,.456,.012)
+  slab(gift,gold,0,.002,0,.557,.38,.091,.012)
+  for(const s of sides) {
+    cord(gift,'#ffce4a',.031,[[0,.389,0],[s*.139,.494,0],[s*.176,.423,0],[0,.396,0]],10)
+  }
+  puff(gift,scarlet,0,.405,.019,.062,.053,.057,10)
+
   const headStart=santa.children.length
   const skin='#ffbb83', pink='#ff7059', ink='#321f2a'
   puff(santa,'#f5dfca',0,-.025,-.069,.389,.302,.327,16)
@@ -171,10 +181,13 @@ function santa(root) {
     ([y])=>blend('#e4dfdb',snow,(y-.142)*12))
   puff(santa,snow,-.464,.455,0,.131,.136,.132,12)
   const axis=santa.up.clone().set(1,0,0)
-  for(const mesh of santa.children.slice(headStart)) {
+  const pieces=santa.children.slice(headStart)
+  const head=joint(santa,'SantaHead',0,.318,0)
+  for(const mesh of pieces) {
     mesh.rotateOnWorldAxis(axis,-.35)
     mesh.position.applyAxisAngle(axis,-.35)
-    mesh.position.y+=.552
+    mesh.position.y+=.552-head.position.y
+    head.add(mesh)
   }
 }
 

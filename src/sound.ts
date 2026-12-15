@@ -1,4 +1,5 @@
 import { regionAt, type Region } from './regions.ts'
+import { fieldRecordings, habitat } from './field-recordings.ts'
 import { encounter, instruments, scale, type Channel } from './voices.ts'
 import { earth } from './world.ts'
 import { onLanguageChange, t } from './language.ts'
@@ -36,7 +37,7 @@ function birds({ note }: Channel, region: Region) {
   if (Math.random() < .5) note(.71, hz*.91, .008, .24, 'flute', .053, hz*1.24, hz*1.31)
 }
 
-function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, lat, lon }: State, left:boolean) {
+function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, lat, lon }: State, left:boolean, crunch: () => void) {
   const pitch = .88 + Math.random()*.24
   const level = (left ? .81 : .72) + Math.random()*.15
   if (depth > .025) {
@@ -45,6 +46,7 @@ function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, l
     air(.028+.055*swim, 1260*pitch, (.034-.016*swim)*level, .17+.12*swim, .041, 2080*pitch)
     if (Math.random() < .32) bubbles(.072+.06*swim, swim>.6 ? 2 : 1, .007)
   } else if (lat < -60 || lat > 67 || (lat > 59 && lon < -12 && lon > -74) || elevation > .4) {
+    if (!depth) crunch()
     air(0, 690*pitch, .082*level, .26, .04, 250)
     air(.032, 2100*pitch, .03, .17, .023, 760, 1.7)
   } else if (elevation > .235) {
@@ -77,11 +79,12 @@ function scene(context: AudioContext) {
   master.connect(context.destination)
   const background = context.createGain()
   background.connect(master)
+  const fields = fieldRecordings(context, background)
   const { channel, breeze } = instruments(context)
   const wind = breeze(background, 250, 1.1)
   const surf = breeze(background, 490, .64)
   const leaves = breeze(background, 1560, .85)
-  const song = channel(background), bird = channel(background,true)
+  const song = channel(background), peakSong = channel(fields.ridge), bird = channel(background,true)
   const feet = [channel(background), channel(background), channel(background)]
   const cues = [channel(master,true), channel(master,true)]
   // The rig plants a foot a quarter of the way into each .36-unit gait cycle.
@@ -93,7 +96,8 @@ function scene(context: AudioContext) {
     const now = context.currentTime
     master.gain.cancelScheduledValues(now)
     master.gain.setValueAtTime(0, now)
-    for (const part of [...cues, ...feet, song, bird]) part.fade()
+    fields.quiet()
+    for (const part of [...cues, ...feet, song, peakSong, bird]) part.fade()
     background.gain.cancelScheduledValues(now)
     background.gain.setValueAtTime(1, now)
     nextMix = 0
@@ -117,7 +121,8 @@ function scene(context: AudioContext) {
     if (wide !== state.wide) {
       wide = state.wide
       if (wide) {
-        for (const part of [...cues, song, bird]) part.fade(.22)
+        fields.quiet(.22)
+        for (const part of [...cues, song, peakSong, bird]) part.fade(.22)
         wind(0,250)
         surf(0,490)
         leaves(0,1560)
@@ -130,7 +135,7 @@ function scene(context: AudioContext) {
       stride %= 1
       const foot = feet[heel++ % feet.length]
       foot.begin()
-      step(foot, state, heel%2===1)
+      step(foot, state, heel%2===1, fields.crunch)
     }
     if (now < nextMix) return
     nextMix = now + .12
@@ -138,6 +143,7 @@ function scene(context: AudioContext) {
     const place = regionAt(lat, lon, depth, elevation)
     if (region !== place) {
       song.fade(.65)
+      peakSong.fade(.65)
       region = place
     }
     const woods = woodland(lat, lon)*Math.max(0, 1-depth*4)
@@ -147,7 +153,9 @@ function scene(context: AudioContext) {
     const swell = (.5 + .5*Math.sin(time*1.37 + .51*Math.sin(time*.95)))**2
     const wash = swell*(.72+.28*Math.sin(time*.41)) + .22*(.5+.5*Math.sin(time*2.3+.9))
     const shore = river > 0 ? river*.54 : depth > 0 ? 1-.59*depth :
-      soft && elevation < .026 && !polar && place !== 'sahara' ? .65 : 0
+      (soft || place === 'islands') && elevation < .026 && !polar && place !== 'sahara' ? .65 : 0
+    const local = habitat(place, depth, elevation, night, !river && shore > 0)
+    if (fields.mix(local) === 'rainforest') nextBird = Math.max(nextBird, now + 2)
     const dry = place === 'sahara' || place === 'savanna'
     wind((.021 + high*.053 + (polar ? .031 : 0))*(.76+gust*.5), 205+high*198+gust*96)
     surf(shore*(.027+wash*.058), river ? 950+190*gust : 315+460*wash)
@@ -156,8 +164,9 @@ function scene(context: AudioContext) {
     if (inWoods && woods < .24) bird.fade(.26)
     inWoods = woods >= .24
     if (now >= nextSong) {
-      song.begin()
-      phrase(song, place)
+      const melody = local === 'mountain' ? peakSong : song
+      melody.begin()
+      phrase(melody, place)
       nextSong = now + 25 + Math.random()*22
       nextBird = Math.max(nextBird, now+5)
     } else if (inWoods && now >= nextBird) {

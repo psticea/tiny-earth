@@ -27,7 +27,7 @@ export function shapeLandscape(heights: Float32Array, columns: number, rows: num
   // Ease the soil under buildings and animal clearings without extending the coast.
   for (const site of [...animals,...homes]) {
     const house='city' in site
-    if (!house && site.name!=='elephant' && site.name!=='bison' && site.name!=='bear' && site.name!=='kiwi' && site.name!=='beaver') continue
+    if (!house && !['elephant','bison','bear','kiwi','beaver','muskox','camel','giraffe'].includes(site.name)) continue
     const size=house ? site.clearance-.15 : site.height
     const u=Math.round((site.lon+180)/360*columns), v=Math.round((90-site.lat)/180*rows)
     const base=heights[v*stride+u]

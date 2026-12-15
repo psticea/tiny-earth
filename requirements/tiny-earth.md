@@ -53,6 +53,8 @@ Give each encounter a unique, stable ID. Use latitude and longitude for placemen
 - **A long pause:** After about 15–20 seconds standing still on dry land, she stretches up onto her toes, lets out a tiny yawn and settles back down. At most once per uninterrupted rest. She never falls asleep or asks for attention.
 - **Cold paws:** On her first quiet pause in snow or on polar ice, she cups her paws and warms them with a little puff of breath. Her ears relax as she finishes. Do not repeat until she has spent time somewhere warmer. Cold is never a problem the player has to solve.
 - **Playing in the water:** After a few quiet seconds floating in deep water, she pats the surface with one paw and watches two small ripples spread from it. Do this once per rest, distinct from her regular wake.
+- **Answer a friend:** Wave back when Santa waves, try a penguin's waddle after seeing it, and shake off an elephant's spray. Time the response to the specific action, not every tap on that place. Use the existing tap or bump; don't take over steering, move her across the map or advance her own greeting sequence.
+- **React to the landscape:** Reach for a falling cherry blossom, offer a paw to a butterfly, shield her eyes from blowing desert sand and occasionally sit on dry ground to admire the ocean. Coordinate the petal, butterfly and wind with her pose. Let a quiet coastal pause be enough; never turn the camera or move her to a special spot.
 - Blend these gestures into the three animation states. Play one expressive gesture at a time, with several quiet seconds between spontaneous gestures. An animal or landmark response takes priority over an idle gesture. Never queue missed gestures, count time in overview or in the background toward a rest, or make the player wait. Steering works immediately; use small head, ear and paw movements instead of big stretches or splashes with reduced motion.
 
 ## Controls and camera
@@ -75,11 +77,18 @@ Give each encounter a unique, stable ID. Use latitude and longitude for placemen
 
 ## Encounters
 
-There are **44 independently tappable world encounters: 22 landmarks and 22 animals**. A group of structures at one site counts as one landmark. A pair of animals counts as two encounters, each in its own habitat. The mouse's greetings and incidental scenery are not world encounters.
+There are **48 independently tappable world encounters: 22 landmarks and 26 animals**. A group of structures at one site counts as one landmark. A pair of animals counts as two encounters, each in its own habitat. The mouse's greetings and incidental scenery are not world encounters.
 
 ### Landmarks
 
 Let a few places move subtly before a tap: water flows, mist drifts, a cable car sways. Make the tap visibly different from the idle motion. Keep every effect close to its landmark, without camera cuts, overlays or extra controls.
+
+Keep the first tap's signature reaction. On second and third visits give each landmark a related variation in movement, pattern or reveal, not just a change in volume or color. Cycle back naturally, with no collection, timers or progress UI. In particular:
+
+- At Peleș, let two tiny dancing silhouettes appear behind warmly lit windows on the second tap.
+- Santa shows a wrapped present on the second tap; he remains a friendly visitor, not a reward dispenser.
+- Give the Eiffel Tower a different light choreography at local night, without requiring the day/night setting to enjoy repeat visits.
+- Let a second, fainter rainbow occasionally appear above Niagara's first arc.
 
 | Landmark | Geographic anchor | Tap reaction |
 | --- | --- | --- |
@@ -112,7 +121,7 @@ Leave generous stretches of uninterrupted travel between discoveries. Check tree
 
 ### Wildlife
 
-The **22 animals represent 17 species**. Place one animal at each listed location. Each animal has independent reactions and a solid footprint that accounts for its motion.
+The **26 animals represent 21 species**. Place one animal at each listed location. Each animal has independent reactions and a solid footprint that accounts for its motion.
 
 Animals notice the mouse approaching with a small head turn, ear movement or glance. Keep this quieter than a tap. Give each individual **two or three distinct responses** from its row below. The first tap or bump shows the signature action; later interactions vary without immediately repeating. No special timing, combinations or progress tracking. Keep natural anatomy, gentle idle motion and a smooth return to rest. Short approaches and swimming alongside must stay near the habitat, respect terrain and leave room for the mouse to pass.
 
@@ -135,6 +144,10 @@ Animals notice the mouse approaching with a small head turn, ear movement or gla
 | 1 | Humpback whale | South Pacific near French Polynesia | Arches its back and lifts its two-lobed flukes before slipping under; surfaces with a soft breath and a short misty spout. |
 | 1 | North Island brown kiwi | North Island, New Zealand | Probes the ground with its long bill, then looks up; takes a quick pair of curious steps and fluffs its feathers. |
 | 1 | North American beaver | Boreal forest in Québec, Canada | Holds a leafy twig in its paws and nibbles it; pats its broad flat tail and looks up. Keep the tail visible beside the body. |
+| 1 | Musk ox | Taymyr tundra, northern Siberia | Shakes its long woolly coat; lowers its head to nose the snow, then looks up. |
+| 1 | Bactrian camel | Mongolian Gobi | Lifts its head to chew with a sideways jaw movement; flicks its ears and swishes its tail. Give it two distinct humps. |
+| 1 | Southern giraffe | Open woodland in southern Africa | Bends its long neck to browse and chews; lifts its head and flicks both ears. Keep its silhouette clear of the elephants and falls. |
+| 1 | Sea otter | Coastal North Pacific near the Aleutian Islands | Floats belly-up, turning a shell between its paws; rolls gently and smooths its whiskers. Stay afloat and leave room for the mouse to swim alongside. |
 
 Place the Kenyan elephant in the Amboseli–Tsavo savanna. Give the turtle its own patch of water clear of the Pacific dolphin. Support the sloth with a real canopy branch; the animal, not the forest, is the encounter. Give close neighbors such as Paris and Rome, Giza and Petra, and Chobe and Victoria Falls distinct silhouettes, tap targets and safe landing spots.
 
@@ -174,18 +187,30 @@ Make each signature movement recognizable at phone size with contrast against th
 
 Butterflies, crabs, small fish, circling birds, the albatross, pine cones, the joey and other incidental details are scenery or part of a reaction. They add no independent targets, collisions or inventory entries. Cherry trees are a flowering broadleaf variant.
 
+### Occasional quiet surprises
+
+These moments are scenery, not extra encounters, markers or controls. Allow only one prominent environmental moment at a time, with long stretches of ordinary travel in between. A tap or greeting takes priority. Never queue a missed moment, count hidden time, replay it on every arrival or require a player to wait. Keep paths, silhouettes and the mouse visible. In reduced motion substitute still or gently fading cues for fast movement.
+
+- A single shooting star crosses the night sky; a few fireflies glow low in warm forests after dark.
+- A small rainbow follows a clearing Amazon shower, not dry weather or ongoing rain.
+- A distant migrating flock occasionally crosses a quiet horizon. These are brief sky silhouettes, not new animal encounters.
+- Only while swimming in deep water at night, leave a short trail of softly fading blue bioluminescence in the wake. Use real local night, never turn night on automatically.
+
 ## Graphics and sound
 
 Give land and water the same softly painted quality. Use warm sunlight, soft contact shadows, gently tinted regional haze and slowly moving rounded clouds with faint shadows on the ground. Let shallow water reveal submerged stones beneath moving foam. Break up grass with sparse tufts, pebbles, exposed earth and mud. Forests feature moss, fallen leaves, occasional mushrooms, varied crowns and gently moving branches. Shape rocky outcrops, ridges and snow pockets into the mountain relief. Keep these details small, nonblocking and quiet at a distance.
 
 ### Close-up detail and landscape contact
 
+- Let the existing **Close** zoom reveal individual petals and leaves, embroidery on the mouse's clothes, more expressive animal faces, wood grain, worn masonry and roof details, and submerged details beneath clear shallows. Preserve the softly painted look. Fade fine detail at a distance, leave Wide and Globe uncluttered, and never change hit targets or collision shapes to add decoration.
 - At walking distance, distinguish grass, wind-cut sand, wet banks, worn rock and snow through fine, softly painted detail. Vary the marks along a coast, let small waves wash over a darker strip of wet sand, and fade fine detail with distance to avoid shimmer. Keep the travel route and destination dot easy to read.
 - Landmarks grow out of the surrounding landscape. Fit the whole base to the sampled curvature and slopes, not just the center point. Blend the edges into local soil, vegetation, rock or water. No floating edges, exposed support cylinders, flat display plinths, buried entrances or visible daylight under foundations. Real bridge spans and architectural openings remain open.
 - Niagara and Victoria Falls are continuous waterways. Water approaches the brink between rocky banks, spills over a ledge, foams at the bottom and flows out into a shallow channel. The spray and rainbow originate at the impact zone. A tap strengthens the local response, then returns to the gentle continuous flow. The banks meet the terrain from above, behind and both sides. A child can wade across the exposed outflow without walking through the falls.
 - Close-up reactions affect their surroundings: spray makes ripples, a landing stirs the ground and a passing foot bends vegetation. Use a few readable marks that settle quickly rather than covering the scene with particles. The mouse remains in control.
 
 Use quiet, location-aware sound: softly alternating footfalls on grass, snow, sand and rock; short wading splashes and slower, deeper paddle strokes; woodland birds by day, occasional crickets on warm nights, wind on peaks and uneven waves at the shore. Give animals distinct, gentle sounds and landmarks short, recognizable responses. Position these cues subtly toward their source on stereo devices while keeping them clear in mono. Add occasional regional musical phrases, not a continuous soundtrack. Crossfade between places, soften ambience during a reaction and prevent repeated taps from stacking loud sounds.
+
+Blend short, locally packaged field recordings of rainforest birds, gentle surf, snow crunches and mountain ambience with the synthesized sounds. Let distant mountain sounds echo softly. Select only recordings with verified redistribution rights; document their origin, license and edits. Use sparse, varied playback, not four simultaneous loops. Keep them available offline and out of the initial playable download.
 
 Start audio only after a user gesture. Provide an accessible **Sound** switch inside settings. Remember the setting locally, silence audio when the page is hidden and make every interaction understandable without sound. No sudden loud calls, flashing lights or camera shake. With reduced motion, use quieter gestures, fewer particles and still or slowly fading atmospheric cues.
 
@@ -199,8 +224,10 @@ Load local effects and sounds progressively after the Paris start. Reuse small p
 
 Document setup, controls, installation, data sources and asset generation. Verify the production build and run automated simulation, browser and offline checks (`npm test`, `npm run build`, `npm run test:mobile`, `node tests/installed.mjs`).
 
+Use a representative half of the browser suite by default, with focused checks for changed features. Keep the full coverage below available, but run the full browser regression (`npm run test:full`) only on explicit request.
+
 1. **Scale and movement:** Measure the sea-level diameter, actual Himalayan maximum, individual model bounds, speed and unobstructed lap time at multiple frame rates. Cross both poles and the date line. Verify that changing direction and stopping never auto-turn the view, that a stopped swipe turns both mouse and view without travel, and that swipes while moving are ignored. Check tap-to-walk arrival, retargeting, solid obstacles, manual takeover, release, diagonal speed, slope contact, forest traversal, river and shelf wading, deep swimming, shore effects and wet prints.
-2. **Inventory and placement:** Verify all **44 world encounters** individually, including rapid repeat taps, correct reactions, solid approaches head-on and at an angle, and safe overview arrivals. Check first contact, sustained contact and re-approach for all 22 animals. Confirm the manta and whale have deep-water approaches and remain easy to locate and tap between dives. Check all seven continents, nine tree families, flowers, rivers, deserts, ice and forest regions. Inspect crowded locations for blocked routes, buried bases, floating props and ambiguous hits.
+2. **Inventory and placement:** Verify all **48 world encounters** individually, including rapid repeat taps, correct reactions, solid approaches head-on and at an angle, and safe overview arrivals. Check first contact, sustained contact and re-approach for all 26 animals. Confirm the manta, whale and sea otter have deep-water approaches and remain easy to locate and tap. Check all seven continents, nine tree families, flowers, rivers, deserts, ice and forest regions. Inspect crowded locations for blocked routes, buried bases, floating props and ambiguous hits.
 3. **Phone and desktop:** Use real touch events in Playwright at **360×780, 375×812, 390×844, 393×852 and 430×932** CSS pixels. Inspect the opening, shoreline and overview at phone size. Check edge-to-edge viewport coverage, safe areas, at least 44×44 CSS pixels per touch target, both corner joysticks, independent thumb choice, recentering, destination marker tracking and removal, cancellation, desktop arrows and clicks. Verify overview rotation, two-finger pinch and desktop wheel zoom in both directions without travel or accidental taps, repeated overview returns, ignored off-globe taps and accurate jumps at different zoom levels to land, shallows and deep water.
 4. **Performance:** Target under **8 MB** for the initial playable download. Keep the complete packaged game at or below **17 MB**. Load regional content progressively. Target at least **30 fps** on midrange phones and **60 fps** on capable phones. Measure transfer and sustained travel performance. Try real iOS Safari and Android Chrome when available. Report measured results, missed targets and unverified hardware separately from emulation.
 5. **Discovery and comfort:** Visit all 12 regional settings. Check transitions while walking and after globe jumps, including an encounter tapped during weather. Confirm no competing prominent effects, obscured targets, automatic camera turns or forced pauses. Check all map modes, daylight by default, a full optional night cycle and immediate return to daylight. Exercise every animal variation, both members of each pair independently, mouse gestures, landmark details and reduced motion. Verify first-gesture audio, mute persistence, background silence and playability with sound off.
@@ -208,3 +235,4 @@ Document setup, controls, installation, data sources and asset generation. Verif
 7. **Landscape contact:** Inspect all 22 landmarks at walking height from multiple bearings, with particular attention to Niagara, Victoria Falls, Fuji, Uluru, Sugarloaf, Machu Picchu and Torres del Paine. Compare the waterline, silhouettes and ground contact in follow and overview. Check both waterfall outflows for shallow travel, unbroken water and natural banks during idle and tap reactions.
 8. **Mouse personality:** Try a long rest, a cold stop, an idle swim and all three greetings on land and in water. Check that each is readable from behind on a phone, and that waiting longer does not cause constant repetition. Start moving midway through each gesture. Tap her during a walk and beside an animal, then swipe from her body. Confirm the correct action happens without changing the route or firing a second target.
 9. **Homes and camera:** Inspect every home from multiple angles by day and night. Check foundation contact, collision and warm windows. Check travel, tap accuracy, marker placement, Globe returns and saved zoom at all three Explore levels.
+10. **Quiet discoveries:** Check the mouse's responses against their actual triggers, second and third landmark taps, local day and night, the end of a shower, motion through deep water, interruption, long quiet intervals, reduced motion, and the return from Globe. Compare Close with Normal and Wide on a phone. Listen for environmental samples only in their habitats and verify muted and offline play.

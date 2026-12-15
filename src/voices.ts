@@ -201,16 +201,58 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
       }
       break
     case 'peles':
-      chimes([0,2,3,5,4,3,5],.165,'glass',.024)
+      chimes([[0,2,3,5,4,3,5],[5,3,2,3,4,2,3],[2,4,5,7,6,4,5]][v],.165,'glass',.024)
       note(0,scale[0]/2,.018,1.3)
       note(.99,scale[3]/2,.017,.9)
       break
-    case 'santa':
+    case 'santa': {
+      const melody=[[3,5,6,7,5],[3,4,3,5,7],[5,6,5,4,3]][v]
       for(const [i,t] of [0,.21,.59,.97,1.35].entries()) {
-        const hz=scale[[3,5,6,7,5][i]]
+        const hz=scale[melody[i]]
         note(t,hz,.024,.62,'glass',.021)
         note(t+.015,hz*2.47,.007,.24,'flute')
         air(t,3450,.023,.17,.02,1900)
+      }
+      break
+    }
+    case 'muskox':
+      if (variant%2) {
+        air(.68,1480,.066,.51,.12,530)
+        air(1.26,310,.067,.6,.14,710)
+      } else {
+        for(let i=0;i<5;i++) air(.26+i*.23,i%2 ? 810 : 590,.071,.32,.072,260)
+        note(1.32,127,.028,.47,'felt',.1,103,165)
+      }
+      break
+    case 'camel':
+      if (variant%2) {
+        for (const t of [.14,.38,.99,1.23]) air(t,1450,.038,.18,.036,640)
+        air(.54,450,.063,.62,.19,950)
+      } else {
+        note(.09,165,.029,.5,'reed',.12,204,232)
+        for(const t of [.68,1.08,1.48]) {
+          air(t,930,.052,.19,.038,470)
+          note(t,260,.019,.16,'wood',.01,184)
+        }
+      }
+      break
+    case 'giraffe':
+      if (variant%2) {
+        air(.09,340,.05,.67,.21,790)
+        for (const t of [.6,1.1]) air(t,2150,.043,.18,.032,770)
+      } else {
+        air(.31,2150,.049,.57,.17,1360)
+        for(const t of [.6,.91,1.27]) air(t,2450,.064,.2,.02,830)
+      }
+      break
+    case 'otter':
+      if (variant%2) {
+        air(.19,500,.084,.81,.17,1570)
+        bubbles(.56,4,.014)
+        for (const t of [.97,1.34]) air(t,1640,.042,.31,.067,670)
+      } else {
+        for (const t of [.52,1.16]) note(t,797,.019,.19,'wood',.012,681)
+        note(1.4,620,.018,.37,'flute',.049,725,905)
       }
       break
     case 'beaver':
@@ -244,7 +286,7 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
       note(.43,293.66,.023,1.55,'flute',.24,440)
       break
     case 'tower':
-      chimes([0,2,3,5], .28, 'glass')
+      chimes([[0,2,3,5],[5,4,3,2],[0,3,5,7]][v],.28,'glass')
       note(1.17, 1174.66, .021, 1.04, 'flute')
       break
     case 'giza':
@@ -258,6 +300,10 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
     case 'niagara':
       air(0, 280, .18, 2.26, .38, 515)
       air(.1, 1350, .068, 1.95, .59, 2600)
+      if (v===2) {
+        note(.55,740,.019,.92,'glass',.16)
+        note(.82,1109,.014,.93,'glass',.18)
+      }
       break
     case 'machu':
       air(0, 680, .068, 1.85, .35, 270)
@@ -265,9 +311,12 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
       note(.63, 494, .028, 1.25, 'flute', .18)
       break
     case 'sydney': {
-      const hz = scale[[0,2,3,5,4,6,5,3][variant % 8]]
-      note(0, hz, .062, 1.94, 'felt', .035)
-      note(.02, hz*2.002, .014, .82, 'glass')
+      const melody=[0,2,3,5,4,6,5,3]
+      for (let i=0;i<=v;i++) {
+        const hz=scale[melody[(variant+i)%melody.length]]
+        note(i*.27,hz,.062-.012*v,1.94-.27*i,'felt',.035)
+        note(.02+i*.27,hz*2.002,.014-.002*v,.82,'glass')
+      }
       break
     }
     case 'taj':

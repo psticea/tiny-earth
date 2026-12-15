@@ -421,9 +421,9 @@ function peles() {
     const sill=trim(root,walnut,x,y-h/2,z,w+.014,.013,.017)
     sill.rotation.y=side
   }
-  function roof(x,z,w,d,y,h,peak) {
+  function roof(x,z,w,d,y,h,peak,parent=root) {
     const rows=[[0,1,walnut],[.055,1,slate],[.14,.87,tile],[.86,.17,slate],[.96,.12,tile],[1,0,slate]]
-    sewn(root,rows,12,([v,r],a)=>[x+(w*r+peak*(1-r))*.5*soft(sin(a),.16),y+h*v,
+    sewn(parent,rows,12,([v,r],a)=>[x+(w*r+peak*(1-r))*.5*soft(sin(a),.16),y+h*v,
       z+d*r*.5*soft(cos(a),.16)],([,,c],a)=>blend(c,slate,.28*(1-cos(4*a))))
   }
   // Warm stone terrace, two half-timbered galleries and a projecting gable.
@@ -489,11 +489,25 @@ function peles() {
   part(root,new T.CircleGeometry(.051,20),cream,x,.323,.233)
   trim(root,wood,x,.342,.237,.01,.04,.006)
   trim(root,wood,x+.014,.323,.237,.033,.01,.006)
-  roof(x,.108,.316,.316,.672,.253,0)
-  const mast=joint(root,'Mast',x,.916,.108)
+  // A little music-box gallery slides out from under the tower's helm.
+  const ballroom=joint(root,'Ballroom',x,.669,.108)
+  const glasswork=joint(ballroom,'BallroomPanes')
+  for(const y of [.012,.276]) trim(ballroom,walnut,0,y,0,.35,.024,.35)
+  for(const s of sides) {
+    for(const t of sides) {
+      trim(ballroom,wood,.157*s,.14,.157*t,.025,.265,.025)
+      trim(glasswork,glass,.077*s,.143,.153*t,.144,.24,.009)
+      trim(glasswork,glass,.153*s,.143,.077*t,.009,.24,.144)
+    }
+    trim(ballroom,wood,0,.143,.157*s,.012,.244,.017)
+    trim(ballroom,wood,.157*s,.143,0,.017,.244,.012)
+  }
+  const helm=joint(root,'Helm')
+  roof(x,.108,.316,.316,.672,.253,0,helm)
+  const mast=joint(helm,'Mast',x,.916,.108)
   trim(mast,wood,0,.04,0,.012,.08,.012)
   oval(mast,gold,0,.07,0,.014,.014,.014,8)
-  const flag=joint(root,'Tricolour',x,.972,.108)
+  const flag=joint(helm,'Tricolour',x,.972,.108)
   for(const [i,c] of ['#134ac2','#ffcf1b','#ea2939'].entries()) {
     part(flag,new T.PlaneGeometry(.16,.32,5,2),c,.08+.16*i,-.16,0)
   }
@@ -511,4 +525,6 @@ function peles() {
   return root
 }
 
-for(const [id,build] of Object.entries({castillo,registan,borobudur,torres,gastown,peles})) await exportModel(id,build)
+for(const [id,build] of Object.entries({castillo,registan,borobudur,torres,gastown,peles})) {
+  if (!process.argv[2] || process.argv[2]===id) await exportModel(id,build)
+}

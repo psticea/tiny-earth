@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { Quaternion, Vector3 } from 'three'
+import { capture } from './capture.mjs'
 
 test.use({isMobile:false,hasTouch:false,viewport:{width:1280,height:800}})
 
@@ -21,7 +22,7 @@ test('encounter audio favors its side of the view but stays audible in both chan
   expect(levels[1]).toBeGreaterThan(.001)
 })
 
-test('Space swings behind the mouse once and preserves her position and world heading',async ({page},info)=>{
+test('Space swings behind the mouse once and preserves her position and world heading',{tag:'@smoke'},async ({page})=>{
   const canvas=page.locator('canvas').first()
   const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
   const tick=ms=>page.clock.fastForward(ms)
@@ -46,7 +47,7 @@ test('Space swings behind the mouse once and preserves her position and world he
   expect(worldDirection(after,[0,1,0]).distanceTo(worldDirection(before,[0,1,0]))).toBeLessThan(1e-8)
   expect(worldDirection(after,after.facing).distanceTo(worldDirection(before,before.facing))).toBeLessThan(.001)
   expect(after.lens).toBe(before.lens)
-  await page.screenshot({path:info.outputPath('behind.png')})
+  await capture(page,'behind')
   // The tower is on the left after the turn; test the unobstructed side.
   await page.keyboard.down('ArrowRight')
   await tick(500)
@@ -100,7 +101,7 @@ test('Space preserves a held course and click travel, with immediate reduced-mot
   await expect(page.locator('#options')).toBeVisible()
 })
 
-test('desktop fills the browser without fullscreen or a portrait frame',async ({page},info)=>{
+test('desktop fills the browser without fullscreen or a portrait frame',async ({page})=>{
   await page.goto('/?check',{waitUntil:'networkidle'})
   const canvas=page.locator('main > canvas').first()
   await expect(canvas).toHaveAttribute('data-frame',/pose/)
@@ -110,7 +111,7 @@ test('desktop fills the browser without fullscreen or a portrait frame',async ({
     await expect(page.locator('.stick.left')).toBeHidden()
     await expect(page.locator('.stick.right')).toBeHidden()
     await expect.poll(()=>canvas.evaluate(el=>el.width/el.height)).toBeCloseTo(width/height,2)
-    if (width===1280) await page.screenshot({path:info.outputPath('window.png')})
+    if (width===1280) await capture(page,'window')
   }
   await page.mouse.click(820,520)
   await expect(page.locator('#destination')).toBeVisible()

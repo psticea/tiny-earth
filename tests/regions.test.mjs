@@ -5,6 +5,7 @@ import { regionAt } from '../src/regions.ts'
 import { regionalVisitors } from '../src/regional-visitors.ts'
 import { frame } from '../src/travel.ts'
 import { earth } from '../src/world.ts'
+import { QuietMoments } from '../src/quiet-moments.ts'
 
 test('taiga stays inland below the Arctic, and the Southern Ocean needs open water', () => {
   for (const [lat,lon] of [[56,-102],[60,92]]) {
@@ -18,6 +19,59 @@ test('taiga stays inland below the Arctic, and the Southern Ocean needs open wat
   assert.notEqual(regionAt(-61,-135,.32,0),'southern')
   assert.equal(regionAt(-64,-135,1,0),'antarctica')
   assert.equal(regionAt(-48,-135,1,0),'ocean')
+})
+
+test('only a shower that just cleared in daylight can leave a rainbow',()=>{
+  const sky=new QuietMoments()
+  const tick=(time,extra={})=>sky.update({dt:.1,night:0,...extra},'amazon',time,true)
+  tick(7)
+  assert.equal(sky.current,undefined)
+  tick(18)
+  tick(20.3)
+  assert.equal(sky.current,undefined)
+  tick(20.5)
+  assert.equal(sky.current,'rainbow')
+  tick(20.6,{active:true})
+  assert.equal(sky.current,undefined)
+  for(let i=0;i<250;i++) tick(20.7+i/10)
+  assert.equal(sky.current,undefined)
+  tick(50,{night:1,lat:0,lon:0})
+  tick(51,{night:1,lat:0,lon:0})
+  assert.equal(sky.current,undefined)
+})
+
+test('the night wake needs deep swimming and never resumes across a globe jump',()=>{
+  const water=new QuietMoments()
+  const tick=extra=>water.update({dt:.1,depth:1,moving:true,night:1,...extra},'ocean',3,true)
+  for(const extra of [{depth:.27},{moving:false},{night:0},{active:true}]) {
+    tick(extra)
+    assert.equal(water.current,undefined)
+  }
+  for(let i=0;i<23;i++) tick({})
+  assert.equal(water.current,'plankton')
+  for(let i=0;i<600;i++) tick({wide:true})
+  tick({})
+  assert.equal(water.current,undefined)
+})
+
+test('quiet skies, warm trees and the mouse share a single attention slot',()=>{
+  const forest=new QuietMoments()
+  const night={dt:.1,night:1,depth:0,lat:-6,lon:-68}
+  forest.update({...night,lon:-40},'other',4,true)
+  assert.equal(forest.current,undefined)
+  forest.update(night,'amazon',7,true)
+  assert.equal(forest.current,'fireflies')
+  forest.update(night,'amazon',7.1,false)
+  assert.equal(forest.current,undefined)
+  for(const [light,name] of [[0,'flock'],[1,'star']]) {
+    const sky=new QuietMoments()
+    const tick=gesturing=>sky.update({...night,night:light,lat:45,gesturing},'meadows',10,true)
+    tick(false)
+    assert.equal(sky.current,name)
+    tick(true)
+    for(let i=0;i<160;i++) tick(false)
+    assert.equal(sky.current,undefined)
+  }
 })
 
 function scene(lat,lon,depth,zoom=1) {

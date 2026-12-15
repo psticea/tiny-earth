@@ -37,10 +37,12 @@ try {
     return {
       first:total(requests.filter(r=>/\/tiny-earth\/$|\/index-|\/(mouse|oak|tower)\.glb|\/(earth|map)\.png|\/places\.json|\.woff2|icon-192|manifest/.test(r.name))),
       full:total(requests),
+      audioBeforeGesture:requests.filter(r=>r.name.endsWith('.mp3')).length,
     }
   })
   console.log('Transfer bytes',download)
   assert.ok(download.first>0 && download.first<8000000 && download.full<=17000000)
+  assert.equal(download.audioBeforeGesture,0)
   await page.locator('#settings').tap()
   await page.locator('#mute').tap()
   await page.locator('#explore-names').tap()
@@ -56,6 +58,19 @@ try {
   assert.equal(await page.locator('#place').textContent(),'Germania')
   assert.equal(await page.locator('html').getAttribute('lang'),'ro')
   assert.ok(await page.evaluate(async()=> (await document.fonts.load('900 16px Nunito','Română și Franța')).length>=2))
+  const banks=await page.evaluate(async()=>{
+    const audio=new OfflineAudioContext(2,1,44100)
+    const durations={}
+    for (const name of ['rainforest','surf','mountain','snow']) {
+      const response=await fetch(`audio/${name}.mp3`)
+      const buffer=await audio.decodeAudioData(await response.arrayBuffer())
+      durations[name]=buffer.duration
+    }
+    return durations
+  })
+  for (const [name,duration] of Object.entries(banks)) {
+    assert.ok(duration>=(name==='snow' ? 1.28 : 13)-.01,`Incomplete offline audio: ${name}`)
+  }
   await page.locator('#globe').tap()
   await page.locator('#pin').waitFor({state:'visible'})
   await page.waitForTimeout(400)

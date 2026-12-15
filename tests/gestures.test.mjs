@@ -1,6 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Quaternion, Vector3 } from 'three'
 import { Gestures } from '../src/gestures.ts'
+import { oceanBearing } from '../src/mouse.ts'
 
 test('a long rest has one stretch, with quiet space after the strap adjustment',()=>{
   const gestures=new Gestures()
@@ -57,4 +59,96 @@ test('each completed tap gets a different greeting, even while travelling',()=>{
     gestures.update(2,true,true,false,1)
     assert.equal(gestures.current,undefined)
   }
+})
+
+test('only the actual mitten, waddle and spray actions get an answer, independent of greetings',()=>{
+  const gestures=new Gestures()
+  gestures.update(5,true,false,false,0)
+  for (const [site,action,answer] of [['santa',0,'waveBack'],['penguin',1,'waddle'],['elephant',1,'shake']]) {
+    for (let variant=0;variant<6;variant++) {
+      gestures.respond(site,variant)
+      gestures.update(.25,true,false,false,0)
+      assert.equal(gestures.current,variant%3===action ? answer : undefined)
+      assert.equal(gestures.progress(answer),0)
+      gestures.update(.95,true,false,false,0)
+      assert.equal(gestures.progress(answer)>0,variant%3===action)
+    }
+  }
+  gestures.respond('penguin',1)
+  gestures.respond('panda',1)
+  assert.equal(gestures.current,undefined)
+  gestures.respond('elephant',1)
+  assert.equal(gestures.hello(),0)
+  assert.equal(gestures.current,'hello')
+})
+
+test('regional pauses happen once, between the strap and stretch, only on dry ground',()=>{
+  for (const [region,wind,expected] of [['japan',.1,'blossom'],['meadows',.3,'butterfly'],
+    ['sahara',.8,'shield'],['sahara',0],['amazon',.4]]) {
+    const gestures=new Gestures()
+    const seen=[]
+    for (let i=0;i<450;i++) {
+      gestures.update(.1,true,false,false,0,region,wind)
+      if (gestures.current && gestures.current!==seen.at(-1)) seen.push(gestures.current)
+    }
+    assert.deepEqual(seen,['strap',expected,'stretch'].filter(Boolean))
+    gestures.update(.1,true,true,false,0)
+    gestures.update(11,true,false,false,.05,region,wind)
+    assert.equal(gestures.current,undefined)
+  }
+})
+
+test('a slow frame keeps the quiet gap after a completed gesture, not a backlog',()=>{
+  const gestures=new Gestures()
+  gestures.update(5.2,true,false,false,0,'meadows')
+  assert.equal(gestures.current,'strap')
+  gestures.update(6,true,false,false,0,'meadows')
+  assert.equal(gestures.current,'butterfly')
+  gestures.update(6,true,false,false,0,'meadows')
+  assert.equal(gestures.current,'stretch')
+})
+
+test('a missed discovery does not queue; steering and Globe cancel even during anticipation',()=>{
+  const gestures=new Gestures()
+  gestures.update(10,true,false,false,0,'meadows')
+  gestures.respond('santa',0)
+  gestures.update(.6,true,false,false,0,'meadows')
+  assert.equal(gestures.current,'waveBack')
+  gestures.update(1.5,true,false,false,0,'meadows')
+  gestures.update(.5,true,false,false,0,'meadows')
+  assert.equal(gestures.current,undefined)
+  gestures.respond('elephant',1)
+  gestures.update(.1,true,true,false,0)
+  assert.equal(gestures.current,undefined)
+  gestures.update(11,true,false,false,0,'japan')
+  assert.equal(gestures.current,'blossom')
+  gestures.update(50,false,false,false,0)
+  gestures.update(.1,true,false,false,0,'japan')
+  assert.equal(gestures.current,undefined)
+})
+
+test('sitting needs open water near a dry shore, and does not repeat after a short step',()=>{
+  const pose=new Quaternion().setFromAxisAngle(new Vector3(1,0,0),Math.PI/2)
+  const view=sample=>oceanBearing({sample},pose,0)
+  assert.equal(view(()=>({depth:.15})),undefined)
+  assert.equal(view(n=>({depth:n.x>.01 ? 1 : 0})),undefined)
+  assert.equal(view(n=>({depth:Math.hypot(n.x,n.y)>.09 ? 1 : 0})),undefined)
+  assert.equal(view(n=>({depth:Math.hypot(n.x,n.y)>.09 ? 0 : 1})),undefined)
+  const coast=()=>view(n=>({depth:n.x>.03 ? 1 : 0}))
+  const gestures=new Gestures()
+  const rest=depth=>gestures.update(11,true,false,false,depth,'islands',0,coast)
+  rest(.01)
+  assert.equal(gestures.current,undefined)
+  gestures.update(.1,true,true,false,0)
+  rest(0)
+  assert.equal(gestures.current,'sit')
+  assert.ok(gestures.seaBearing>0)
+  gestures.update(.1,true,true,false,0)
+  assert.equal(gestures.current,undefined)
+  gestures.update(50,false,false,false,0)
+  rest(0)
+  assert.equal(gestures.current,undefined)
+  gestures.update(30,true,true,false,0)
+  rest(0)
+  assert.equal(gestures.current,'sit')
 })

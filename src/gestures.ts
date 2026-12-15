@@ -1,6 +1,16 @@
+import type { Region } from './regions.ts'
+import type { Encounter } from './world.ts'
+
 const greetings = ['hello','peek','twirl'] as const
-type Gesture = typeof greetings[number] | 'stretch' | 'warm' | 'pat' | 'strap'
-const durations = { hello:1.65, peek:1.8, twirl:1.55, stretch:2.45, warm:2.05, pat:1.85, strap:1.7 }
+const durations = {
+  hello:1.65, peek:1.8, twirl:1.55, stretch:2.45, warm:2.05, pat:1.85, strap:1.7,
+  waveBack:2, waddle:2.1, shake:2, blossom:2.45, butterfly:2.9, shield:1.65, sit:3.1,
+}
+type Gesture = keyof typeof durations
+type OceanView = ()=>number|undefined
+// Watch the mitten rise, the first penguin step or the arc of water
+// before answering. Anticipation is part of the same cancellable gesture.
+const anticipation: Partial<Record<Gesture,number>> = {waveBack:.42, waddle:.56, shake:.9}
 
 // Gestures are accents on the current gait, never a movement state or a queue.
 export class Gestures {
@@ -11,9 +21,15 @@ export class Gestures {
   private warmTime = 0
   private warmed = false
   private nextGreeting = 0
+  private sitCooldown = 0
+  seaBearing = 0
 
   private get greeting() {
     return greetings.some(name=>this.current===name)
+  }
+
+  get answering() {
+    return !!this.current && this.current in anticipation
   }
 
   private start(gesture: Gesture, age=0) {
@@ -30,12 +46,32 @@ export class Gestures {
     return variant
   }
 
+  respond(name: Encounter['name'], variant: number) {
+    this.interrupt()
+    const action=variant%3
+    if (name==='santa' && action===0) this.start('waveBack')
+    if (name==='penguin' && action===1) this.start('waddle')
+    if (name==='elephant' && action===1) this.start('shake')
+  }
+
   interrupt() {
     this.current = undefined
     this.quiet = 0
   }
 
-  update(dt: number, following: boolean, moving: boolean, cold: boolean, depth: number) {
+  private landscape(region:Region, wind:number, oceanView?:OceanView): Gesture|undefined {
+    if (region==='japan') return 'blossom'
+    if (region==='meadows') return 'butterfly'
+    if (region==='sahara') return Math.abs(wind)>.5 ? 'shield' : undefined
+    if (this.sitCooldown) return
+    const bearing=oceanView?.()
+    if (bearing===undefined) return
+    this.seaBearing=bearing
+    return 'sit'
+  }
+
+  update(dt: number, following: boolean, moving: boolean, cold: boolean, depth: number,
+    region: Region='other', wind=0, oceanView?:OceanView) {
     if (!following) {
       this.interrupt()
       this.rest = 0
@@ -43,14 +79,17 @@ export class Gestures {
     }
     this.warmTime = cold ? 0 : this.warmTime+dt
     if (this.warmTime>=6) this.warmed=false
+    this.sitCooldown=Math.max(0,this.sitCooldown-dt)
     const before = this.rest
     this.rest = moving ? 0 : before+dt
     if (this.current) {
+      if (moving && !this.greeting) return this.interrupt()
       this.age += dt
-      if (this.age>=durations[this.current] || (moving && !this.greeting)) this.interrupt()
-      return
-    }
-    this.quiet += dt
+      const elapsed=this.age-durations[this.current]
+      if (elapsed<0) return
+      this.interrupt()
+      this.quiet=elapsed
+    } else this.quiet += dt
     if (moving) return
     if (cold && !this.warmed && this.rest>=2 && this.quiet>=2) {
       this.start('warm')
@@ -58,12 +97,22 @@ export class Gestures {
     } else if (this.quiet>=4 && before<5 && this.rest>=5 && this.rest<5+durations.strap) {
       if (depth>.76) this.start('pat',this.rest-5)
       else if (!depth && !cold) this.start('strap',this.rest-5)
-    } else if (this.quiet>=4 && !depth && before<17 && this.rest>=17 && this.rest<17+durations.stretch) {
+    } else if (!depth && !cold && this.quiet>=3.5 && before<10.5 && this.rest>=10.5 && this.rest<10.5+durations.sit) {
+      // One opportunity per rest, leaving quiet space on both sides.
+      const age=this.rest-10.5
+      const scene=this.landscape(region,wind,oceanView)
+      if (scene && age<durations[scene]) {
+        this.start(scene,age)
+        if (scene==='sit') this.sitCooldown=40
+      }
+    } else if (this.quiet>=3.2 && !depth && before<17 && this.rest>=17 && this.rest<17+durations.stretch) {
       this.start('stretch',this.rest-17)
     }
   }
 
   progress(name: Gesture) {
-    return this.current===name ? this.age/durations[name] : 0
+    if (this.current!==name) return 0
+    const delay=anticipation[name] ?? 0
+    return Math.max(0,this.age-delay)/(durations[name]-delay)
   }
 }

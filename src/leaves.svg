@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
+  <defs>
+    <g id="pair">
+      <path fill="#454545" d="M1 4Q-31 0-38-24Q-6-28 1 4M-1 5Q5-20 31-20Q26 4-1 5"/>
+      <path fill="#ababab" d="M0 0Q-26-3-38-28Q-8-34 0 0"/>
+      <path fill="#e9e9e9" d="M0 0Q-16-12-38-28Q-8-34 0 0"/>
+      <path fill="#a2a2a2" d="M-1 1Q6-25 31-25Q26-1-1 1"/>
+      <path fill="#d6d6d6" d="M-1 1Q6-25 31-25Q11-15-1 1"/>
+    </g>
+  </defs>
+  <path fill="#808080" d="M0 0H256V256H0Z"/>
+  <use href="#pair" transform="translate(45 50) rotate(-9) scale(.84)"/>
+  <use href="#pair" transform="translate(176 32) rotate(151) scale(.64)"/>
+  <use href="#pair" transform="translate(117 99) rotate(48)"/>
+  <use href="#pair" transform="translate(211 91) rotate(-26) scale(.8)" opacity=".7"/>
+  <use href="#pair" transform="translate(40 149) rotate(97) scale(.7)"/>
+  <use href="#pair" transform="translate(138 126) rotate(-125) scale(.56)" opacity=".7"/>
+  <use href="#pair" transform="translate(219 173) rotate(-54)"/>
+  <use href="#pair" transform="translate(92 213) rotate(-14)"/>
+  <use href="#pair" transform="translate(141 224) rotate(103) scale(.59)"/>
+</svg>

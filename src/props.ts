@@ -3,6 +3,7 @@ import { earth, type Encounter, type Home, type Tree } from './world.ts'
 import { frame, normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { nightAt } from './daylight.ts'
+import { reprise, type Reaction } from './reprise.ts'
 
 const up = new T.Vector3(0,1,0)
 const spread = new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
@@ -34,30 +35,49 @@ function towerReaction(tower: T.Group): Reaction {
   spark.raycast=()=>{}
   spark.position.y=.49
   lattice.add(spark)
-  return (elapsed,_time,_variant,_reduced,_attention,night) => {
-    spark.visible=elapsed>1.15 && elapsed<2.2
+  const sample=reprise(.22,.18,2.2)
+  const size=new Float32Array(34), from=size.slice()
+  const flash=(age:number)=>Math.sin(Math.PI*T.MathUtils.clamp(age/.88,0,1))
+  return (elapsed,_time,variant,reduced,_attention,night) => {
+    const {restart,blend,power,clock}=sample(elapsed,variant)
+    if(restart) from.set(size)
+    const pattern=variant%3
+    const crown=T.MathUtils.clamp((elapsed-1.15)/1.05,0,1)
+    size[33]=T.MathUtils.lerp(from[33],.052*Math.sin(Math.PI*crown),blend)
+    spark.visible=elapsed<2.2 && size[33]>.0001
     if (spark.visible) {
-      const r=.052*Math.sin(Math.PI*(elapsed-1.15)/1.05)
+      const r=size[33]
       spark.scale.set(r,r*1.63,r)
-      spark.rotation.y=elapsed*4
+      spark.rotation.y=reduced ? 0 : clock*4
     }
     lamps.visible = elapsed < 2.2 || night > 0
-    if (!lamps.visible) return
+    if (!lamps.visible) {
+      size.fill(0)
+      return
+    }
     for (let i=0; i<33; i++) {
       const level = Math.floor(i/4)/8
       const a = Math.PI*(i%4)*.5 + Math.PI/4
       const r = .153*(1-level)**2+.011
-      const age = Math.min(elapsed,2.2)-level*1.12
-      const pulse = Math.sin(Math.PI*T.MathUtils.clamp(age/1.08,0,1))
-      const size = .005*night + pulse*(.012+.005*Math.sin(age*22+i)) + (i===32 ? pulse*.012 : 0)
-      matrix.makeScale(size,size,size).setPosition(r*Math.sin(a),.025+level*.46,r*Math.cos(a))
+      // Day: climb, fan out from the waist, meet in the middle. After dark
+      // add a falling echo, a spiral chase, or alternating decks of light.
+      const waist=Math.abs(level*2-1)
+      const delay=pattern===0 ? level : pattern===1 ? waist : 1-waist
+      const day=flash(elapsed-1.12*delay)
+      const dusk=pattern===0 ? Math.max(flash(elapsed-.77*level),flash(elapsed-1.3+.55*level))
+        : pattern===1 ? flash(elapsed-.55*level-.2*((i+Math.floor(i/4))%4))
+        : flash(elapsed-.88*(Math.floor(i/4)%2)-.28*(1-level))
+      const pulse=reduced ? power*(1-.6*delay)*(.76+.24*night*(i%2)) : T.MathUtils.lerp(day,dusk,night)
+      const glow=pulse*(.014+(reduced ? 0 : .003*Math.sin(clock*15+i))+(i===32 ? .012 : 0))
+      size[i]=T.MathUtils.lerp(from[i],glow,blend)
+      const radius=.005*night+size[i]
+      matrix.makeScale(radius,radius,radius).setPosition(r*Math.sin(a),.025+level*.46,r*Math.cos(a))
       lamps.setMatrixAt(i,matrix)
     }
     lamps.instanceMatrix.needsUpdate = true
   }
 }
 
-type Reaction = (elapsed:number,time:number,variant:number,reduced:boolean,attention:number,night:number) => void
 type Site = {
   anchor: T.Group
   model: T.Group

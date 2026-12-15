@@ -4,11 +4,13 @@ import type { Surface } from './surface.ts'
 import { regionAt, type Region } from './regions.ts'
 import { regionalVisitors } from './regional-visitors.ts'
 import { WeatherArt } from './weather-art.ts'
+import { momentArt, QuietMoments } from './quiet-moments.ts'
 
 export { regionAt }
 export type WeatherState = {
   lat: number, lon: number, depth: number, elevation: number, time: number, dt: number,
   moving: boolean, wide: boolean, reduced: boolean, active: boolean, wind: number, lowPower: boolean
+  night: number, gesturing: boolean
 }
 
 export type View = {
@@ -17,11 +19,42 @@ export type View = {
 }
 const radians = Math.PI / 180
 
+// Project each silhouette only once, even when a wake crosses a full patch of scenery.
+function sightlines(view: View) {
+  const silhouettes=encounters.map(()=>new Vector3())
+  const point=new Vector3()
+  let visible=0
+  function project(width:number) {
+    const {camera,world,sites}=view
+    visible=0
+    if (!sites) return
+    for (const {anchor,height} of sites.values()) {
+      if (!anchor.visible) continue
+      point.copy(anchor.position).applyQuaternion(world.quaternion)
+      if (point.y<earth.radius-.9) continue
+      const pixels=422*camera.projectionMatrix.elements[5]/point.distanceTo(camera.position)
+      point.setLength(point.length()+.44*height).project(camera)
+      silhouettes[visible++].set((point.x+1)*width/2,422*(1-point.y),Math.max(22,height*pixels*.54))
+    }
+  }
+  function clearance(x:number,y:number) {
+    let strength=1
+    for (let k=0;k<visible;k++) {
+      const s=silhouettes[k]
+      const dx=x-s.x,dy=y-s.y
+      if (Math.abs(dx)>s.z+42 || Math.abs(dy)>s.z+42) continue
+      const distance=Math.hypot(dx,dy)-s.z
+      strength=Math.min(strength,Math.max(0,(distance-13)/29))
+    }
+    return strength
+  }
+  return {project,clearance}
+}
+
 // Keep well-spaced specks of scenery fixed to the rolling terrain. Only resample
 // the atlas when we enter a new neighbourhood, never for each visible particle.
-function locations(view: View) {
+function locations(view: View,clearance:(x:number,y:number)=>number) {
   const pool = Array.from({length: 128}, () => new Vector3())
-  const silhouettes = encounters.map(()=>new Vector3())
   const point = new Vector3()
   let count = 0, lastLat = Infinity, lastLon = Infinity
   let lastRegion: Region = 'other'
@@ -75,19 +108,6 @@ function locations(view: View) {
       refresh(region,lat,lon)
     }
     const { camera, world } = view
-    // Keep foreground canvas art off the silhouettes of nearby 3D encounters.
-    let visible=0
-    if (view.sites) {
-      for (const {anchor,height} of view.sites.values()) {
-        if (!anchor.visible) continue
-        point.copy(anchor.position).applyQuaternion(world.quaternion)
-        if (point.y<earth.radius-.9) continue
-        const pixels=422*camera.projectionMatrix.elements[5]/point.distanceTo(camera.position)
-        point.setLength(point.length()+.44*height).project(camera)
-        const size=height*pixels
-        silhouettes[visible++].set((point.x+1)*art.width/2,422*(1-point.y),Math.max(22,size*.54))
-      }
-    }
     for (let i = 0; i < count; i++) {
       const p = pool[i]
       point.copy(p).applyQuaternion(world.quaternion)
@@ -95,14 +115,7 @@ function locations(view: View) {
       point.project(camera)
       const x = (.5 + point.x * .5) * art.width, y = 422 * (1 - point.y)
       if (x < -40 || x > art.width + 40 || y < 300 || y > 875) continue
-      let strength=1
-      for (let k=0;k<visible;k++) {
-        const s=silhouettes[k]
-        const dx=x-s.x,dy=y-s.y
-        if (Math.abs(dx)>s.z+42 || Math.abs(dy)>s.z+42) continue
-        const distance=Math.hypot(dx,dy)-s.z
-        strength=Math.min(strength,Math.max(0,(distance-13)/29))
-      }
+      const strength=clearance(x,y)
       if (strength>0) art.patch(region, x, y, p.x * 31 + p.z * 27,strength)
     }
   }
@@ -117,8 +130,11 @@ export function atmosphere(host: HTMLElement, view?: View) {
   const ctx = canvas.getContext('2d')!
   const art = new WeatherArt(ctx)
   const foot = new Vector3()
-  const drawLocations = view && locations(view)
+  const sight=view && sightlines(view)
+  const drawLocations = view && sight && locations(view,sight.clearance)
   const visitors = view && regionalVisitors(view)
+  const moments=new QuietMoments()
+  const drawMoment=view && sight && momentArt(ctx,view,sight.clearance)
   let region: Region = 'other'
   let opacity = 0, quiet = 1, elapsed = 0, time = 0, drift = 0
   let hidden = true, active = false, reduced = false
@@ -126,6 +142,7 @@ export function atmosphere(host: HTMLElement, view?: View) {
 
   return (state: WeatherState) => {
     if (state.wide) {
+      moments.update(state,region,time,false)
       if (!hidden) ctx.clearRect(0,0,art.width,844)
       hidden = true
       opacity = 0
@@ -144,13 +161,15 @@ export function atmosphere(host: HTMLElement, view?: View) {
         visitors?.reset()
       }
     } else opacity = Math.min(1, opacity + dt * 1.8)
-    quiet = state.active ? Math.max(.12,quiet - dt * 8) : Math.min(1,quiet + dt * 2)
+    time += dt
     if (!state.reduced) {
-      time += dt
       drift += dt * state.wind
       stepAge += dt
       if (state.moving && stepAge > (region === 'meadows' ? 2.4 : .58)) stepAge = 0
     }
+    moments.update(state,region,time,region===target && opacity>.9)
+    const emphasis=state.active ? .12 : moments.current || state.gesturing ? .32 : 1
+    quiet+=Math.max(-dt*8,Math.min(dt*2,emphasis-quiet))
 
     const ratio = Math.min(devicePixelRatio,state.lowPower ? 1 : 1.5)
     const width = Math.round(host.clientWidth * ratio), height = Math.round(host.clientHeight * ratio)
@@ -158,7 +177,7 @@ export function atmosphere(host: HTMLElement, view?: View) {
     const resized = width !== canvas.width || height !== canvas.height
     elapsed += dt
     const interval = 1 / (state.lowPower ? 18 : 30)
-    if (!resized && !hidden && active === state.active && reduced === state.reduced && elapsed < interval - .001) return
+    if (!resized && !hidden && active === state.active && reduced === state.reduced && elapsed < interval - .001) return moments.current
     elapsed = Math.max(0,elapsed - interval)
     if (elapsed > interval) elapsed = 0
     if (resized) {
@@ -172,14 +191,18 @@ export function atmosphere(host: HTMLElement, view?: View) {
     reduced = state.reduced
     ctx.clearRect(0,0,art.width,844)
     const feet=view ? 422*(1-foot.set(0,earth.radius+state.elevation,0).project(view.camera).y) : 538
-    art.air(region,state,opacity * quiet,reduced ? 1.7 : time,drift,stepAge,feet)
+    art.air(region,state,opacity*quiet,time,drift,stepAge,feet,!!moments.current)
+    const patches=region!=='other' && region!=='arctic' && region!=='antarctica' && region!=='taiga'
+    if (patches || moments.current==='fireflies') sight?.project(art.width)
+    drawMoment?.(moments,state,art.width,feet)
     if (region === 'taiga' || region === 'southern') visitors?.draw(art,region,state,time,opacity * quiet)
-    if (region === 'other' || region === 'arctic' || region === 'antarctica' || region === 'taiga') return
+    if (!patches) return moments.current
     if (drawLocations) drawLocations(art, region,state.lat,state.lon)
     else {
       art.patch(region,.18 * art.width,475,.7)
       art.patch(region,.79 * art.width,585,13.9)
       art.patch(region,.23 * art.width,680,27)
     }
+    return moments.current
   }
 }

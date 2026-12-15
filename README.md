@@ -37,7 +37,13 @@ she's on her way somewhere. If you
 pause she may warm her paws in the cold, stretch after a long rest, or pat
 the surface of the ocean to make little ripples.
 
-The world has **142 trees, 22 landmarks and 22 animals across 17 species**. Walk or swim
+Watch her wave back at Santa, imitate a penguin's waddle or shake off an
+elephant's spray. Pause in a European meadow or beneath the cherry trees in
+Japan and something might land on her paw. In blowing desert sand she shields
+her eyes. By a quiet shore she may sit and look out to sea. You can move
+again at any time.
+
+The world has **142 trees, 22 landmarks and 26 animals across 21 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
 Bumping into an animal while walking or swimming also makes it react.
 It responds once per contact, so you can stay beside it without restarting
@@ -60,6 +66,13 @@ its windows and unfurl the Romanian flag to a music-box tune.
 In Québec, look for a beaver nibbling a leafy twig or patting its broad tail.
 Head north from Canada onto the Arctic ice near the North Pole. Tap the snowy
 cottage to see Santa pop up through the chimney and wave.
+Try a second or third tap at each landmark. Santa can show you a wrapped
+present, tiny dancers appear at Peleș and Niagara sometimes has two rainbows.
+Visit Paris after dark for a different pattern of lights.
+
+Look for a shaggy musk ox on Siberia's Taymyr Peninsula, a two-humped
+Bactrian camel in Mongolia's Gobi and a giraffe in southern Africa. Swim
+south of the Aleutian Islands to meet a sea otter playing with a shell.
 
 Follow a shadow down the steps of El Castillo in Mexico, light the turquoise
 tiles of Samarkand's Registan, startle a little flock at Borobudur in Java
@@ -75,8 +88,16 @@ blossoms follow your location. Watch a tropical shower give way to blue
 butterflies, a crab raise its claws by the surf or a fish leave a widening
 ring after a jump. In the northern forests, a fallen cone scatters needles
 as it bounces. Far to the south, an albatross skims the ocean.
+Between these encounters, look for migrating birds on the horizon or a
+rainbow after an Amazon shower. With **Day and night** enabled, look for a
+shooting star, fireflies among tropical trees and a glowing blue wake when
+swimming in deep water at night. These passing sights need no taps.
+
 Sound starts on interaction. Listen for quieter footsteps, slower paddle
 strokes in deep water and occasional crickets in the woods after dusk.
+The Amazon's birds, shore waves, alpine wind and crunch of snow use short
+[field recordings](docs/field-recordings.md) mixed with the synthesized
+sounds. They play in their habitats and work offline after installation.
 With stereo sound, animal and landmark responses come from their side of the view.
 
 Choose **English** or **Română** at the top of **Settings**. The controls,
@@ -92,6 +113,8 @@ Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torc
 
 Under **Explore zoom**, choose **Wide** to see more of the journey,
 **Normal** for the default view or **Close** to see small details.
+Look closely at the stitching on the mouse's clothes, animal expressions,
+individual petals and leaves, wood, stone, roofs and the shallows underwater.
 On a phone, spread two fingers to move one level closer or pinch together
 to move one level wider. Lift and repeat for another step. This updates
 Settings without stopping travel. Globe zoom stays continuous and independent.
@@ -126,9 +149,19 @@ the reindeer stands tall, and the low manta spreads wide wings.
 ## Development
 
 Use Node 24+ and `npm ci`, then `npm run dev`. Open the printed URL in a
-browser tab. `npm test` exercises travel; `npm run build` type-checks
-and bundles the site. `npx playwright install chromium --only-shell` and
-`npm run test:mobile` run touch and keyboard checks in Chromium, not on real phones.
+browser tab. `npm run build` type-checks and bundles the site. Install the
+browser once with `npx playwright install chromium --only-shell`.
+
+- `npm test` runs the fast simulation, asset and audio tests.
+- `npm run test:quick` runs those tests and five representative Chromium
+  checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
+- `npm run test:mobile` is the default browser regression: 36 representative
+  cases covering touch, desktop, settings, three phone widths and 18 encounters.
+- `npm run test:full` runs all 72 browser cases, including the `@extended`
+  cases. Run it only when explicitly requested. Both suites use two Playwright
+  workers and simulated devices. Screenshots are saved on failure. To capture
+  passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.
+- `node tests/installed.mjs` checks the built game and offline audio after `npm run build`.
 
 The **Publish Small Earth** workflow tests and builds pushes to `main`,
 then publishes only the contents of `dist/` to GitHub Pages.

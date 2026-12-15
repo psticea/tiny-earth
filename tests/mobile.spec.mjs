@@ -1,14 +1,16 @@
 import { test, expect } from '@playwright/test'
+import { capture } from './capture.mjs'
 
 for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]) {
-  test(`portrait ${width}x${height}`, async ({ page }, info) => {
+  const tag=[360,390,430].includes(width) ? [] : ['@extended']
+  test(`portrait ${width}x${height}`, {tag}, async ({ page }) => {
     await page.setViewportSize({width,height})
     const errors = []
     page.on('pageerror', e => errors.push(e.message))
     page.on('console', msg => { if(msg.type()==='error') errors.push(msg.text()) })
     const canvas = page.locator('main > canvas').first()
     const frame = async () => JSON.parse(await canvas.getAttribute('data-frame'))
-    const shot = name => page.screenshot({path:info.outputPath(`${name}.png`)})
+    const shot = name => capture(page,name)
     const cdp = await page.context().newCDPSession(page)
     const touch = (type,x,y) => cdp.send('Input.dispatchTouchEvent',{
       type, touchPoints: x===undefined ? [] : [{x,y}],
@@ -207,15 +209,19 @@ for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]
   })
 }
 
-for (const [region,gesture,delay] of [['meadows','stretch',17000],['arctic','warm',2100],['ocean','pat',5100]]) {
-  test(`mouse ${gesture}, greeting and immediate travel in ${region}`,async ({page},info)=>{
+for (const [region,gesture,delay] of [
+  ['meadows','stretch',17000],['arctic','warm',2100],['ocean','pat',5100],
+  ['meadows','butterfly',10550],['japan','blossom',10550],['sahara','shield',10550],['shore','sit',10550],
+]) {
+  const tag=gesture==='sit' ? ['@smoke'] : ['butterfly','pat'].includes(gesture) ? [] : ['@extended']
+  test(`mouse ${gesture}, greeting and immediate travel in ${region}`,{tag},async ({page})=>{
     await page.setViewportSize({width:393,height:852})
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
     await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
     await page.goto(`/?check=${region}`)
     const canvas=page.locator('canvas').first()
     const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
-    const shot=name=>page.screenshot({path:info.outputPath(`${name}.png`)})
+    const shot=name=>capture(page,name)
     const tick=ms=>page.clock.fastForward(ms)
     await expect(page.locator('#settings')).toBeVisible()
     await tick(50)
@@ -264,7 +270,7 @@ for (const [region,gesture,delay] of [['meadows','stretch',17000],['arctic','war
   })
 }
 
-test('Explore zoom changes framing without moving the player, interfering with taps or changing the globe',async ({page},info)=>{
+test('Explore zoom changes framing without moving the player, interfering with taps or changing the globe',{tag:'@smoke'},async ({page})=>{
   await page.setViewportSize({width:393,height:852})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.goto('/?check')
@@ -289,7 +295,7 @@ test('Explore zoom changes framing without moving the player, interfering with t
     if (level==='wide') expect(ratio).toBeLessThan(.85)
     if (level==='normal') expect(ratio).toBeCloseTo(1,1)
     if (level==='close') expect(ratio).toBeGreaterThan(1.25)
-    await page.screenshot({path:info.outputPath(`${level}.png`)})
+    await capture(page,level)
     const tower=view.targets.find(t=>t.name==='tower')
     await page.touchscreen.tap(tower.x,tower.y)
     await tick(200)
@@ -403,7 +409,7 @@ test('full screen enters and exits; installation uses a one-shot browser prompt'
   await expect(install).toBeHidden()
 })
 
-test('iPhone without browser fullscreen or an install prompt gets home-screen instructions',async ({page},info)=>{
+test('iPhone without browser fullscreen or an install prompt gets home-screen instructions',async ({page})=>{
   await page.setViewportSize({width:375,height:812})
   await page.addInitScript(()=>{
     Object.defineProperty(navigator,'userAgent',{value:'iPhone Safari'})
@@ -416,12 +422,12 @@ test('iPhone without browser fullscreen or an install prompt gets home-screen in
   await expect(page.locator('#app-help')).toContainText('app icon')
   await page.locator('#install').tap()
   await expect(page.locator('#app-help')).toContainText('Share, then Add to Home Screen')
-  await page.screenshot({path:info.outputPath('iphone-help.png')})
+  await capture(page,'iphone-help')
   await page.getByRole('button',{name:'Română'}).tap()
   await expect(page.locator('#app-help')).toContainText('Adăugați la ecranul principal')
 })
 
-test('switching languages updates settings and visible geography without moving the mouse',async ({page},info)=>{
+test('switching languages updates settings and visible geography without moving the mouse',async ({page})=>{
   await page.setViewportSize({width:360,height:780})
   await page.goto('/?check')
   const menu=page.locator('#settings')
@@ -434,13 +440,13 @@ test('switching languages updates settings and visible geography without moving 
   await expect(page.locator('#zoom-close')).toHaveAttribute('aria-pressed','true')
   await page.getByRole('switch',{name:'Denumiri în explorare'}).tap()
   await page.evaluate(()=>document.fonts.ready)
-  await page.screenshot({path:info.outputPath('ro-settings.png')})
+  await capture(page,'ro-settings')
   await menu.tap()
   await expect(page.locator('#place')).toHaveText('Germania')
   await page.locator('#globe').tap()
   await expect(page.locator('#map .continent:visible').filter({hasText:'Europa'})).toBeVisible()
   await expect(page.locator('#map .ocean:visible').filter({hasText:'Oceanul Atlantic'})).toBeVisible()
-  await page.screenshot({path:info.outputPath('ro-map.png')})
+  await capture(page,'ro-map')
   await menu.tap()
   await page.getByRole('button',{name:'English'}).tap()
   await expect(page.locator('#map .continent:visible').filter({hasText:'Europe'})).toBeVisible()
@@ -450,7 +456,7 @@ test('switching languages updates settings and visible geography without moving 
   await expect(page.locator('#place')).toHaveText('Germany')
 })
 
-test('settings separate the two map views and night follows the world, not the camera', async ({page},info)=>{
+test('settings separate the two map views and night follows the world, not the camera', async ({page})=>{
   await page.setViewportSize({width:393,height:852})
   const errors=[]
   page.on('pageerror',e=>errors.push(e.message))
@@ -458,7 +464,7 @@ test('settings separate the two map views and night follows the world, not the c
   const game=page.locator('canvas').first()
   const frame=async()=>JSON.parse(await game.getAttribute('data-frame'))
   const toggle=async id=>page.locator(`#${id}`).tap()
-  const shot=name=>page.screenshot({path:info.outputPath(`${name}.png`)})
+  const shot=name=>capture(page,name)
   const tick=ms=>page.clock.fastForward(ms)
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.goto('/?check')

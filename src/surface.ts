@@ -80,7 +80,7 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
   return { geometry, sample, columns, rows, positions }
 }
 
-export async function surface() {
+export async function surface(closeStrength={value:0}) {
   const loader = new T.TextureLoader()
   const [atlas, ink] = await Promise.all([loader.loadAsync(earth.assets.surface),loader.loadAsync('map.png')])
   ink.wrapS = T.RepeatWrapping
@@ -97,15 +97,21 @@ export async function surface() {
   const borders = { value: 0 }
   const solar = { value: new T.Vector3() }
   const brushMap={value:new T.Texture()}
+  const tidePool={value:new T.Texture()}
   async function loadMaterials() {
-    const brush=await new T.TextureLoader().loadAsync('materials.webp')
-    brush.wrapS=brush.wrapT=T.RepeatWrapping
+    const [brush,pool]=await Promise.all([
+      loader.loadAsync('materials.webp'),
+      loader.loadAsync(new URL('./tidepool.svg',import.meta.url).href),
+    ])
+    for (const map of [brush,pool]) map.wrapS=map.wrapT=T.RepeatWrapping
+    pool.premultiplyAlpha=true
     brushMap.value=brush
+    tidePool.value=pool
   }
   const material = new T.ShaderMaterial({
     lights: true,
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap,
-      ink: { value: ink }, borders, solar },
+      ink: { value: ink }, borders, solar, closeStrength, tidePool },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>
