@@ -51,6 +51,13 @@ Japan and something might land on her paw. In blowing desert sand she shields
 her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
 
+**Take a closer look:** In Explore, press and hold an animal or landmark
+for three seconds, until the little book ring fills. Drag the model in the
+top half to turn it all the way around or tilt it up and down. Read the fact
+in English or Romanian, then tap anywhere in the lower half to return to
+the same spot. On desktop, use a mouse or the arrow keys to turn the model
+and Escape to return. Short taps still play reactions. This also works offline.
+
 The world has **142 trees, 22 landmarks and 26 animals across 21 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
 Bumping into an animal or landmark while walking or swimming also makes it react.
@@ -180,9 +187,9 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm test` runs the fast simulation, asset and audio tests.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
-- `npm run test:mobile` is the default browser regression: 40 representative
+- `npm run test:mobile` is the default browser regression: 42 representative
   cases covering touch, desktop, settings, three phone widths and 18 encounters.
-- `npm run test:full` runs all 76 browser cases, including the `@extended`
+- `npm run test:full` runs all 78 browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
   passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.

@@ -184,7 +184,7 @@ function scene(context: AudioContext) {
 export function sound(button: HTMLButtonElement) {
   const Audio = window.AudioContext ?? (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
   const key = 'tiny-earth:muted'
-  let muted = false, hidden = document.hidden
+  let muted = false, hidden = document.hidden, paused=false
   let context: AudioContext | undefined
   let mix: ReturnType<typeof scene> | undefined
   try { muted = localStorage.getItem(key) === 'true' } catch { /* Private browsing. */ }
@@ -200,7 +200,7 @@ export function sound(button: HTMLButtonElement) {
     if (context && context.state !== 'closed') void context.close().catch(() => {})
   }
   function wake() {
-    if (!Audio || hidden || muted) return
+    if (!Audio || hidden || muted || paused) return
     try {
       context ??= new Audio({ latencyHint: 'interactive' })
       if (context.state === 'closed') return unavailable()
@@ -219,7 +219,7 @@ export function sound(button: HTMLButtonElement) {
     } catch { unavailable() }
   }
   function sync() {
-    if (hidden || muted) {
+    if (hidden || muted || paused) {
       mix?.quiet()
       if (context && context.state !== 'closed') void context.suspend().catch(() => {})
     } else wake()
@@ -249,6 +249,10 @@ export function sound(button: HTMLButtonElement) {
     window.addEventListener('pageshow', visibility)
   }
   return {
+    pause(value:boolean) {
+      paused=value
+      if (context) sync()
+    },
     update(state: State) { if (!hidden && !muted && context?.state === 'running') mix?.update(state) },
     react(name: string, variant: number, screenX=0) { if (!hidden && !muted) mix?.react(name,variant,screenX) },
   }

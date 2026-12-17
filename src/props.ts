@@ -285,10 +285,24 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     const limit = ray.intersectObject(ground.mesh)[0]?.distance ?? Infinity
     let nearest = limit
     let picked: Encounter | undefined
+    let distant: Encounter | undefined
+    let farLimit=limit
     let padding = Infinity
     for (const [site,{anchor,model}] of sites) {
-      if (!anchor.visible || anchor.getWorldPosition(center).distanceToSquared(contact.position)>2.8**2) continue
-      const direct = ray.intersectObject(model).find(hit => hit.object.visible)
+      if (!anchor.visible) continue
+      const nearby=anchor.getWorldPosition(center).distanceToSquared(contact.position)<=2.8**2
+      const direct = ray.intersectObject(model).find(hit => {
+        for(let node:T.Object3D|null=hit.object;node;node=node.parent) if (!node.visible) return false
+        return true
+      })
+      if (!nearby) {
+        // A distant silhouette can be studied, but a short tap still means travel.
+        if (direct && direct.distance<farLimit) {
+          farLimit=direct.distance
+          distant=site
+        }
+        continue
+      }
       if (direct && direct.distance < nearest) {
         nearest = direct.distance
         picked = site
@@ -308,7 +322,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
         }
       }
     }
-    return picked
+    return {tap:picked,study:picked ?? distant}
   }
 
   function update(dt: number,time: number,camera: T.Camera,eye: T.Vector3,overview: number,

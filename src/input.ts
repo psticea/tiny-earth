@@ -6,8 +6,9 @@ type Target = Encounter | 'mouse'
 type Actions = {
   mode: () => 'overview' | 'follow' | 'transition'
   toggle: () => void
-  hit: (x:number,y:number) => Target | undefined
+  hit: (x:number,y:number) => {tap?:Target,study?:Encounter}
   explore: (site:Target) => void
+  inspect: (site:Encounter) => void
   select: (x:number,y:number) => void
   touchTurnRate: (x:number,y:number) => number
   look: (angle:number) => void
@@ -29,8 +30,35 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   let turnRate = 0
   let exploreSpan = 0
   let picked: Target | undefined
+  const ring=document.querySelector<HTMLElement>('#study-hold')!
+  let hold:number | undefined
+
+  function cancelHold() {
+    if (hold===undefined) return
+    clearTimeout(hold)
+    hold=undefined
+    ring.hidden=true
+  }
+  function startHold(site:Encounter) {
+    const {x,y}=anchor
+    ring.style.left=`${Math.max(28,Math.min(canvas.clientWidth-28,x))}px`
+    ring.style.top=`${y<90 ? y+62 : y-62}px`
+    ring.hidden=false
+    hold=window.setTimeout(()=>{
+      cancelHold()
+      if (actions.mode()!=='follow' || actions.hit(x,y).study!==site) return
+      // Consume this pointer before opening: its release must not also tap.
+      clearGesture()
+      actions.inspect(site)
+    },3000)
+  }
+  document.addEventListener('pointerdown',cancelHold,true)
+  canvas.addEventListener('contextmenu',event=>{
+    if (hold!==undefined || event.button===0) event.preventDefault()
+  })
 
   function clearGesture() {
+    cancelHold()
     pointers.clear()
     canvas.classList.remove('rotating')
     gesture='ignore'
@@ -43,11 +71,12 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       activeStick.querySelector('i')!.style.transform=''
       activeStick=undefined
     }
-    journey.steer(0,0)
+    if (actions.mode()!=='transition') journey.steer(0,0)
   }
   const horizontal = () => Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
   const vertical = () => Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'))
   function keyboard(e: KeyboardEvent) {
+    if (e.type==='keydown') cancelHold()
     if (e.type==='keydown' && (e.altKey || e.ctrlKey || e.metaKey)) return
     if (e.code==='Space') {
       if (e.type!=='keydown' || e.target instanceof HTMLButtonElement || actions.mode()!=='follow') return
@@ -107,6 +136,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     }
     if (point.distanceTo(anchor)>7) dragged=true
     if (!dragged) return
+    cancelHold()
     if (gesture==='rotate') {
       canvas.classList.add('rotating')
       actions.rotate(point.x-last.x,point.y-last.y)
@@ -152,12 +182,15 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       } else if (mode==='overview') gesture='rotate'
       else {
         gesture=journey.moving ? 'moving' : 'look'
-        picked=actions.hit(e.clientX,e.clientY)
+        const hit=actions.hit(anchor.x,anchor.y)
+        picked=hit.tap
+        if (hit.study && !keys.size) startHold(hit.study)
       }
     })
     target.addEventListener('pointermove',update)
     target.addEventListener('pointerup',e=>{
       if (!pointers.has(e.pointerId)) return
+      cancelHold()
       update(e)
       stepPinch()
       pointers.delete(e.pointerId)
@@ -169,7 +202,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       if (dragged || ended==='pinch') return
       if (ended==='button') { stop(); actions.toggle() }
       else if (picked) {
-        if (actions.hit(e.clientX,e.clientY)===picked) actions.explore(picked)
+        if (actions.hit(e.clientX,e.clientY).tap===picked) actions.explore(picked)
       } else if (!keys.size) actions.select(e.clientX,e.clientY)
     })
     for (const event of ['pointercancel','lostpointercapture'] as const) {

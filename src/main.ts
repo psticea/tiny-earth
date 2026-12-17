@@ -18,6 +18,7 @@ import { setupLanguage, t } from './language.ts'
 import { closeDetail } from './close-detail.ts'
 import { discoveryReaction, santaReaction } from './discoveries.ts'
 import { placeReaction } from './places.ts'
+import { studyView } from './study.ts'
 
 const host = document.querySelector('main')!
 const cover = document.querySelector<HTMLElement>('#opening')!
@@ -298,10 +299,16 @@ async function startGame() {
     audio.react(site.name,variant,point.project(camera).x)
     reactionAge=0
   }
+  let previous = 0
+  const study=studyView(paused=>{
+    previous=0
+    audio.pause(paused)
+  })
   const updateControls = controls(canvas,button,journey,{
-    mode: () => host.inert ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
+    mode: () => host.inert || study.active ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
     toggle, rotate, select:choose, explore, recenter,
-    hit:(x,y) => animate.hit(camera,canvas,x,y) ? 'mouse' : props.hit(camera,canvas,x,y),
+    hit:(x,y) => animate.hit(camera,canvas,x,y) ? {tap:'mouse'} : props.hit(camera,canvas,x,y),
+    inspect:site=>study.open(site,props.sites.get(site)!.model),
     stepZoom:options.stepZoom,
     zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
     touchTurnRate,
@@ -312,13 +319,12 @@ async function startGame() {
       animate.faceForward()
     },
   })
-  let previous = 0
   let height = ground.sample(position).elevation
   let time = 0
   let sampleTime=0, samples=0
   document.addEventListener('visibilitychange', () => { previous = 0 })
   function render(now:number) {
-    if (document.hidden) return
+    if (document.hidden || study.active) return
     const dt = previous ? (now - previous) / 1000 : 0
     previous = now
     time += dt

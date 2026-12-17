@@ -3,6 +3,16 @@ import assert from 'node:assert/strict'
 import { Quaternion, Vector3 } from 'three'
 import { Gestures } from '../src/gestures.ts'
 import { oceanBearing } from '../src/mouse.ts'
+import { encounters } from '../src/world.ts'
+import { facts } from '../src/facts.ts'
+
+test('every encounter has a name and a short fact in both game languages',()=>{
+  for (const {name} of encounters) for (const language of ['en','ro']) {
+    const [title,description]=facts[name][language]
+    assert.ok(title.trim() && description.trim(),`${name}: missing ${language} text`)
+    assert.ok(description.trim().split(/\s+/).length<=20,`${name}: ${language} exceeds 20 words`)
+  }
+})
 
 test('a long rest has one stretch, with quiet space after the strap adjustment',()=>{
   const gestures=new Gestures()

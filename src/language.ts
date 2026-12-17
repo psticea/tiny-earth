@@ -8,9 +8,11 @@ const messages = {
   map: ['Map','Hartă'],
   options: ['World settings','Setări pentru glob și explorare'],
   overview: ['Globe overview','Vezi globul'],
+  rotateModel: ['Drag to turn','Glisează pentru a roti'],
+  backToExplore: ['Back to Explore','Înapoi la explorare'],
   play: [
-    'Tap to walk or explore. Swipe while still to look around. Press Space to look ahead from behind the mouse. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
-    'Atinge ecranul ca să mergi sau să explorezi. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din spatele șoricicii. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
+    'Tap to walk or explore. Hold an animal or landmark for three seconds to learn about it. Swipe while still to look around. Press Space to look ahead from behind the mouse. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
+    'Atinge ecranul ca să mergi sau să explorezi. Ține apăsat trei secunde pe un animal sau un obiectiv ca să afli mai multe. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din spatele șoricicii. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
   ],
   sound: ['Sound','Sunet'],
   unavailable: ['Sound unavailable','Sunet indisponibil'],
@@ -77,6 +79,7 @@ export function setupLanguage() {
     ] as const) document.querySelector(selector)!.setAttribute('aria-label',t(id))
     for (const [selector,id] of [
       ['#cycle span','cycle'],['#map-heading','map'],['#globe-heading','globe'],['#explore-heading','explore'],
+      ['.turn-hint span','rotateModel'],['#study-back span','backToExplore'],
       ['#mouse-heading','mice'],['#mice [value=mouse] span','bow'],['#mice [value=stripes] span','stripes'],
       ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],['#zoom-detail','detail'],
       ['#borders-heading','borders'],['#names-heading','names'],['#install span','install'],
