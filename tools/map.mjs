@@ -16,8 +16,10 @@ const [borders,countries,seas] = await Promise.all([
 const [,areas]=JSON.parse(await source('area-2022.json',
   'https://api.worldbank.org/v2/country/all/indicator/AG.SRF.TOTL.K2?date=2022&format=json&per_page=400'))
 const area=new Map(areas.map(row=>[row.countryiso3code,row.value]))
-const threshold=area.get('ROU')
-if (!threshold) throw new Error('Missing Romanian surface area')
+const minLabelAreaKm2=55_000
+// The World Bank's 2022 outlier puts the Dominican Republic above the cutoff.
+// Use the UN surface area instead: https://data.un.org/legacy/en/iso/do.html
+area.set('DOM',48_671)
 // Western Sahara has no World Bank entry. Keep its label on the Natural Earth map.
 area.set('ESH',266000)
 const labels=[]
@@ -105,7 +107,7 @@ for (const {properties:p,geometry:g} of [...seas,...countries]) {
   if (p.ISO_A2_EH && !romanian[name]) romanian[name]=regions.of(p.ISO_A2_EH)
   if (!romanian[name]) throw new Error(`Missing Romanian label: ${name}`)
   const size=area.get(p.ISO_A3==='-99' ? p.ADM0_A3 : p.ISO_A3)
-  if (size>=threshold) {
+  if (size>=minLabelAreaKm2) {
     const [lat,lon]=anchors[p.ADM0_A3] ?? [p.LABEL_Y,p.LABEL_X]
     labels.push([name,+lat.toFixed(3),+lon.toFixed(3),size>=1000000 || p.ADM0_A3==='GRL' ? 1.45 : 2.1])
   }

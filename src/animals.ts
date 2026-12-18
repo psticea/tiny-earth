@@ -43,7 +43,7 @@ function splash(model: T.Group) {
   }
 }
 
-function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
+function gesture(name: Animal, model: T.Group, sprayTarget:T.Group): Pose {
   function joint(id: string) {
     const node = model.getObjectByName(id)
     if (!node) throw new Error(`Missing ${name} joint: ${id}`)
@@ -76,9 +76,8 @@ function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
         head.rotation.set(.024*sin(time*1.04)-(variant===2?.38:.18)*lift,.075*sin(time*.79)+attention*.32,.04*lift)
         const spraying=variant===1 && t>.42 && t<1.75
         if (spraying && !spray.visible) {
-          // Aim once at the mouse's shoulders. She can walk out of the arc.
-          player.getWorldPosition(aim)
-          aim.y+=.72
+          // Aim once at the shoulders or cab so the explorer can leave the arc.
+          sprayTarget.getWorldPosition(aim)
           model.worldToLocal(aim)
         }
         spray.visible=spraying
@@ -226,8 +225,8 @@ function gesture(name: Animal, model: T.Group, player:T.Group): Pose {
   }
 }
 
-export function animalReaction(name: Animal, model: T.Group, player:T.Group): Pose {
-  const pose = gesture(name,model,player)
+export function animalReaction(name: Animal, model: T.Group, sprayTarget:T.Group): Pose {
+  const pose = gesture(name,model,sprayTarget)
   const eyes=[model.getObjectByName('Eye-1'),model.getObjectByName('Eye1')]
   // Blend from the exact interrupted pose on a rapid second tap.
   const joints: { node: T.Object3D, from: T.Object3D }[] = []

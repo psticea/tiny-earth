@@ -50,7 +50,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       // Consume this pointer before opening: its release must not also tap.
       clearGesture()
       actions.inspect(site)
-    },3000)
+    },2000)
   }
   document.addEventListener('pointerdown',cancelHold,true)
   canvas.addEventListener('contextmenu',event=>{

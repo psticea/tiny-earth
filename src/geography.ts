@@ -88,6 +88,9 @@ export async function geography(canvas: HTMLCanvasElement, camera: PerspectiveCa
     const pinX=parseFloat(pin.style.left)*width/100, pinY=parseFloat(pin.style.top)*height/100
     const radius = Math.min(width,height)*.44*scale
     const detailed = scale>=1.45
+    const horizon = earth.radius/camera.position.y
+    // At maximum zoom even the center can be less than .3 above the horizon.
+    const fadeEnd = Math.min(.3,1-horizon)
     // In dense regions a country must always be readable when brought to the center.
     center.set(0,1,0).applyQuaternion(inverse.copy(rotation).invert())
     if (detailed) close.sort(nearest)
@@ -97,7 +100,7 @@ export async function geography(canvas: HTMLCanvasElement, camera: PerspectiveCa
       if (scale<minZoom || shown.has(name)) continue
       if (tag.className==='continent' && detailed && name!=='Antarctica') continue
       point.copy(location).applyQuaternion(rotation)
-      const facing = point.y-earth.radius/camera.position.y
+      const facing = point.y-horizon
       if (facing<.16) continue
       point.multiplyScalar(earth.radius).project(camera)
       const x=(point.x+1)*width/2
@@ -113,7 +116,7 @@ export async function geography(canvas: HTMLCanvasElement, camera: PerspectiveCa
       occupied.push({x,y,w:w/2,h:h/2})
       shown.add(name)
       tag.style.transform=`translate(${Math.round(x-w/2)}px,${Math.round(y-h/2)}px)`
-      tag.style.opacity=String(.96*MathUtils.smoothstep(facing,.1,.3))
+      tag.style.opacity=String(.96*MathUtils.smoothstep(facing,.1,fadeEnd))
       tag.hidden=false
     }
   }

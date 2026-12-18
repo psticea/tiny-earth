@@ -1,8 +1,9 @@
 const messages = {
   language: ['Language','Limbă'],
-  mice: ['Choose a mouse','Alege o șoricică'],
+  explorers: ['Choose an explorer','Alege un explorator'],
   bow: ['Bow','Fundiță'],
   stripes: ['Stripes','Dungi'],
+  digger: ['Digger','Excavator'],
   settings: ['Settings','Setări'],
   closeSettings: ['Close settings','Închide setările'],
   map: ['Map','Hartă'],
@@ -11,8 +12,8 @@ const messages = {
   rotateModel: ['Drag to turn','Glisează pentru a roti'],
   backToExplore: ['Back to Explore','Înapoi la explorare'],
   play: [
-    'Tap to walk or explore. Hold an animal or landmark for three seconds to learn about it. Swipe while still to look around. Press Space to look ahead from behind the mouse. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
-    'Atinge ecranul ca să mergi sau să explorezi. Ține apăsat trei secunde pe un animal sau un obiectiv ca să afli mai multe. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din spatele șoricicii. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
+    'Tap to move or explore. Hold an animal or landmark for two seconds to learn about it. Swipe while still to look around. Press Space to see the path ahead. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
+    'Atinge ecranul ca să mergi sau să explorezi. Ține apăsat două secunde pe un animal sau un obiectiv ca să afli mai multe. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din față. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
   ],
   sound: ['Sound','Sunet'],
   unavailable: ['Sound unavailable','Sunet indisponibil'],
@@ -80,7 +81,8 @@ export function setupLanguage() {
     for (const [selector,id] of [
       ['#cycle span','cycle'],['#map-heading','map'],['#globe-heading','globe'],['#explore-heading','explore'],
       ['.turn-hint span','rotateModel'],['#study-back span','backToExplore'],
-      ['#mouse-heading','mice'],['#mice [value=mouse] span','bow'],['#mice [value=stripes] span','stripes'],
+      ['#mouse-heading','explorers'],['#mice [value=mouse] span','bow'],['#mice [value=stripes] span','stripes'],
+      ['#mice [value=digger] span','digger'],
       ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],['#zoom-detail','detail'],
       ['#borders-heading','borders'],['#names-heading','names'],['#install span','install'],
     ] as const) document.querySelector(selector)!.textContent=t(id)

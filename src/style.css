@@ -120,7 +120,12 @@ button:focus-visible { outline: 3px solid #174c61; outline-offset: 3px; }
   border-top: 1px solid #d6cdb6;
 }
 #mice { margin-bottom: 8px; }
-#options #mice button { min-height: 56px; gap: 6px; font-size: .9375rem; }
+#options #mice button {
+  flex-direction: column;
+  min-height: 78px;
+  gap: 3px;
+  font-size: .9375rem;
+}
 #mice img { background: #fff6de; border-radius: 50%; object-fit: contain; }
 #explore-zoom { font-size: .875rem; margin-bottom: 12px; gap: 2px; }
 #options #cycle { margin-bottom: 6px; }
@@ -298,7 +303,7 @@ main > canvas, #study { -webkit-touch-callout: none; }
   stroke-dasharray: 100;
   transform: rotate(-90deg);
   transform-origin: center;
-  animation: read-ring 2.65s .35s linear backwards;
+  animation: read-ring 1.65s .35s linear backwards;
 }
 @keyframes show-book { from { opacity: 0; } }
 @keyframes read-ring { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
@@ -391,10 +396,28 @@ main > canvas, #study { -webkit-touch-callout: none; }
 }
 #study-back svg { width: 1.2em; }
 #study-return:active #study-back { background: #17584e; }
+@media (orientation: portrait) and (max-height: 720px) {
+  #study-return { gap: 1.5dvh; padding-inline: 4vw; }
+}
 @media (max-height: 540px) {
   #study-return { gap: 1.6dvh; padding-block: 4px max(4px,env(safe-area-inset-bottom)); }
   #study-fact { max-width: 54ch; font-size: clamp(16px,4.6dvh,22px); line-height: 1.18; }
   #study-title { font-size: clamp(20px,6dvh,28px); }
   #study-back { padding-block: .3em; }
   .turn-hint { padding-bottom: 3px; }
+}
+@media (orientation: landscape) {
+  #study[open] { display: grid; grid-template-columns: 50% 50%; grid-template-rows: 100%; }
+  #study-view, #study-return { min-width: 0; height: 100%; }
+  #study-view {
+    padding-right: 0;
+    padding-bottom: max(10px,env(safe-area-inset-bottom));
+  }
+  #study-return {
+    gap: clamp(10px,4dvh,32px);
+    padding: max(10px,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) 3vw;
+  }
+  #study-return::before { border-radius: 32px 0 0 32px; }
+  #study-title { font-size: clamp(22px,min(4vw,7dvh),48px); }
+  #study-fact { font-size: clamp(16px,min(2.9vw,5.4dvh),32px); line-height: 1.3; }
 }

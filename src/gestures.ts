@@ -1,13 +1,14 @@
 import type { Region } from './regions.ts'
-import { landmarks, type Encounter, type Mouse } from './world.ts'
+import { landmarks, type Encounter, type Explorer } from './world.ts'
 
-const greetings = {mouse:['hello','peek','twirl'],stripes:['kiss','mirror','glide']} as const
+const greetings = {mouse:['hello','peek','twirl'],stripes:['kiss','mirror','glide'],digger:['scoop','wheelie','spin']} as const
 const discoveries = ['point','clap','cheer'] as const
 const durations = {
   hello:1.65, peek:1.8, twirl:1.55, stretch:2.45, warm:2.05, pat:1.85, strap:1.7,
   waveBack:2, waddle:2.1, shake:2, blossom:2.45, butterfly:2.9, shield:1.65, sit:3.1,
   point:1.75, clap:1.95, cheer:1.85,
   kiss:1.95, mirror:2.35, glide:2.15, listen:2.1,
+  scoop:1.8, wheelie:1.6, spin:1.95,
 }
 type Gesture = keyof typeof durations
 type OceanView = ()=>number|undefined
@@ -23,19 +24,19 @@ export class Gestures {
   private quiet = 0
   private warmTime = 0
   private warmed = false
-  private nextGreeting = {mouse:0,stripes:0}
-  private mouse:Mouse='mouse'
+  private nextGreeting = {mouse:0,stripes:0,digger:0}
+  private explorer:Explorer='mouse'
   private sitCooldown = 0
   seaBearing = 0
 
   private get greeting() {
-    return greetings[this.mouse].some(name=>this.current===name)
+    return greetings[this.explorer].some(name=>this.current===name)
   }
 
-  select(mouse:Mouse) {
-    if (mouse===this.mouse) return
+  select(explorer:Explorer) {
+    if (explorer===this.explorer) return
     this.interrupt()
-    this.mouse=mouse
+    this.explorer=explorer
     this.rest=0
   }
 
@@ -51,10 +52,10 @@ export class Gestures {
 
   hello() {
     if (this.greeting) return
-    const variant=this.nextGreeting[this.mouse]
-    const sequence=greetings[this.mouse]
+    const variant=this.nextGreeting[this.explorer]
+    const sequence=greetings[this.explorer]
     this.start(sequence[variant])
-    this.nextGreeting[this.mouse]=(variant+1)%sequence.length
+    this.nextGreeting[this.explorer]=(variant+1)%sequence.length
     return variant
   }
 
@@ -103,7 +104,7 @@ export class Gestures {
       this.interrupt()
       this.quiet=elapsed
     } else this.quiet += dt
-    if (moving) return
+    if (moving || this.explorer==='digger') return
     // Show a local discovery before the generic backpack adjustment.
     if (!depth && !cold && this.quiet>=3 && before<3.2 && this.rest>=3.2) {
       const age=this.rest-3.2
@@ -119,7 +120,7 @@ export class Gestures {
       this.warmed=true
     } else if (this.quiet>=4 && before<5 && this.rest>=5 && this.rest<5+durations.strap) {
       if (depth>.76) this.start('pat',this.rest-5)
-      else if (!depth && !cold) this.start(this.mouse==='stripes' ? 'listen' : 'strap',this.rest-5)
+      else if (!depth && !cold) this.start(this.explorer==='stripes' ? 'listen' : 'strap',this.rest-5)
     } else if (this.quiet>=3.2 && !depth && before<17 && this.rest>=17 && this.rest<17+durations.stretch) {
       this.start('stretch',this.rest-17)
     }

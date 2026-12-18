@@ -1,10 +1,11 @@
 import { regionAt, type Region } from './regions.ts'
 import { fieldRecordings, habitat } from './field-recordings.ts'
 import { encounter, instruments, scale, type Channel } from './voices.ts'
-import { earth } from './world.ts'
+import { earth, type Explorer } from './world.ts'
 import { onLanguageChange, t } from './language.ts'
 
 type State = {
+  explorer: Explorer,
   lat: number, lon: number, depth: number, elevation: number, soft: boolean,
   river: number, swim: number, night: number, time: number, distance: number, wide: boolean
 }
@@ -37,12 +38,15 @@ function birds({ note }: Channel, region: Region) {
   if (Math.random() < .5) note(.71, hz*.91, .008, .24, 'flute', .053, hz*1.24, hz*1.31)
 }
 
-function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, lat, lon }: State, left:boolean, crunch: () => void) {
+function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, lat, lon, explorer }: State, left:boolean, crunch: () => void) {
   const pitch = .88 + Math.random()*.24
   const level = (left ? .81 : .72) + Math.random()*.15
   if (depth > .025) {
     air(0, (860-350*swim)*pitch, .031*level, .16+.1*swim, .022+.036*swim, 220+120*swim)
     if (Math.random() < .14) bubbles(.07, 1, .004)
+  } else if (explorer==='digger') {
+    air(0,410*pitch,.046*level,.33,.06,160)
+    note(0,175*pitch,.012*level,.13,'wood',.015,125)
   } else if (lat < -60 || lat > 67 || (lat > 59 && lon < -12 && lon > -74) || elevation > .4) {
     if (!depth) crunch()
     air(0, 690*pitch, .082*level, .26, .04, 250)
@@ -127,7 +131,7 @@ function scene(context: AudioContext) {
     }
     if (wide) return
     // Sound one full paddle cycle, not every paw. Leave air between strokes.
-    stride += state.distance/(state.depth>.025 ? .36+.3*state.swim : .18)
+    stride += state.distance/(state.depth>.025 ? .36+.3*state.swim : state.explorer==='digger' ? .34 : .18)
     if (stride >= 1) {
       stride %= 1
       const foot = feet[heel++ % feet.length]

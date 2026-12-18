@@ -13,6 +13,8 @@ import { santaReaction } from '../src/discoveries.ts'
 import { frameCamera, skyHeight } from '../src/camera.ts'
 import { zooms } from '../src/settings.ts'
 import { populate } from '../src/props.ts'
+import { bindDigger } from '../src/digger.ts'
+import { Gestures } from '../src/gestures.ts'
 
 test('Explore keeps the mouse centered below the horizon without enlarging her, including after Globe',()=>{
   const base=earth.radius+.07
@@ -44,6 +46,32 @@ async function loadModel(asset) {
   const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
   return scene
 }
+
+test('Digger rolls on land, widens its wheels to float and lifts the empty scoop',async()=>{
+  const model=await loadModel('digger')
+  const {drive,wheels,scoop}=bindDigger(model,{sample:()=>({elevation:0})})
+  const gestures=new Gestures()
+  gestures.select('digger')
+  const tick=(depth,distance=0)=>drive(new Quaternion(),0,distance,1,0,false,{elevation:0,depth},gestures,0)
+  const bounds=()=>new Box3().setFromObject(model,true)
+  tick(0)
+  const land=bounds()
+  assert.ok(Math.abs(land.max.y-.5)<1e-5 && Math.abs(land.min.y)<1e-5)
+  tick(.15,.12)
+  const shallows=bounds()
+  tick(1)
+  const sea=bounds()
+  assert.ok(land.max.x<shallows.max.x && shallows.max.x<sea.max.x)
+  assert.ok(sea.min.y<0 && sea.max.y>.4 && new Box3().setFromObject(scoop,true).min.y>0)
+  for (const {hub} of wheels) assert.ok(hub.rotation.x>0 && hub.rotation.x<=1)
+  tick(0)
+  assert.ok(Math.abs(bounds().max.x-land.max.x)<.001)
+  const low=scoop.getWorldPosition(new Vector3()).y
+  gestures.hello()
+  gestures.update(.8,true,false,false,0)
+  tick(0)
+  assert.ok(scoop.getWorldPosition(new Vector3()).y>low+.2)
+})
 
 test('distant models share a 30% limit, stay grounded and regain full size nearby and in Globe',async()=>{
   const world=new Group()

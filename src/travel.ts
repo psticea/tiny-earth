@@ -1,7 +1,7 @@
 // Wander toward a silhouette, tap to bring it to life, then follow the coast or
 // cross the horizon. Recognizing coastlines helps with navigation; no end state.
 import { MathUtils, Matrix4, Quaternion, Vector2, Vector3 } from 'three'
-import { homes, earth, encounters, footprints, type Encounter } from './world.ts'
+import { homes, earth, encounters, footprints, type Encounter, type Explorer } from './world.ts'
 
 export function normal(lat: number, lon: number) {
   return new Vector3().setFromSphericalCoords(1, MathUtils.degToRad(90 - lat), MathUtils.degToRad(lon))
@@ -194,12 +194,13 @@ export class Journey {
     this.move.set(0,0)
     this.path=route(pose,destination)
   }
-  step(pose: Quaternion, dt: number, sample: (n:Vector3)=>{swim:number}) {
+  step(pose: Quaternion, dt: number, sample: (n:Vector3)=>{swim:number}, explorer:Explorer='mouse') {
     this.bump=undefined
+    const speed=explorer==='digger' ? earth.diggerMultiplier : 1
     let total=0
     while (this.moving && dt>1e-9) {
       const blend=sample(from.copy(up).applyQuaternion(pose)).swim
-      const factor=MathUtils.lerp(1,earth.swimMultiplier,blend)
+      const factor=speed*MathUtils.lerp(1,earth.swimMultiplier,blend)
       // Sample again at short intervals so a long frame cannot skip a shore.
       let slice=Math.min(dt,1/60)
       const target=this.path[this.path.length-1]

@@ -44,6 +44,23 @@ const tower = normal(earth.tower.lat,earth.tower.lon)
 const location = pose => new Vector3(0,1,0).applyQuaternion(pose)
 const clearance = pose => location(pose).angleTo(tower) * earth.radius
 
+test('Digger travels 15% faster at any depth and can finish a mouse route without overshooting',()=>{
+  for (const swim of [0,.5,1]) {
+    const sample=()=>({swim})
+    const expected=.84*(1+.3*swim)
+    const path=new Journey()
+    const pose=frame(0,-145,0)
+    path.steer(1,1)
+    assert.ok(Math.abs(path.step(pose,1,sample,'digger')-1.15*expected)<1e-8)
+    const goal=normal(8,-145)
+    path.walkTo(pose,goal)
+    assert.ok(Math.abs(path.step(pose,.1,sample,'stripes')-.1*expected)<1e-8)
+    assert.ok(Math.abs(path.step(pose,.1,sample,'digger')-.115*expected)<1e-8)
+    path.step(pose,3,sample,'digger')
+    assert.ok(!path.moving && location(pose).distanceTo(goal)<.0005)
+  }
+})
+
 test('tap travel detours around Paris, stops on arrival, and supports replacing or cancelling a route', () => {
   const path = new Journey()
   const land = () => ({swim:0})

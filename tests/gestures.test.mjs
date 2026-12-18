@@ -6,11 +6,12 @@ import { oceanBearing } from '../src/mouse.ts'
 import { encounters } from '../src/world.ts'
 import { facts } from '../src/facts.ts'
 
-test('every encounter has a name and a short fact in both game languages',()=>{
+test('every encounter has a name and a 20–30 word fact in both game languages',()=>{
   for (const {name} of encounters) for (const language of ['en','ro']) {
     const [title,description]=facts[name][language]
     assert.ok(title.trim() && description.trim(),`${name}: missing ${language} text`)
-    assert.ok(description.trim().split(/\s+/).length<=20,`${name}: ${language} exceeds 20 words`)
+    const words=description.trim().split(/\s+/).length
+    assert.ok(words>=20 && words<=30,`${name}: ${language} has ${words} words, expected 20–30`)
   }
 })
 
@@ -68,6 +69,29 @@ test('each completed tap gets a different greeting, even while travelling',()=>{
     assert.equal(gestures.hello(),undefined)
     gestures.update(2,true,true,false,1)
     assert.equal(gestures.current,undefined)
+  }
+})
+
+test('Digger greets in motion and answers discoveries without inheriting mouse idle poses',()=>{
+  const gestures=new Gestures()
+  gestures.select('digger')
+  for (const [cold,depth,region] of [[true,0,'arctic'],[false,1,'ocean'],[false,0,'meadows']]) {
+    gestures.update(1,true,true,cold,depth,region)
+    for (let i=0;i<20;i++) {
+      gestures.update(1,true,false,cold,depth,region)
+      assert.equal(gestures.current,undefined)
+    }
+  }
+  for (const name of ['scoop','wheelie','spin']) {
+    gestures.hello()
+    gestures.update(.5,true,true,false,1)
+    assert.equal(gestures.current,name)
+    assert.equal(gestures.hello(),undefined)
+    gestures.respond('peles',1)
+    assert.equal(gestures.current,'clap')
+    gestures.select('mouse')
+    assert.equal(gestures.current,undefined)
+    gestures.select('digger')
   }
 })
 

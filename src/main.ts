@@ -148,12 +148,12 @@ async function startGame() {
       return
     }
   }
-  const [ground, mouse, tower, oak, names, castle, arena, stripes] = await Promise.all([
+  const [ground, mouse, tower, oak, names, castle, arena, stripes, digger] = await Promise.all([
     surface(close.strength,close.pullback),load('mouse'),load('tower'),load('oak'),geography(canvas,camera,pin),
-    load('peles'),load('colosseum'),load('stripes'),
+    load('peles'),load('colosseum'),load('stripes'),load('digger'),
   ])
   const player=new T.Group()
-  const animate=rig(player,{mouse,stripes},world,ground)
+  const animate=rig(player,{mouse,stripes,digger},world,ground)
   const audio=sound(mute)
   const options=settings(animate.select)
   exploreZoom=options.exploreZoom()
@@ -286,7 +286,7 @@ async function startGame() {
     if (site==='mouse') {
       const greeting=animate.hello()
       if (greeting!==undefined) {
-        audio.react(options.mouse(),greeting)
+        audio.react(options.explorer(),greeting)
         reactionAge=0
       }
       return
@@ -345,7 +345,7 @@ async function startGame() {
     const following=canMove()
     if (following) turnBehind(dt)
     else remainingTurn=0
-    const distance = following ? journey.step(pose,dt,ground.sample) : 0
+    const distance = following ? journey.step(pose,dt,ground.sample,options.explorer()) : 0
     position.copy(up).applyQuaternion(pose)
     reactionAge+=dt
     const wind=reduced.matches?0:Math.sin(time*.73+position.x*5)*.55+.38
@@ -381,7 +381,7 @@ async function startGame() {
     ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
     names(world.quaternion,t,magnification,!host.inert && options.globe.names(),options.explore.names(),lat,lon)
-    const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,
+    const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,explorer:options.explorer(),
       active:reactionAge<2.2,gesturing:!!animate.gestures.current,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
     const moment=weather(state)
@@ -400,7 +400,7 @@ async function startGame() {
       }
       canvas.dataset.frame = JSON.stringify({
         pose: pose.toArray(), world: world.quaternion.toArray(),
-        facing: player.getWorldDirection(point).toArray(), mouse:options.mouse(), gesture:animate.gestures.current ?? null,
+        facing: player.getWorldDirection(point).toArray(), mouse:options.explorer(), gesture:animate.gestures.current ?? null,
         zoom, magnification, lens:camera.zoom, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
         elevation:here.elevation, targets,region,night,moment,lowPower,
       })
@@ -460,7 +460,7 @@ async function startGame() {
             : species==='bear'||species==='lemur'||species==='beaver' ? forestReaction(species,model)
             : species==='manta'||species==='whale' ? oceanReaction(species,model)
             : species==='elephant'||species==='panda'||species==='penguin'||species==='dolphin'||species==='kangaroo'
-            ? animalReaction(species,model,player) : wildlifeReaction(species,model)
+            ? animalReaction(species,model,animate.sprayTarget) : wildlifeReaction(species,model)
           close.apply(species,model)
           props.addEncounter(site,model,react)
         } else if (site.name!=='tower') {

@@ -15,10 +15,14 @@ const { sample, positions } = terrain(data,info.width,info.height)
 test('offline place names follow land, oceans and the longitude seam', async ()=>{
   const places=JSON.parse(await readFile('public/places.json','utf8'))
   const countries=new Set(places.labels.map(([name])=>name))
-  for (const name of ['Romania','Ghana','Uganda','United Kingdom','South Sudan','New Zealand']) {
+  for (const name of ['Romania','Ghana','Uganda','United Kingdom','South Sudan','New Zealand',
+      'Laos','Croatia','Togo','Sri Lanka']) {
     assert.ok(countries.has(name),`Missing ${name}`)
   }
-  assert.ok(!countries.has('Laos'))
+  for (const name of ['Costa Rica','Bosnia and Herzegovina','Slovakia','Dominican Republic','Estonia']) {
+    assert.ok(!countries.has(name),`${name} is below 55,000 km²`)
+  }
+  assert.equal(placeAt(places,43.86,18.41),'Bosnia and Herzegovina')
   for (const [name,lat,lon] of places.labels) assert.equal(placeAt(places,lat,lon),name)
   for (const [lat,lon,name] of [[48.86,2.29,'France'],[35,105,'China'],[-15,-54,'Brazil'],
       [-25,125,'Australia'],[39,-98,'United States'],[25,3,'Algeria'],[-90,0,'Antarctica'],

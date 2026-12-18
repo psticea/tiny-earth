@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { Quaternion, Vector3 } from 'three'
-import { capture } from './capture.mjs'
+import { capture, finishOpening } from './capture.mjs'
 
 test.use({isMobile:false,hasTouch:false,viewport:{width:1280,height:800}})
 
@@ -20,6 +20,37 @@ test('encounter audio favors its side of the view but stays audible in both chan
   })
   expect(levels[0]).toBeGreaterThan(levels[1]*1.25)
   expect(levels[1]).toBeGreaterThan(.001)
+})
+
+test('Digger floats across the ocean under keyboard control and Space looks ahead',async ({page})=>{
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=ocean')
+  await finishOpening(page)
+  const tick=ms=>page.clock.fastForward(ms)
+  const frame=async()=>JSON.parse(await page.locator('canvas[data-frame]').getAttribute('data-frame'))
+  await page.locator('#settings').click()
+  await page.getByRole('button',{name:'Digger'}).click()
+  await page.locator('#zoom-detail').click()
+  await page.locator('#settings').click()
+  await tick(1000)
+  const start=await frame()
+  expect(start).toMatchObject({mouse:'digger',swim:1})
+  await page.keyboard.down('ArrowRight')
+  await tick(500)
+  await page.keyboard.up('ArrowRight')
+  await tick(500)
+  const side=await frame()
+  const delta=new Quaternion().fromArray(start.pose).angleTo(new Quaternion().fromArray(side.pose))
+  expect(delta*10).toBeCloseTo(.5*1.092*1.15,4)
+  await capture(page,'digger-water')
+  await page.mouse.click(740,570)
+  await tick(500)
+  expect(await frame()).toMatchObject({gesture:'scoop',moving:false})
+  await tick(1500)
+  await page.keyboard.press('Space')
+  await tick(1000)
+  expect((await frame()).facing[2]).toBeCloseTo(-1,4)
 })
 
 test('Space swings behind the mouse once and preserves her position and world heading',{tag:'@smoke'},async ({page})=>{
@@ -195,10 +226,13 @@ test('PC arrows steer relative to the screen, release, and stop in overview', as
   const rect = await canvas.boundingBox()
   const x = rect.x+rect.width/2, y = rect.y+rect.height*.5
   await page.mouse.move(x,y)
-  await page.mouse.wheel(0,-350)
+  await page.mouse.wheel(0,-800)
   await tick(150)
-  expect((await frame()).magnification).toBeGreaterThan(1)
-  await page.mouse.wheel(0,500)
+  expect((await frame()).magnification).toBe(3.5)
+  const morocco=page.locator('#map .country:visible').filter({hasText:'Morocco'})
+  await expect(morocco).toBeVisible()
+  expect(await morocco.evaluate(el=>Number(getComputedStyle(el).opacity))).toBeGreaterThan(.85)
+  await page.mouse.wheel(0,800)
   await tick(150)
   expect((await frame()).magnification).toBe(1)
   for (let i=0;i<2;i++) {

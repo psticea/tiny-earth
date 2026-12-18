@@ -1,9 +1,9 @@
-import type { Mouse } from './world.ts'
+import type { Explorer } from './world.ts'
 import { onLanguageChange, t } from './language.ts'
 
 export const zooms={wide:.76,normal:1,close:1.4,detail:1.8}
 
-export function settings(selectMouse:(mouse:Mouse)=>void) {
+export function settings(selectExplorer:(explorer:Explorer)=>void) {
   const button = document.querySelector<HTMLButtonElement>('#settings')!
   const panel = document.querySelector<HTMLElement>('#options')!
   const label=()=>button.setAttribute('aria-label',t(panel.hidden ? 'settings' : 'closeSettings'))
@@ -32,20 +32,20 @@ export function settings(selectMouse:(mouse:Mouse)=>void) {
     if (target instanceof HTMLCanvasElement) event.stopPropagation()
   }, true)
 
-  const mouseKey='tiny-earth:mouse'
-  const mice=panel.querySelectorAll<HTMLButtonElement>('#mice button')
-  let mouse:Mouse='mouse'
+  const explorerKey='tiny-earth:mouse'
+  const explorers=panel.querySelectorAll<HTMLButtonElement>('#mice button')
+  let explorer:Explorer='mouse'
   function choose(value:string | null) {
-    mouse=value==='stripes' ? 'stripes' : 'mouse'
-    for (const choice of mice) choice.setAttribute('aria-pressed',String(choice.value===mouse))
-    selectMouse(mouse)
+    explorer=value==='stripes' || value==='digger' ? value : 'mouse'
+    for (const choice of explorers) choice.setAttribute('aria-pressed',String(choice.value===explorer))
+    selectExplorer(explorer)
   }
   let saved:string|null=null
-  try { saved=localStorage.getItem(mouseKey) } catch { /* Private browsing. */ }
+  try { saved=localStorage.getItem(explorerKey) } catch { /* Private browsing. */ }
   choose(saved)
-  for (const choice of mice) choice.addEventListener('click',()=>{
+  for (const choice of explorers) choice.addEventListener('click',()=>{
     choose(choice.value)
-    try { localStorage.setItem(mouseKey,mouse) } catch { /* Keep the session choice. */ }
+    try { localStorage.setItem(explorerKey,explorer) } catch { /* Keep the session choice. */ }
   })
 
   const zoomKey='tiny-earth:explore-zoom'
@@ -79,7 +79,7 @@ export function settings(selectMouse:(mouse:Mouse)=>void) {
     return () => enabled
   }
   return {
-    mouse:()=>mouse,
+    explorer:()=>explorer,
     exploreZoom: () => zooms[level],
     stepZoom(direction: -1 | 1) {
       const index=levels.findIndex(choice=>choice.value===level)

@@ -13,14 +13,14 @@ visible on some devices. Let the first online visit finish loading before
 playing offline.
 
 Tiny Earth fills the browser window on desktop and mobile. A wider window
-shows more of the world to either side of the mouse. Steer with either
+shows more of the world to either side of your explorer. Steer with either
 translucent corner joystick on touchscreens or the **arrow keys** on PC.
-Tap the ground or water to walk or swim there.
+Tap the ground or water to travel there.
 The coral dot marks your destination until you arrive or take over. The
 view stays steady until you stop and swipe to turn. On touchscreens, drag
-across the ground ahead for fine control or near the mouse for a wider turn.
+across the ground ahead for fine control or near your explorer for a wider turn.
 On desktop, press
-**Space** to swing the camera behind the mouse and see the path ahead.
+**Space** to swing the camera behind your explorer and see the path ahead.
 This works while moving or stopped and does not turn on automatic follow.
 The loading image stays still until the live globe is ready. The camera then
 uses the same move as returning from Globe to Explore, landing in northwestern
@@ -28,7 +28,7 @@ Greece near Ioannina, looking north. Tap Peleș
 Castle ahead on the right or walk up to it to light its windows.
 Look for its square clock tower, dark timber balconies and octagonal turret.
 Use the globe button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
-to rotate Earth without moving the mouse character. Pinch or scroll to zoom.
+to rotate Earth without moving your explorer. Pinch or scroll to zoom.
 Tap or click a destination
 to jump there, or use the button again to return without moving. The mouse wades through
 lakes and the continental shelf, and swims 30% faster in the deep ocean.
@@ -37,8 +37,13 @@ wildflower patches on the grass and wind ripples in the sand.
 At Niagara and Victoria Falls the river runs over the lip, through spray
 and into a shallow channel. Walk through the outflow to see the ripples.
 
-Choose **Bow** or **Stripes** in **Settings**. Both mice are the same height.
+Choose **Bow**, **Stripes** or **Digger** in **Settings**.
 Switching preserves the journey, and the game remembers your choice offline.
+Digger is a wooden toy excavator half the height of either mouse. It travels
+15% faster with the same controls. Watch the wheels swell into striped floats
+as you drive into water. Tap Digger to wave the empty scoop, pop a wheelie
+or spin around.
+
 Tap Bow for a wave, peekaboo and a happy twirl. Stripes blows a heart kiss,
 checks her whiskers in a gold mirror and banks like an airplane. Each remembers
 her own next greeting, even when you switch. If you
@@ -52,9 +57,10 @@ her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
 
 **Take a closer look:** In Explore, press and hold an animal or landmark
-for three seconds, until the little book ring fills. Drag the model in the
-top half to turn it all the way around or tilt it up and down. Read the fact
-in English or Romanian, then tap anywhere in the lower half to return to
+for two seconds, until the little book ring fills. Drag the model to turn it
+all the way around or tilt it up and down. Each model has a 20–30 word
+description in English and Romanian. It appears below the model in portrait
+and to its right in landscape. Tap anywhere on the text panel to return to
 the same spot. On desktop, use a mouse or the arrow keys to turn the model
 and Escape to return. Short taps still play reactions. This also works offline.
 
@@ -134,7 +140,7 @@ Look for the lights on the Eiffel Tower, the Colosseum arches and Liberty's torc
 
 Under **Explore zoom**, choose **Wide** to see more of the journey,
 **Normal** for the default view, **Close** to see small details or **Detail**
-for the closest view. The mouse stays centered horizontally, about 60% down
+for the closest view. Your explorer stays centered horizontally, about 60% down
 the screen, leaving more of the path ahead in view. On level ground the sky
 takes up roughly 30%, 25%, 20% and 15% of the screen height, respectively.
 Animals, buildings, landmarks and plants gradually appear up to 30% smaller
@@ -147,9 +153,9 @@ Settings without stopping travel. Globe zoom stays continuous and independent.
 
 Set **Borders** and **Names** separately for **Globe** (both on by default)
 and **Explore** (both off). Zoom in on the globe to see large countries,
-then zoom closer for every country at least as large as Romania. In crowded
-areas, rotate a country to the center to see its name. In Explore, the name
-at the top follows the mouse.
+then zoom closer for countries of at least 55,000 km². In crowded areas,
+rotate a country to the center to see its name. In Explore, the name
+at the top follows your explorer.
 Tap Settings again, tap outside, or press Escape to close. Choices are
 saved on this device when browser storage is available.
 
@@ -158,7 +164,9 @@ saved on this device when browser storage is available.
 Keep each mouse's linen weave and stitched smile in focus against quieter,
 rounded shapes. Bow wears a peach floral headscarf, coral gingham and a
 topstitched denim pinafore. Gold straps hold a rolled rose quilt on her back.
-Stripes has folded ears, a striped knit top, floral skirt and sage satchel. Warm light from
+Stripes has folded ears, a striped knit top, floral skirt and sage satchel.
+Digger has an orange cab, a cream gear on its red roof and a wooden scoop with five blunt teeth.
+Warm light from
 the upper left, sea-glass shallows, pear meadows, pine shadows, lavender
 rock and ivory snow. Avoid angular facets and outlines on the models.
 Optional map lettering and fine borders should stay quieter than the scenery.
@@ -187,9 +195,9 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm test` runs the fast simulation, asset and audio tests.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
-- `npm run test:mobile` is the default browser regression: 42 representative
+- `npm run test:mobile` is the default browser regression: 44 representative
   cases covering touch, desktop, settings, three phone widths and 18 encounters.
-- `npm run test:full` runs all 78 browser cases, including the `@extended`
+- `npm run test:full` runs all 80 browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
   passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.
@@ -206,8 +214,9 @@ the extra space for Android masks. The opening globe is a separate game capture.
 `npm run models` rebuilds the individual GLBs in `public/`. The production
 build losslessly compresses each one to `.glb.zlib` in `dist/` before creating
 the offline cache. Use `npm run homes` for the
-eight city homes alone. In development use `?check=shanghai` to start beside
-a house or `?viewer=mouse`
+eight city homes alone or `node tools/digger.mjs` for the excavator.
+In development use `?check=shanghai` to start beside
+a house or `?viewer=digger&angle=-56`
 to inspect a model and `?check=dolphin` to start beside an encounter. Replace
 the name with another model or encounter ID from `src/world.ts`.
 `npm run atlas` downloads and caches the following [public-domain Natural
@@ -232,7 +241,9 @@ come from Node's `Intl.DisplayNames` and `tools/romanian.mjs` at generation
 time. Globe labels use the
 [World Bank surface area indicator](https://data.worldbank.org/indicator/AG.SRF.TOTL.K2)
 (FAO, 2022, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)) with
-Romania as the inclusive cutoff. Western Sahara is included separately.
+an inclusive cutoff of 55,000 km². Western Sahara is included separately.
+For the Dominican Republic, the map uses the [UN surface area](https://data.un.org/legacy/en/iso/do.html)
+of 48,671 km² instead of the outlying 2022 value.
 Labels and borders are
 illustrative; small islands, disputed areas and shorelines are simplified.
 

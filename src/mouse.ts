@@ -1,10 +1,11 @@
 import * as T from 'three'
-import { earth, type Encounter, type Mouse } from './world.ts'
+import { earth, type Encounter, type Explorer, type Mouse } from './world.ts'
 import type { Surface } from './surface.ts'
 import type { Region } from './regions.ts'
 import { Gestures } from './gestures.ts'
 import { kissCue, pawCue } from './mouse-cues.ts'
 import { dressMouse } from './fabric.ts'
+import { bindDigger } from './digger.ts'
 
 const { lerp, damp, smoothstep } = T.MathUtils
 const up = new T.Vector3(0,1,0)
@@ -106,11 +107,15 @@ function bind(model:T.Group,name:Mouse) {
   }
 }
 
-export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, ground:Surface) {
-  const outfits={mouse:bind(mice.mouse,'mouse'),stripes:bind(mice.stripes,'stripes')}
-  let active=outfits.mouse
-  const cue=pawCue(model)
-  const kissHeart=kissCue(model)
+export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.Group, ground:Surface) {
+  const outfits={mouse:bind(explorers.mouse,'mouse'),stripes:bind(explorers.stripes,'stripes'),
+    digger:bindDigger(explorers.digger,ground)}
+  let active:typeof outfits[Explorer]=outfits.mouse
+  const accents=new T.Group()
+  const sprayTarget=new T.Group()
+  model.add(accents,sprayTarget)
+  const cue=pawCue(accents)
+  const kissHeart=kissCue(accents)
   const marks = tracks(world)
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = Math.PI, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
@@ -124,16 +129,21 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
   let waveSide=1, patRings=0
   const tapPoint=new T.Vector3()
   function hit(camera:T.Camera,canvas:HTMLCanvasElement,x:number,y:number) {
-    const {head,body,pack,limbs}=active
     const rect=canvas.getBoundingClientRect()
-    function near(joint:T.Object3D, lift:number, radius:number, xOffset=0) {
-      tapPoint.set(xOffset,lift,0).applyMatrix4(joint.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
+    function near(joint:T.Object3D, lift:number, radius:number, xOffset=0, zOffset=0) {
+      tapPoint.set(xOffset,lift,zOffset).applyMatrix4(joint.matrixWorld).applyMatrix4(camera.matrixWorldInverse)
       const pixels=rect.height*camera.projectionMatrix.elements[5]/(-2*tapPoint.z)
       tapPoint.applyMatrix4(camera.projectionMatrix)
       const dx=x-rect.left-(1+tapPoint.x)*rect.width/2
       const dy=y-rect.top-(1-tapPoint.y)*rect.height/2
       return Math.hypot(dx,dy)<=Math.max(22,pixels*radius)
     }
+    if ('wheels' in active) {
+      const {body,wheels,scoop}=active
+      return near(body,.39,.18,0,-.052) || near(body,.22,.17,0,-.18) ||
+        wheels.some(({hub})=>near(hub,0,.14)) || [-.105,.105].some(x=>near(scoop,0,.115,x,.087))
+    }
+    const {head,body,pack,limbs}=active
     return near(head,.1,.20) || near(body,.28,.18) || near(body,.12,.19) ||
       near(pack,0,.15) || limbs.some(({ear,side})=>near(ear,.02,.085,side*.07) ||
         (active===outfits.mouse && near(pack,0,.098,side*.114)))
@@ -150,14 +160,20 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
   powder.frustumCulled=false
   const flake = new T.Matrix4()
   powder.raycast=()=>{}
-  // Share the journey, gait and tracks. Only the skeleton and its outfit change.
-  function select(name:Mouse) {
+  function select(name:Explorer) {
     if (active===outfits[name] && active.model.parent===model) return
     model.remove(active.model)
     active=outfits[name]
     model.add(active.model)
-    active.head.add(mist,yawn)
-    active.body.add(powder)
+    accents.visible=name!=='digger'
+    sprayTarget.position.y=name==='digger' ? earth.diggerHeight*.88 : .72
+    if ('wheels' in active) {
+      swam=false
+      shake=snow=0
+    } else {
+      active.head.add(mist,yawn)
+      active.body.add(powder)
+    }
     gestures.select(name)
     gazeTime=0
     patRings=0
@@ -175,10 +191,36 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
   }
   function animate(pose: T.Quaternion, move: T.Vector2, distance: number, dt: number, time: number,
     wind:number,reduced:boolean,following:boolean,region:Region,here:ReturnType<Surface['sample']>) {
-    const {body,head,pack,knot,tail,tailBase,limbs,mirror}=active
-    const striped=active===outfits.stripes
     normal.copy(up).applyQuaternion(pose)
     const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
+    // Holding the stick against an animal is contact, not a new step away.
+    gestures.update(dt,following,!!distance || (!!move.lengthSq() && !gestures.answering),cold,here.depth,region,wind,
+      ()=>oceanBearing(ground,pose,yaw))
+    gazeTime=following ? Math.max(0,gazeTime-dt) : 0
+    const look=smoothstep(gazeTime,0,.45)*smoothstep(1.5-gazeTime,0,.15)
+    if (move.lengthSq()) target = Math.atan2(move.x,-move.y)
+    const turn = Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))
+    const previousYaw=yaw
+    yaw += turn * (1 - Math.exp(-dt*15))
+    floating = damp(floating,here.swim,19,dt)
+    const y = earth.radius + here.elevation
+    if (here.depth > .025) wet = 1
+    else wet = Math.max(0,wet-distance)
+    marks.update(dt)
+    wake -= dt
+    const patAge=gestures.progress('pat'), pat=pulse(patAge)
+    if (here.depth > .025 && wake <= 0 && !pat && (distance || here.swim>.5)) {
+      marks.leave(pose,foot.set(0,y+.008,0),yaw,true,false)
+      wake = distance ? lerp(.33,.17,floating) : .8
+    }
+    if ('wheels' in active) {
+      model.position.y=y
+      model.rotation.y=yaw
+      active.drive(pose,yaw,distance,dt,time,reduced,here,gestures,gaze*look)
+      return here
+    }
+    const {body,head,pack,knot,tail,tailBase,limbs,mirror}=active
+    const striped=active===outfits.stripes
     snow=damp(snow,cold?1:0,cold?.46:1.1,dt)
     powder.visible=snow>.04
     powder.count=powder.visible ? powder.instanceMatrix.count : 0
@@ -193,10 +235,6 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
       }
       powder.instanceMatrix.needsUpdate=true
     }
-    // Holding the stick against an animal is contact, not a new step away.
-    gestures.update(dt,following,!!distance || (!!move.lengthSq() && !gestures.answering),cold,here.depth,region,wind,
-      ()=>oceanBearing(ground,pose,yaw))
-    gazeTime=following ? Math.max(0,gazeTime-dt) : 0
     if (here.swim>.65) swam=true
     if (swam && here.depth<.015) {swam=false; shake=.68}
     shake=Math.max(0,shake-dt)
@@ -211,7 +249,6 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
     const hop=reduced ? 0 : Math.sin(Math.PI*spin)**2
     const stretchAge=gestures.progress('stretch'), stretch=pulse(stretchAge)
     const warmAge=gestures.progress('warm'), warm=pulse(warmAge)
-    const patAge=gestures.progress('pat'), pat=pulse(patAge)
     const amplitude=reduced ? .3 : 1
     const kissAge=gestures.progress('kiss'), kiss=pulse(kissAge)
     const press=kiss*(1-smoothstep(kissAge,.32,.52))
@@ -235,24 +272,18 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
     const sit=pulse(gestures.progress('sit'))
     const seaTurn=sit*gestures.seaBearing
     // In profile use the near shoulder so the raised paw clears her ears.
-    const profile=Math.abs(Math.sin(yaw)), nearSide=Math.sin(yaw)>0 ? -1 : 1
-    const back=Math.cos(yaw)<0
+    const profile=Math.abs(Math.sin(previousYaw)), nearSide=Math.sin(previousYaw)>0 ? -1 : 1
+    const back=Math.cos(previousYaw)<0
     const pawSide=back ? nearSide : -nearSide
-    const windSide=profile>.5 ? nearSide : Math.cos(yaw)*wind>0 ? -1 : 1
+    const windSide=profile>.5 ? nearSide : Math.cos(previousYaw)*wind>0 ? -1 : 1
     const replySide=profile>.5 ? nearSide : gaze>0 ? 1 : -1
-    const look=T.MathUtils.smoothstep(gazeTime,0,.45)*T.MathUtils.smoothstep(1.5-gazeTime,0,.15)
     const mode = here.swim > .5 ? 'swim' : distance ? 'walk' : 'idle'
-    if (move.lengthSq()) target = Math.atan2(move.x,-move.y)
-    const turn = Math.atan2(Math.sin(target-yaw),Math.cos(target-yaw))
-    yaw += turn * (1 - Math.exp(-dt*15))
     stride = damp(stride,distance ? 1 : 0,16,dt)
-    floating = damp(floating,here.swim,19,dt)
     const previous = step
     step += distance * 2 * Math.PI / .36
     const walk = stride*(1-floating)
     const bob = Math.sin(time*(striped ? 3.6 : 3))
     const bounce = Math.abs(Math.cos(step))*walk
-    const y = earth.radius + here.elevation
     const wading = Math.min(.39,here.depth*.82)
     model.position.y = y - lerp(wading,.47 - .025*bob,floating) +
       (.125*hop+.035*reveal*amplitude+(reduced ? 0 : .085*cheer))*(1-.8*floating)
@@ -310,14 +341,6 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
       link.rotation.x = i===0 ? -.59+floating*.7+.42*sit : lerp(striped ? .088 : -.14,.088,floating)-.06*sit
       link.rotation.y = .095*Math.sin(step-i*.75)*stride + .06*Math.cos(time*2-i*.4) - .075*turn + waveSide*.24*hop
     })
-    if (here.depth > .025) wet = 1
-    else wet = Math.max(0,wet-distance)
-    marks.update(dt)
-    wake -= dt
-    if (here.depth > .025 && wake <= 0 && !pat && (distance || mode === 'swim')) {
-      marks.leave(pose,foot.set(0,y+.008,0),yaw,true,false)
-      wake = distance ? lerp(.33,.17,floating) : .8
-    }
     if (!patAge) patRings=0
     for (const { side, arm, leg, ear } of limbs) {
       const swing = Math.sin(step)*side
@@ -454,7 +477,7 @@ export function rig(model:T.Group, mice:Record<Mouse,T.Group>, world:T.Group, gr
     return here
   }
   return Object.assign(animate,{
-    select,reset,lookAt,hit,hello,gestures,
+    select,reset,lookAt,hit,hello,gestures,sprayTarget,
     faceForward(){gestures.interrupt(); gazeTime=0; target=Math.PI},
     heading:()=>target,
     rotateView(angle:number) {
