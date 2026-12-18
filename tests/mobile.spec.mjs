@@ -109,11 +109,15 @@ for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]
         const pinch = (type,span) => cdp.send('Input.dispatchTouchEvent',{type,
           touchPoints:span ? [-1,1].map((s,id)=>({id,x:width/2+s*span,y:height/2})) : []})
         await pinch('touchStart',40)
-        await pinch('touchMove',95)
+        // Leave room for Algeria at the left edge on the narrowest phone.
+        await pinch('touchMove',width===360 ? 90 : 95)
         await tick(100)
         expect((await frame()).magnification).toBeGreaterThan(2)
-        await expect(page.locator('#map .country:visible').filter({hasText:'Algeria'})).toBeVisible()
-        if (width===360) await expect(page.locator('#map .country:visible').filter({hasText:'Greece'})).toBeVisible()
+        const countries=page.locator('#map .country:visible')
+        await expect(countries.filter({hasText:'Algeria'})).toBeVisible()
+        if (width===360) await expect(countries.filter({hasText:'Greece'})).toBeVisible()
+        expect(await countries.evaluateAll(tags=>tags.every(tag=>
+          parseFloat(getComputedStyle(tag).fontSize)>=16 && tag.scrollWidth<=tag.clientWidth))).toBe(true)
         await expect(page.locator('#map .continent:visible').filter({hasText:'Africa'})).toHaveCount(0)
         await pinch('touchMove',35)
         await pinch('touchEnd',0)
