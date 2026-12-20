@@ -152,8 +152,8 @@ Under **Explore zoom**, choose **Wide** to see more of the journey,
 for the closest view. Your explorer stays centered horizontally, about 60% down
 the screen, leaving more of the path ahead in view. On level ground the sky
 takes up roughly 30%, 25%, 20% and 15% of the screen height, respectively.
-Animals, buildings, landmarks and plants gradually appear up to 30% smaller
-in the distance. Nearby objects and the Globe view keep their original scale.
+Animals, buildings, landmarks and plants keep their size in the world.
+As you approach, buildings stay on the same patch of ground.
 Look closely at the stitching on the mouse's clothes, animal expressions,
 individual petals and leaves, wood, stone, roofs and the shallows underwater.
 On a phone, spread two fingers to move one level closer or pinch together

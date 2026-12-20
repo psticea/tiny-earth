@@ -3,7 +3,6 @@ import { earth, encounters, homes } from './world.ts'
 import { normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { regionAt } from './regions.ts'
-import { sceneryScale } from './camera.ts'
 
 const { radius } = earth
 const up = new T.Vector3(0,1,0)
@@ -12,14 +11,27 @@ const near = Math.cos(2.5/radius), far = Math.cos(3.8/radius)
 type Patch = { n: T.Vector3, matrix: T.Matrix4, color: T.Color }
 
 export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
+  const last = new T.Vector3()
   // Use the local soil line of each patch, not the gallery's unit-height wrapper.
   function batch(name: string, wet = false) {
     const part = model.getObjectByName(name)?.children[0]
-    if (!(part instanceof T.Mesh)) throw new Error(`Missing understory patch: ${name}`)
+    if (!(part instanceof T.Mesh) || !(part.material instanceof T.Material)) throw new Error(`Missing understory patch: ${name}`)
     // Let moving shallows and foam show through the submerged stones.
     const material = wet ? new T.MeshBasicMaterial({
-      vertexColors:true, color:0x81dbdf, transparent:true, opacity:.3, depthWrite:false,
-    }) : part.material
+      vertexColors:true, color:0x81dbdf, opacity:.3, depthWrite:false,
+    }) : part.material.clone()
+    // Fade each patch at the culling boundary without moving its vertices.
+    material.transparent=true
+    material.onBeforeCompile=shader=>{
+      shader.uniforms.explorerNormal={value:last}
+      const varying='varying float patchOpacity;\n'
+      shader.vertexShader=varying+'uniform vec3 explorerNormal;\n'+shader.vertexShader.replace('#include <begin_vertex>',`
+        #include <begin_vertex>
+        patchOpacity=smoothstep(${far},${near},dot(normalize(instanceMatrix[3].xyz),explorerNormal));`)
+      shader.fragmentShader=varying+shader.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        diffuseColor.a*=patchOpacity;`)
+    }
     const mesh = new T.InstancedMesh(part.geometry,material,128)
     mesh.name = wet ? 'Submerged' : name
     mesh.frustumCulled = false
@@ -94,7 +106,6 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
     }
   }
 
-  const last = new T.Vector3()
   const matrix = new T.Matrix4()
   const breeze = new T.Vector3()
   return (position: T.Vector3, time: number, wide: boolean, reduced: boolean) => {
@@ -112,13 +123,11 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
       const {mesh,patches} = bed
       let used = 0
       for (const {n,matrix:base,color} of patches) {
-        const distance = n.dot(last)
-        if (distance<=far) continue
-        const perspective=sceneryScale(radius*Math.acos(Math.min(1,distance)))
-        matrix.copy(base).scale(scale.setScalar(perspective*T.MathUtils.smoothstep(distance,far,near)))
+        if (n.dot(last)<=far) continue
+        matrix.copy(base)
         if (bed===grass && !reduced) {
           const sway = .24+.1*Math.sin(time*2.4 - radius*(n.x*3+n.z))
-          const bend = sway*scale.x*point.setFromMatrixColumn(base,1).length()
+          const bend = sway*point.setFromMatrixColumn(base,1).length()
           matrix.elements[4] += breeze.x*bend
           matrix.elements[5] += breeze.y*bend
           matrix.elements[6] += breeze.z*bend

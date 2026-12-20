@@ -4,7 +4,6 @@ import { frame, normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { nightAt } from './daylight.ts'
 import { reprise, type Reaction } from './reprise.ts'
-import { sceneryScale } from './camera.ts'
 
 const up = new T.Vector3(0,1,0)
 const spread = new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
@@ -116,8 +115,6 @@ function towerReaction(tower: T.Group): Reaction {
 
 type Site = {
   anchor: T.Group
-  fullScale: T.Vector3
-  surfaceRadius: number
   model: T.Group
   update: Reaction
   elapsed: number
@@ -231,13 +228,11 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   function addEncounter(site: Encounter, model: T.Group, update: Reaction) {
     const anchor = new T.Group()
     place(anchor,site.lat,site.lon)
-    const surfaceRadius=anchor.position.length()
     if (site.name !== 'tower') anchor.quaternion.copy(frame(site.lat,site.lon,0))
     anchor.rotateY(T.MathUtils.degToRad(site.rotation))
-    const scale = 'height' in site ? site.height : site.rise
-    anchor.scale.setScalar(scale)
     if ('width' in site) anchor.scale.set(site.width,site.rise,site.depth)
-    if ('immersion' in site) anchor.translateY(-site.immersion*scale)
+    else anchor.scale.setScalar(site.height)
+    if ('immersion' in site) anchor.translateY(-site.immersion*site.height)
     else if (site.name==='sloth') {
       anchor.translateY(.06)
       const branch=new T.CatmullRomCurve3([
@@ -250,8 +245,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     if ('clearance' in site && site.name!=='tower') groundBase(anchor,model,ground,site)
     anchor.add(model)
     world.add(anchor)
-    sites.set(site,{ anchor, fullScale:anchor.scale.clone(), surfaceRadius, model, update,
-      elapsed: Infinity, get height() { return anchor.scale.y }, variant:-1, attention:0 })
+    sites.set(site,{ anchor, model, update, elapsed:Infinity, height:anchor.scale.y, variant:-1, attention:0 })
   }
 
   addScenery('oak',oak)
@@ -269,7 +263,6 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   const local = new T.Quaternion()
   const bent = new T.Matrix4()
   const tilt = new T.Matrix4()
-  const size = new T.Vector3()
   const volume = new T.Sphere()
   const feedback = new T.Mesh(new T.RingGeometry(.86,1,48).rotateX(-Math.PI/2),
     new T.MeshBasicMaterial({color:0xffedaa,transparent:true,depthWrite:false,side:T.DoubleSide}))
@@ -355,15 +348,13 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   function update(dt: number,time: number,camera: T.Camera,eye: T.Vector3,overview: number,
     position:T.Vector3, wind:number, reduced:boolean) {
     const wide=overview>.5
-    const scaleAt=(root:T.Vector3)=>sceneryScale(earth.radius*position.angleTo(root),overview)
     world.updateMatrix()
     player.copy(position).multiplyScalar(earth.radius)
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(world.matrix)
     frustum.setFromProjectionMatrix(projection)
     const front = point.copy(eye).normalize()
     const horizon = Math.cos(Math.acos(earth.radius / eye.length()) + .67)
-    for (const [{scale},{anchor,glass}] of houses) {
-      anchor.scale.setScalar(scale*scaleAt(anchor.position))
+    for (const {anchor,glass} of houses.values()) {
       treeBounds.center.copy(anchor.position)
       anchor.visible=anchor.position.dot(front)>earth.radius*horizon && frustum.intersectsSphere(treeBounds)
       if (anchor.visible) glass.color.lerpColors(daylight,lamplight,nightAt(ground.solar.value,anchor.position))
@@ -377,8 +368,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       for (const root of roots) {
         const origin = treeBounds.center.setFromMatrixPosition(root)
         if (front.dot(origin) < earth.radius*horizon || !frustum.intersectsSphere(treeBounds)) continue
-        // Scale around the root, not the separate origins of trunks and leaves.
-        bent.copy(root).scale(size.setScalar(scaleAt(origin))).multiply(part)
+        bent.multiplyMatrices(root,part)
         const distance=origin.distanceTo(player)
         if (!reduced && !wide && distance<3.5) {
           const angle=batch.name==='flowers' ? .86*(1-T.MathUtils.smoothstep(distance,.09,.35)) :
@@ -396,16 +386,13 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     for (const [location,site] of sites) {
       site.elapsed += dt
       const anchor = site.anchor
-      const scale=scaleAt(anchor.position)
-      anchor.scale.copy(site.fullScale).multiplyScalar(scale)
-      if ('immersion' in location) anchor.position.setLength(site.surfaceRadius-location.immersion*site.height)
       volume.center.copy(anchor.position)
       volume.radius=site.height*2
       anchor.visible = anchor.position.dot(front) > earth.radius*horizon && frustum.intersectsSphere(volume)
       if (!anchor.visible) continue
       if (responding===site && site.elapsed<.68 && !wide) {
         const progress=site.elapsed/.68
-        const extent='clearance' in location ? (location.clearance-.1)*scale : site.height*.84
+        const extent='clearance' in location ? location.clearance-.1 : site.height*.84
         feedback.visible=true
         feedback.position.copy(anchor.position).setLength(Math.max(earth.radius,anchor.position.length())+.028)
         feedback.quaternion.copy(anchor.quaternion)

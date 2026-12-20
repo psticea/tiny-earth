@@ -13,6 +13,7 @@ import { santaReaction } from '../src/discoveries.ts'
 import { frameCamera, skyHeight } from '../src/camera.ts'
 import { zooms } from '../src/settings.ts'
 import { populate } from '../src/props.ts'
+import { addUnderstory } from '../src/understory.ts'
 import { bindDigger } from '../src/digger.ts'
 import { diggerMarks } from '../src/digger-marks.ts'
 import { Gestures } from '../src/gestures.ts'
@@ -115,7 +116,7 @@ test('Digger stamps paired treads along the slope and its raised soil fades with
   assert.ok(!pile.visible)
 })
 
-test('distant models share a 30% limit, stay grounded and regain full size nearby and in Globe',async()=>{
+test('models keep their footprints and immersion on approach and through the Globe transition',async()=>{
   const world=new Group()
   new Group().add(world)
   const oak=new Mesh()
@@ -138,20 +139,45 @@ test('distant models share a 30% limit, stay grounded and regain full size nearb
   const batch=world.getObjectByName('oak')
   const matrix=new Matrix4()
   const near=(a,b)=>assert.ok(Math.abs(a-b)<1e-5,`${a} != ${b}`)
-  for(const [distance,overview,scale] of [[1,0,1],[3.475,0,.85],[6,0,.7],[8,0,.7],[8,.5,.85],[8,1,1],[1,0,1]]) {
+  for(const [distance,overview] of [[8,1],[8,.5],[8,0],[6,0],[3.475,0],[1,0]]) {
     const player=normal(lat+distance/earth.radius*180/Math.PI,lon)
     props.update(0,0,camera,camera.position,overview,player,0,true)
     const animal=props.sites.get(whale)
-    near(animal.height,whale.height*scale)
+    near(animal.anchor.scale.y,whale.height)
     near(animal.anchor.position.length()+animal.height*whale.immersion,earth.radius)
     const building=props.sites.get(castle).anchor
-    near(building.scale.x,castle.width*scale)
-    near(building.scale.y,castle.rise*scale)
-    near(house.parent.scale.x,home.scale*scale)
+    near(building.scale.x,castle.width)
+    near(building.scale.y,castle.rise)
+    near(building.scale.z,castle.depth)
+    near(house.parent.scale.x,home.scale)
+    near(house.parent.scale.z,home.scale)
     batch.getMatrixAt(0,matrix)
-    near(matrix.getMaxScaleOnAxis(),tree.height*scale)
+    near(matrix.getMaxScaleOnAxis(),tree.height)
     near(new Vector3(0,-.5,0).applyMatrix4(matrix).distanceTo(root),0)
   }
+})
+
+test('ground cover keeps its footprint as it fades into view',async()=>{
+  const world=new Group()
+  const ground={sample:()=>({depth:0,elevation:0,soft:false})}
+  const update=addUnderstory(world,ground,await loadModel('understory'))
+  const grass=world.getObjectByName('Tuft')
+  const matrix=new Matrix4()
+  const point=new Vector3()
+  const start=normal(0,0)
+  update(start,0,false,true)
+  const patches=()=>{
+    const result=[]
+    for (let i=0;i<grass.count;i++) {
+      grass.getMatrixAt(i,matrix)
+      result.push(matrix.clone())
+    }
+    return result
+  }
+  const distant=patches().find(m=>point.setFromMatrixPosition(m).angleTo(start)*earth.radius>3)
+  assert.ok(distant)
+  update(point.setFromMatrixPosition(distant).normalize(),1,false,true)
+  assert.ok(patches().some(m=>m.equals(distant)))
 })
 
 test('all exported encounters are grounded and sized relative to the standing mouse', async () => {
