@@ -136,6 +136,11 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
     for (let i = 0; i < count; i++) air(.08 + i*interval, hz, .078, .27, .06, hz*.36)
   }
   switch (name) {
+    case 'dig':
+      air(0,610,.062,.32,.048,185)
+      note(.03,184,.018,.14,'wood',.016,127)
+      air(.18,1250,.025,.21,.032,520)
+      break
     case 'digger':
       if (v===0) {
         note(0,370,.032,.24,'wood',.014,494)

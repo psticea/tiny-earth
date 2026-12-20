@@ -4,6 +4,7 @@ import { readFile, readdir, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { unzlibSync } from 'fflate'
 import { earth } from '../src/world.ts'
+import { placeAt } from '../src/geography.ts'
 import { chromium } from '@playwright/test'
 import { preview } from 'vite'
 
@@ -37,7 +38,7 @@ try {
   let requests=0
   await page.route('**/birch.glb.zlib',route=>++requests===1
     ? route.fulfill({status:503}) : route.continue())
-  await page.route('**/reindeer.glb.zlib',async route=>{
+  await page.route('**/oak.glb.zlib',async route=>{
     const image=await page.locator('#opening img').boundingBox()
     assert.ok(image && Math.abs(image.y+image.height/2-852/2)<1,'Loading globe must align with the live globe')
     assert.ok(await page.locator('#settings').isHidden())
@@ -62,8 +63,13 @@ try {
   console.log('Transfer bytes',download)
   assert.ok(download.first>0 && download.first<8000000 && download.full<=17000000)
   assert.equal(download.audioBeforeGesture,0)
+  const recentStarts=()=>page.evaluate(()=>localStorage.getItem('tiny-earth:recent-starts').split(',').map(Number))
+  const online=await recentStarts()
+  assert.equal(online.length,1)
   await page.locator('#settings').tap()
+  assert.equal(await page.locator('#mice [value=digger]').getAttribute('aria-pressed'),'true')
   await page.getByRole('button',{name:'Stripes'}).tap()
+  assert.equal(await page.locator('#mice [value=stripes]').getAttribute('aria-pressed'),'true')
   await page.locator('#mute').tap()
   await page.locator('#explore-names').tap()
   await page.locator('#zoom-detail').tap()
@@ -71,19 +77,28 @@ try {
   await page.context().setOffline(true)
   const response=await page.reload({waitUntil:'networkidle'})
   assert.equal(response.fromServiceWorker(),true)
-  await page.waitForSelector('main canvas:nth-of-type(2)')
+  await page.locator('#settings').waitFor()
   assert.deepEqual(errors,[])
   assert.equal(await page.locator('#mute').getAttribute('aria-checked'),'false')
-  assert.equal(await page.locator('#mice [value=stripes]').getAttribute('aria-pressed'),'true')
+  assert.equal(await page.locator('#mice [value=stripes]').getAttribute('aria-pressed'),'false')
+  assert.equal(await page.locator('#mice [value=digger]').getAttribute('aria-pressed'),'true')
   assert.equal(await page.locator('#mice [value=stripes] span').textContent(),'Dungi')
   await page.locator('#settings').tap()
+  await page.getByRole('button',{name:'Dungi'}).tap()
   await page.getByRole('button',{name:'Excavator'}).tap()
   assert.ok(await page.locator('#mice [value=digger] img').evaluate(img=>img.naturalWidth>=48))
   assert.equal(await page.locator('#mice [value=digger]').getAttribute('aria-pressed'),'true')
   await page.getByRole('button',{name:'Fundiță'}).tap()
   await page.locator('#settings').tap()
   assert.equal(await page.locator('#zoom-detail').getAttribute('aria-pressed'),'true')
-  assert.equal(await page.locator('#place').textContent(),'Grecia')
+  const places=JSON.parse(await readFile('public/places.json','utf8'))
+  const offline=await recentStarts()
+  assert.equal(offline.length,2)
+  assert.equal(offline[0],online[0])
+  assert.notEqual(offline[1],online[0])
+  const [lat,lon]=earth.starts[offline[1]]
+  await page.locator('#place').waitFor()
+  assert.equal(await page.locator('#place').textContent(),places.ro[placeAt(places,lat,lon)])
   assert.equal(await page.locator('html').getAttribute('lang'),'ro')
   assert.ok(await page.evaluate(async()=> (await document.fonts.load('900 16px Nunito','Română și Franța')).length>=2))
   const banks=await page.evaluate(async()=>{

@@ -306,6 +306,9 @@ main > canvas, #study { -webkit-touch-callout: none; }
   transform-origin: center;
   animation: read-ring 1.65s .35s linear backwards;
 }
+#study-hold:not(.digging) .spade, #study-hold.digging path:not(.spade) { display: none; }
+#study-hold.digging { animation-delay: .18s; color: #92451f; }
+#study-hold.digging circle { stroke: #e67c27; animation-duration: .47s; animation-delay: .18s; }
 @keyframes show-book { from { opacity: 0; } }
 @keyframes read-ring { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
 
@@ -341,15 +344,11 @@ main > canvas, #study { -webkit-touch-callout: none; }
 #study-view:focus-visible .turn-hint { text-decoration: underline; text-underline-offset: .25em; }
 #study-view canvas { min-height: 0; filter: drop-shadow(0 6px 7px #082c3b66); }
 .turn-hint, #study-back {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: .5em;
   font-size: clamp(15px,2.1dvh,20px);
   font-weight: 800;
 }
-.turn-hint { padding: 0 0 clamp(8px,2dvh,20px); }
-.turn-hint svg { width: 2.3em; }
+.turn-hint { padding: 0 8px clamp(8px,2dvh,20px); text-align: center; text-wrap: balance; }
+.turn-hint svg { width: 2.3em; vertical-align: middle; margin-right: .5em; }
 #study-return {
   position: relative;
   width: 100%;
@@ -358,7 +357,7 @@ main > canvas, #study { -webkit-touch-callout: none; }
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: clamp(10px,2.8dvh,32px);
+  gap: clamp(8px,2dvh,32px);
   padding: 12px max(6vw,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(6vw,env(safe-area-inset-left));
   background: transparent;
   border: 0;
@@ -379,17 +378,30 @@ main > canvas, #study { -webkit-touch-callout: none; }
 #study-return:focus-visible { outline-offset: -6px; }
 #study-return:active { transform: none; }
 #study-title {
+  display: block;
   font-size: clamp(25px,min(8vw,5dvh),48px);
   line-height: 1.08;
   font-weight: 900;
 }
+#study-location {
+  display: block;
+  margin-top: .25em;
+  color: #227466;
+  font-size: clamp(16px,min(5vw,2.6dvh),26px);
+  line-height: 1.15;
+  font-weight: 800;
+}
 #study-fact {
   max-width: 34ch;
-  font-size: clamp(19px,min(5.9vw,3.6dvh),32px);
+  font-size: clamp(16px,min(5.55vw,3.05dvh),32px);
   font-weight: 650;
   line-height: 1.33;
 }
 #study-back {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: .5em;
   padding: .6em 1.1em;
   border-radius: 24px;
   color: white;
@@ -398,11 +410,13 @@ main > canvas, #study { -webkit-touch-callout: none; }
 #study-back svg { width: 1.2em; }
 #study-return:active #study-back { background: #17584e; }
 @media (orientation: portrait) and (max-height: 720px) {
-  #study-return { gap: 1.5dvh; padding-inline: 4vw; }
+  #study-return { gap: 1.3dvh; padding: 6px 4vw max(6px,env(safe-area-inset-bottom)); }
+  #study-fact { line-height: 1.23; }
+  #study-back { padding-block: .35em; }
 }
 @media (max-height: 540px) {
-  #study-return { gap: 1.6dvh; padding-block: 4px max(4px,env(safe-area-inset-bottom)); }
-  #study-fact { max-width: 54ch; font-size: clamp(16px,4.6dvh,22px); line-height: 1.18; }
+  #study-return { gap: 1dvh; padding-block: 4px max(4px,env(safe-area-inset-bottom)); }
+  #study-fact { max-width: 54ch; line-height: 1.18; }
   #study-title { font-size: clamp(20px,6dvh,28px); }
   #study-back { padding-block: .3em; }
   .turn-hint { padding-bottom: 3px; }
@@ -415,10 +429,15 @@ main > canvas, #study { -webkit-touch-callout: none; }
     padding-bottom: max(10px,env(safe-area-inset-bottom));
   }
   #study-return {
-    gap: clamp(10px,4dvh,32px);
+    gap: clamp(6px,2.5dvh,32px);
     padding: max(10px,env(safe-area-inset-top)) max(3vw,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) 3vw;
   }
   #study-return::before { border-radius: 32px 0 0 32px; }
   #study-title { font-size: clamp(22px,min(4vw,7dvh),48px); }
-  #study-fact { font-size: clamp(16px,min(2.9vw,5.4dvh),32px); line-height: 1.3; }
+  #study-location { font-size: clamp(16px,min(2.5vw,4.6dvh),26px); }
+  #study-fact { font-size: clamp(16px,min(2.75vw,5dvh),32px); line-height: 1.3; }
+}
+@media (orientation: landscape) and (max-height: 400px) {
+  #study-return { gap: 1.75dvh; padding-left: 2vw; padding-right: max(2vw,env(safe-area-inset-right)); }
+  #study-fact { line-height: 1.2; }
 }

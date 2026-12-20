@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { earth, type Encounter, type Home, type Tree } from './world.ts'
+import { earth, type Encounter, type Home, type StudySubject, type Tree } from './world.ts'
 import { frame, normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { nightAt } from './daylight.ts'
@@ -128,7 +128,7 @@ type Site = {
 
 // Warp only the buried portion of the original foundation, not the building,
 // openings or moving parts. Each home and landmark has its own geometry.
-function groundBase(anchor:T.Group,model:T.Group,ground:Surface,site:Encounter|Home) {
+function groundBase(anchor:T.Group,model:T.Group,ground:Surface,site:StudySubject) {
   const point=new T.Vector3(), n=new T.Vector3()
   const inverse=new T.Matrix4(), matrix=new T.Matrix4()
   const center=anchor.position.length()
@@ -174,7 +174,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   world.parent!.add(contact)
   const sites = new Map<Encounter,Site>()
   const scenery: { batch: T.InstancedMesh, roots: T.Matrix4[], part: T.Matrix4 }[] = []
-  const houses: {anchor:T.Group, glass:T.MeshBasicMaterial, scale:number}[]=[]
+  const houses=new Map<Home,{anchor:T.Group, model:T.Group, glass:T.MeshBasicMaterial}>()
   const daylight = new T.Color('#537681'), lamplight = new T.Color('#ffcf88')
 
   function place(object: T.Object3D, lat: number, lon: number) {
@@ -200,7 +200,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     })
     anchor.add(model)
     world.add(anchor)
-    houses.push({anchor,glass,scale:site.scale})
+    houses.set(site,{anchor,model,glass})
   }
 
   function addScenery(family: Tree | 'flowers', model: T.Group) {
@@ -278,11 +278,28 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   world.add(feedback)
   let responding: Site | undefined
 
-  function hit(camera: T.Camera, canvas: HTMLCanvasElement, x: number, y: number) {
+  function visibleHit(model:T.Group) {
+    return ray.intersectObject(model).find(hit => {
+      for(let node:T.Object3D|null=hit.object;node;node=node.parent) if (!node.visible) return false
+      return true
+    })
+  }
+
+  function hit(camera: T.Camera, canvas: HTMLCanvasElement, x: number, y: number, digging=false) {
     const bounds = canvas.getBoundingClientRect()
     ndc.set(2*(x-bounds.left)/bounds.width-1,1-2*(y-bounds.top)/bounds.height)
     ray.setFromCamera(ndc,camera)
-    const limit = ray.intersectObject(ground.mesh)[0]?.distance ?? Infinity
+    const surfaceHit=ray.intersectObject(ground.mesh)[0]
+    let limit = surfaceHit?.distance ?? Infinity
+    let home: Home | undefined
+    for (const [site,{anchor,model}] of houses) {
+      if (!anchor.visible) continue
+      const direct=visibleHit(model)
+      if (direct && direct.distance<limit) {
+        home=site
+        limit=direct.distance
+      }
+    }
     let nearest = limit
     let picked: Encounter | undefined
     let distant: Encounter | undefined
@@ -291,10 +308,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     for (const [site,{anchor,model}] of sites) {
       if (!anchor.visible) continue
       const nearby=anchor.getWorldPosition(center).distanceToSquared(contact.position)<=2.8**2
-      const direct = ray.intersectObject(model).find(hit => {
-        for(let node:T.Object3D|null=hit.object;node;node=node.parent) if (!node.visible) return false
-        return true
-      })
+      const direct = visibleHit(model)
       if (!nearby) {
         // A distant silhouette can be studied, but a short tap still means travel.
         if (direct && direct.distance<farLimit) {
@@ -307,7 +321,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
         nearest = direct.distance
         picked = site
       }
-      if (nearest < limit) continue
+      if (home || nearest < limit) continue
       // Keep thin latticework and small animals easy to tap through the gaps.
       for (let i=1;i<=7;i++) {
         center.set(0,i/8,0).applyMatrix4(anchor.matrixWorld)
@@ -322,7 +336,20 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
         }
       }
     }
-    return {tap:picked,study:picked ?? distant}
+    const study=picked ?? distant ?? home
+    if (study) return {tap:picked,study}
+    let bare:T.Vector3 | undefined
+    if (digging && surfaceHit && surfaceHit.point.distanceTo(contact.position)<1.6) {
+      // Trees, flowers and ground cover aren't encounters, but a hold on their
+      // silhouettes shouldn't dig into the ground behind them.
+      const blocked=world.children.some(node=>{
+        if (!(node instanceof T.InstancedMesh) || !node.visible) return false
+        node.boundingSphere=null // visible instances change as the planet turns
+        return ray.intersectObject(node,false)[0]?.distance<limit
+      })
+      if (!blocked) bare=surfaceHit.point
+    }
+    return {tap:picked,study,bare}
   }
 
   function update(dt: number,time: number,camera: T.Camera,eye: T.Vector3,overview: number,
@@ -335,7 +362,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     frustum.setFromProjectionMatrix(projection)
     const front = point.copy(eye).normalize()
     const horizon = Math.cos(Math.acos(earth.radius / eye.length()) + .67)
-    for (const {anchor,glass,scale} of houses) {
+    for (const [{scale},{anchor,glass}] of houses) {
       anchor.scale.setScalar(scale*scaleAt(anchor.position))
       treeBounds.center.copy(anchor.position)
       anchor.visible=anchor.position.dot(front)>earth.radius*horizon && frustum.intersectsSphere(treeBounds)
@@ -396,6 +423,11 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
 
   return {
     contact, addEncounter, addScenery, addHome, hit, update, sites,
+    studyModel(site:StudySubject) {
+      const target='city' in site ? houses.get(site) : sites.get(site)
+      if (!target) throw new Error(`Study model is not loaded: ${site.name}`)
+      return target.model
+    },
     explore(site: Encounter) {
       const target = sites.get(site)
       if (!target) throw new Error('Encounter is not loaded')

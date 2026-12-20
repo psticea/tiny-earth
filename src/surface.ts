@@ -97,6 +97,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
   const time = { value: 0 }
   const borders = { value: 0 }
   const solar = { value: new T.Vector3() }
+  const headlights = { value: new T.Vector3() }
   const brushMap={value:new T.Texture()}
   const tidePool={value:new T.Texture()}
   const linework={value:new T.DataTexture()}
@@ -122,7 +123,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
   const material = new T.ShaderMaterial({
     lights: true,
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap,
-      ink: { value: ink }, borders, solar, closeStrength, pullback, tidePool, linework },
+      ink: { value: ink }, borders, solar, headlights, closeStrength, pullback, tidePool, linework },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -155,6 +156,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
       uniform highp sampler2D linework;
       uniform float borders;
       uniform vec3 solar;
+      uniform vec3 headlights;
       uniform float time;
       float hash(vec3 x) {
         x = fract(x * .1031);
@@ -265,6 +267,17 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
           float dusk = 1.-smoothstep(.0,.31,abs(sun));
           col = mix(col, col*vec3(.28,.38,.62)+vec3(.035,.05,.115),night);
           col += vec3(.15,.058,.014)*dusk;
+          // The explorer stays above the origin in Explore. Light the actual
+          // painted surface, including waves, without adding scene-wide lights.
+          if (headlights.z > 0.) {
+            vec2 offset = (cameraPosition-eye).xz;
+            float ahead = dot(offset,headlights.xy);
+            float side = abs(dot(offset,vec2(-headlights.y,headlights.x)));
+            float reach = smoothstep(.19,.48,ahead)*(1.-smoothstep(.6,2.35,ahead));
+            float width = .14+.36*max(ahead,0.);
+            float beam = 1.-smoothstep(.06,1.,abs(side-.14)/width);
+            col += (col+vec3(.32,.23,.08))*vec3(1.12,.95,.44)*beam*reach*headlights.z;
+          }
         }
         if (borders > 0.) {
           vec2 print = boundaryInk(st);
@@ -322,7 +335,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
       piece.receiveShadow = !wide && !lowPower
     }
   }
-  return { mesh, sample, time, cull, loadMaterials, borders, solar }
+  return { mesh, sample, time, cull, loadMaterials, borders, solar, headlights }
 }
 
 export type Surface = Awaited<ReturnType<typeof surface>>

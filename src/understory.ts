@@ -24,7 +24,6 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
     mesh.name = wet ? 'Submerged' : name
     mesh.frustumCulled = false
     mesh.visible = false
-    mesh.raycast = () => {}
     world.add(mesh)
     return { mesh, patches: [] as Patch[] }
   }

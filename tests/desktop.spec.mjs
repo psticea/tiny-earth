@@ -1,8 +1,54 @@
 import { test, expect } from '@playwright/test'
+import sharp from 'sharp'
 import { Quaternion, Vector3 } from 'three'
-import { capture, finishOpening } from './capture.mjs'
+import { capture, finishOpening, selectBow } from './capture.mjs'
 
 test.use({isMobile:false,hasTouch:false,viewport:{width:1280,height:800}})
+
+test('study wheel zoom is bounded, local to the model and reset on reopening',async ({page})=>{
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=elephant')
+  await finishOpening(page)
+  const {x,y}=await page.locator('canvas[data-frame]').evaluate(c=>JSON.parse(c.dataset.frame).targets.find(t=>t.name==='elephant'))
+  const view=page.locator('#study-view canvas')
+  const open=async()=>{
+    await page.mouse.move(x,y)
+    await page.mouse.down()
+    await page.clock.fastForward(2050)
+    await page.mouse.up()
+    await expect(view).toBeVisible()
+  }
+  const height=async()=>{
+    const image=await view.screenshot({style:'#study-view canvas { background: black; filter: none; }'})
+    const {info}=await sharp(image).trim({background:'black'}).toBuffer({resolveWithObject:true})
+    return info.height
+  }
+  await open()
+  let initial=await height()
+  const scale=async()=>await height()/initial
+  await page.mouse.move(320,400)
+  await page.mouse.wheel(0,-900)
+  await expect.poll(scale).toBeCloseTo(1.35,2)
+  await page.mouse.move(960,400)
+  await page.mouse.wheel(0,900)
+  expect(await scale()).toBeCloseTo(1.35,2)
+  await page.mouse.move(320,400)
+  await page.mouse.wheel(0,900)
+  await expect.poll(scale).toBeCloseTo(.8,2)
+  await page.keyboard.press('+')
+  expect(await scale()).toBeCloseTo(.88,2)
+  await page.keyboard.press('-')
+  expect(await scale()).toBeCloseTo(.8,2)
+  await page.keyboard.press('Escape')
+  await page.clock.fastForward(80)
+  await open()
+  // The elephant's idle pose can change between visits. Measure from the new pose.
+  initial=await height()
+  await page.mouse.move(320,400)
+  await page.mouse.wheel(0,900)
+  await expect.poll(scale).toBeCloseTo(.8,2)
+})
 
 test('encounter audio favors its side of the view but stays audible in both channels',async ({page})=>{
   await page.goto('/')
@@ -30,7 +76,7 @@ test('Digger floats across the ocean under keyboard control and Space looks ahea
   const tick=ms=>page.clock.fastForward(ms)
   const frame=async()=>JSON.parse(await page.locator('canvas[data-frame]').getAttribute('data-frame'))
   await page.locator('#settings').click()
-  await page.getByRole('button',{name:'Digger'}).click()
+  await expect(page.getByRole('button',{name:'Digger'})).toHaveAttribute('aria-pressed','true')
   await page.locator('#zoom-detail').click()
   await page.locator('#settings').click()
   await tick(1000)
@@ -59,9 +105,10 @@ test('Space swings behind the mouse once and preserves her position and world he
   const tick=ms=>page.clock.fastForward(ms)
   const worldDirection=(state,vector)=>new Vector3().fromArray(vector).applyQuaternion(new Quaternion().fromArray(state.pose))
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check')
-  await page.locator('#settings').waitFor()
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+  await finishOpening(page)
+  await selectBow(page)
   await page.keyboard.down('ArrowRight')
   await tick(550)
   await page.keyboard.up('ArrowRight')
@@ -98,12 +145,14 @@ test('Space swings behind the mouse once and preserves her position and world he
 test('Space preserves a held course and click travel, with immediate reduced-motion alignment',async ({page})=>{
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check=ocean')
   const canvas=page.locator('canvas').first()
   const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
   const tick=ms=>page.clock.fastForward(ms)
   await page.locator('#settings').waitFor()
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+  await selectBow(page)
+  await tick(100)
   await page.keyboard.down('ArrowLeft')
   await tick(720)
   const before=await frame()
@@ -153,9 +202,11 @@ test('PC arrows steer relative to the screen, release, and stop in overview', as
   const frame = async () => JSON.parse(await canvas.getAttribute('data-frame'))
   const tick = ms => page.clock.fastForward(ms)
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check=meadows')
-  await page.locator('#settings').waitFor()
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+  await finishOpening(page)
+  await selectBow(page)
+  await tick(100)
   const initial = await frame()
   const inverse = new Quaternion().fromArray(initial.pose).invert()
   const relative = async (view = inverse) => new Vector3(0,1,0)

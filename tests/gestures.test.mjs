@@ -3,13 +3,20 @@ import assert from 'node:assert/strict'
 import { Quaternion, Vector3 } from 'three'
 import { Gestures } from '../src/gestures.ts'
 import { oceanBearing } from '../src/mouse.ts'
-import { encounters } from '../src/world.ts'
-import { facts } from '../src/facts.ts'
+import { encounters, homes } from '../src/world.ts'
+import { studyLabel } from '../src/facts.ts'
 
-test('every encounter has a name and a 20–30 word fact in both game languages',()=>{
-  for (const {name} of encounters) for (const language of ['en','ro']) {
-    const [title,description]=facts[name][language]
+test('every encounter and city home has a name, location and 20–30 word fact in both languages',()=>{
+  const seen=new Set()
+  for (const site of [...encounters,...homes]) for (const language of ['en','ro']) {
+    const {name}=site
+    const [title,description,location]=studyLabel(site,language)
+    if ('city' in site) assert.match(location,/^.+, .+$/,`${name}: missing ${language} city or country`)
     assert.ok(title.trim() && description.trim(),`${name}: missing ${language} text`)
+    assert.ok(location.trim(),`${name}: missing ${language} location`)
+    const key=`${language}:${name}:${location}`
+    assert.ok(!seen.has(key),`${name}: repeated ${language} location ${location}`)
+    seen.add(key)
     const words=description.trim().split(/\s+/).length
     assert.ok(words>=20 && words<=30,`${name}: ${language} has ${words} words, expected 20–30`)
   }

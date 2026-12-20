@@ -32,21 +32,16 @@ export function settings(selectExplorer:(explorer:Explorer)=>void) {
     if (target instanceof HTMLCanvasElement) event.stopPropagation()
   }, true)
 
-  const explorerKey='tiny-earth:mouse'
   const explorers=panel.querySelectorAll<HTMLButtonElement>('#mice button')
-  let explorer:Explorer='mouse'
-  function choose(value:string | null) {
-    explorer=value==='stripes' || value==='digger' ? value : 'mouse'
+  let explorer:Explorer='digger'
+  function choose(value:string) {
+    if (value!=='mouse' && value!=='stripes' && value!=='digger') throw new Error(`Unknown explorer: ${value}`)
+    explorer=value
     for (const choice of explorers) choice.setAttribute('aria-pressed',String(choice.value===explorer))
     selectExplorer(explorer)
   }
-  let saved:string|null=null
-  try { saved=localStorage.getItem(explorerKey) } catch { /* Private browsing. */ }
-  choose(saved)
-  for (const choice of explorers) choice.addEventListener('click',()=>{
-    choose(choice.value)
-    try { localStorage.setItem(explorerKey,explorer) } catch { /* Keep the session choice. */ }
-  })
+  choose(explorer)
+  for (const choice of explorers) choice.addEventListener('click',()=>choose(choice.value))
 
   const zoomKey='tiny-earth:explore-zoom'
   const levels=[...panel.querySelectorAll<HTMLButtonElement>('#explore-zoom button')]

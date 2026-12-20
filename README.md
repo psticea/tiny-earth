@@ -23,10 +23,10 @@ On desktop, press
 **Space** to swing the camera behind your explorer and see the path ahead.
 This works while moving or stopped and does not turn on automatic follow.
 The loading image stays still until the live globe is ready. The camera then
-uses the same move as returning from Globe to Explore, landing in northwestern
-Greece near Ioannina, looking north. Tap Peleș
-Castle ahead on the right or walk up to it to light its windows.
-Look for its square clock tower, dark timber balconies and octagonal turret.
+uses the same move as returning from Globe to Explore. Each time you open
+or reload the game, Digger lands at one of 100 dry spots around the world,
+facing north with the camera. The game skips your last ten starts when
+your browser allows local storage.
 Use the globe button to zoom out. Drag with a finger or mouse, or hold the arrow keys,
 to rotate Earth without moving your explorer. Pinch or scroll to zoom.
 Tap or click a destination
@@ -38,11 +38,15 @@ At Niagara and Victoria Falls the river runs over the lip, through spray
 and into a shallow channel. Walk through the outflow to see the ripples.
 
 Choose **Bow**, **Stripes** or **Digger** in **Settings**.
-Switching preserves the journey, and the game remembers your choice offline.
+Switching preserves the journey, even offline. Each new launch starts with
+Digger again and keeps your other settings.
 Digger is a wooden toy excavator half the height of either mouse. It travels
 15% faster with the same controls. Watch the wheels swell into striped floats
 as you drive into water. Tap Digger to wave the empty scoop, pop a wheelie
-or spin around.
+or spin around. While stopped, **press and hold nearby bare ground** to dig.
+Digger rolls within reach and scoops out a shallow pit beside a little dirt
+pile. Both fade away, just like the tire tracks. After dusk, look for the
+red tail lights and follow the warm headlights across land or water.
 
 Tap Bow for a wave, peekaboo and a happy twirl. Stripes blows a heart kiss,
 checks her whiskers in a gold mirror and banks like an airplane. Each remembers
@@ -56,13 +60,17 @@ Japan and something might land on her paw. In blowing desert sand she shields
 her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
 
-**Take a closer look:** In Explore, press and hold an animal or landmark
+**Take a closer look:** In Explore, press and hold an animal, landmark or city home
 for two seconds, until the little book ring fills. Drag the model to turn it
-all the way around or tilt it up and down. Each model has a 20–30 word
-description in English and Romanian. It appears below the model in portrait
-and to its right in landscape. Tap anywhere on the text panel to return to
+all the way around or tilt it up and down. Spread two fingers on the model
+to zoom in or pinch to zoom out. On desktop, scroll over the model or use
+the **+** and **−** keys. Each model has a name, location and 20–30 word
+description in English or Romanian. The text appears below the model in
+portrait and to its right in landscape. Tap anywhere on the text panel to return to
 the same spot. On desktop, use a mouse or the arrow keys to turn the model
-and Escape to return. Short taps still play reactions. This also works offline.
+and Escape to return. The eight city homes show how people build and live
+in different places. Only animals and landmarks react to taps or contact.
+This also works offline.
 
 The world has **142 trees, 22 landmarks and 26 animals across 21 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
@@ -195,9 +203,9 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm test` runs the fast simulation, asset and audio tests.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
-- `npm run test:mobile` is the default browser regression: 44 representative
-  cases covering touch, desktop, settings, three phone widths and 18 encounters.
-- `npm run test:full` runs all 80 browser cases, including the `@extended`
+- `npm run test:mobile` is the default browser regression, with representative
+  cases covering touch, desktop, settings, three phone widths, homes and 18 encounters.
+- `npm run test:full` runs all browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
   passing artwork too, set `TINY_EARTH_SHOTS=1` in the environment.
@@ -215,7 +223,8 @@ the extra space for Android masks. The opening globe is a separate game capture.
 build losslessly compresses each one to `.glb.zlib` in `dist/` before creating
 the offline cache. Use `npm run homes` for the
 eight city homes alone or `node tools/digger.mjs` for the excavator.
-In development use `?check=shanghai` to start beside
+In development use `?check` for the fixed view near Ioannina, Greece,
+or `?check=random` to inspect a normal random start. Use `?check=shanghai` to start beside
 a house or `?viewer=digger&angle=-56`
 to inspect a model and `?check=dolphin` to start beside an encounter. Replace
 the name with another model or encounter ID from `src/world.ts`.

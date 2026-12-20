@@ -8,7 +8,7 @@ const durations = {
   waveBack:2, waddle:2.1, shake:2, blossom:2.45, butterfly:2.9, shield:1.65, sit:3.1,
   point:1.75, clap:1.95, cheer:1.85,
   kiss:1.95, mirror:2.35, glide:2.15, listen:2.1,
-  scoop:1.8, wheelie:1.6, spin:1.95,
+  scoop:1.8, wheelie:1.6, spin:1.95, dig:1.25,
 }
 type Gesture = keyof typeof durations
 type OceanView = ()=>number|undefined
@@ -57,6 +57,10 @@ export class Gestures {
     this.start(sequence[variant])
     this.nextGreeting[this.explorer]=(variant+1)%sequence.length
     return variant
+  }
+
+  dig() {
+    if (this.explorer==='digger') this.start('dig')
   }
 
   respond(name: Encounter['name'], variant: number) {

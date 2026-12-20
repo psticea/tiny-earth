@@ -1,11 +1,12 @@
 import * as T from 'three'
-import { facts } from './facts.ts'
+import { studyLabel } from './facts.ts'
+import { wheelZoomFactor } from './input.ts'
 import { language, t } from './language.ts'
-import type { Encounter } from './world.ts'
+import type { StudySubject } from './world.ts'
 
 // Copy the pose, not the geometry. Leave world tilt, terrain shadows and
 // transient particles behind, and never reparent an animated game object.
-function specimen(model:T.Group,site:Encounter,stone:T.Material) {
+function specimen(model:T.Group,site:StudySubject,stone:T.Material) {
   const subject=new T.Group()
   model.updateWorldMatrix(true,true)
   const local=model.matrixWorld.clone().invert()
@@ -53,8 +54,8 @@ export function studyView(onPause:(paused:boolean)=>void) {
   scene.add(pivot,light,rim,new T.HemisphereLight(0xfffbf2,0xc6d9eb,1.85))
   let renderer:T.WebGLRenderer | undefined
   let radius=1, yaw=0, tilt=0
-  let pointer:number | undefined
-  const last=new T.Vector2()
+  const pointers=new Map<number,T.Vector2>()
+  let pinchScale=0
 
   function draw() {
     if (!dialog.open || !renderer) return
@@ -81,25 +82,56 @@ export function studyView(onPause:(paused:boolean)=>void) {
     tilt=T.MathUtils.clamp(tilt+dy,-.48,.75)
     draw()
   }
+  function zoom(value:number) {
+    const next=T.MathUtils.clamp(value,.8,1.35)
+    if (next===camera.zoom) return
+    camera.zoom=next
+    camera.updateProjectionMatrix()
+    draw()
+  }
   stage.addEventListener('pointerdown',event=>{
-    if (event.button!==0 || !event.isPrimary || pointer!==undefined) return
+    if (event.button!==0 || pointers.size>=2 || (!pointers.size && !event.isPrimary)) return
     stage.setPointerCapture(event.pointerId)
-    pointer=event.pointerId
-    last.set(event.clientX,event.clientY)
+    pointers.set(event.pointerId,new T.Vector2(event.clientX,event.clientY))
+    if (pointers.size===2) {
+      const [a,b]=pointers.values()
+      pinchScale=camera.zoom/Math.max(4,a.distanceTo(b))
+    }
   })
   function drag(event:PointerEvent) {
-    if (pointer!==event.pointerId) return
+    const last=pointers.get(event.pointerId)
+    if (!last) return
+    if (pinchScale) {
+      // Keep the last finger from turning the model as the pinch ends.
+      last.set(event.clientX,event.clientY)
+      if (pointers.size===2) {
+        const [a,b]=pointers.values()
+        zoom(a.distanceTo(b)*pinchScale)
+      }
+      return
+    }
     const sensitivity=2.4/Math.min(stage.clientWidth,stage.clientHeight)
     turn((event.clientX-last.x)*sensitivity,(event.clientY-last.y)*sensitivity)
     last.set(event.clientX,event.clientY)
   }
   stage.addEventListener('pointermove',drag)
-  stage.addEventListener('pointerup',drag)
-  stage.addEventListener('lostpointercapture',event=>{
-    if (event.pointerId===pointer) pointer=undefined
-  })
+  for (const type of ['pointerup','pointercancel','lostpointercapture'] as const) {
+    stage.addEventListener(type,event=>{
+      if (type==='pointerup') drag(event)
+      pointers.delete(event.pointerId)
+      if (!pointers.size) pinchScale=0
+    })
+  }
+  stage.addEventListener('wheel',event=>{
+    event.preventDefault()
+    zoom(camera.zoom*wheelZoomFactor(event))
+  },{passive:false})
   dialog.addEventListener('keydown',event=>{
     event.stopPropagation()
+    if (!event.ctrlKey && !event.metaKey && !event.altKey && (event.key==='+' || event.key==='-')) {
+      event.preventDefault()
+      zoom(camera.zoom*(event.key==='+' ? 1.1 : 1/1.1))
+    }
     const dx=Number(event.key==='ArrowRight')-Number(event.key==='ArrowLeft')
     const dy=Number(event.key==='ArrowDown')-Number(event.key==='ArrowUp')
     if (dx || dy) {
@@ -126,21 +158,26 @@ export function studyView(onPause:(paused:boolean)=>void) {
     if (!event.detail) dialog.close()
   })
   dialog.addEventListener('close',()=>{
-    pointer=undefined
+    pointers.clear()
+    pinchScale=0
     pressedBack=undefined
     pivot.clear()
     onPause(false)
   })
 
-  function open(site:Encounter,model:T.Group) {
+  function open(site:StudySubject,model:T.Group) {
     renderer??=new T.WebGLRenderer({canvas,antialias:true,alpha:true})
-    const [title,fact]=facts[site.name][language]
+    const [title,fact,location]=studyLabel(site,language)
     dialog.querySelector('#study-title')!.textContent=title
+    dialog.querySelector('#study-location')!.textContent=location
     dialog.querySelector('#study-fact')!.textContent=fact
-    stage.setAttribute('aria-label',`${title}. ${t('rotateModel')}`)
+    const hint=t(matchMedia('(pointer: coarse)').matches ? 'touchModel' : 'mouseModel')
+    stage.querySelector('.turn-hint span')!.textContent=hint
+    stage.setAttribute('aria-label',`${title}. ${hint}`)
     const item=specimen(model,site,stone)
     pivot.add(item.subject)
     radius=item.radius
+    camera.zoom=1
     yaw='height' in site ? .91 : -.32
     tilt='height' in site ? .16 : .3
     dialog.showModal()

@@ -2,15 +2,20 @@ import { test, expect } from '@playwright/test'
 import { PerspectiveCamera, Quaternion, Raycaster, Sphere, Vector2, Vector3 } from 'three'
 import sharp from 'sharp'
 import { frameCamera } from '../src/camera.ts'
+import { normal } from '../src/travel.ts'
 import { earth } from '../src/world.ts'
-import { capture, finishOpening } from './capture.mjs'
+import { capture, finishOpening, selectBow } from './capture.mjs'
 
-test('startup uses the live Globe return and lands at the saved Explore zoom',async ({page})=>{
+test('startup lands Digger facing north on fresh dry land at the saved Explore zoom',async ({page})=>{
   await page.setViewportSize({width:393,height:852})
-  await page.addInitScript(()=>localStorage.setItem('tiny-earth:explore-zoom','detail'))
+  await page.addInitScript(()=>{
+    localStorage.setItem('tiny-earth:explore-zoom','detail')
+    localStorage.setItem('tiny-earth:mouse','stripes')
+    if (!localStorage.getItem('tiny-earth:recent-starts')) localStorage.setItem('tiny-earth:recent-starts','0,1,2,3,4,5,6,7,8,9')
+  })
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
-  await page.goto('/?check')
+  await page.goto('/?check=random')
   const canvas=page.locator('canvas[data-frame]')
   const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
   const tick=ms=>page.clock.fastForward(ms)
@@ -27,7 +32,23 @@ test('startup uses the live Globe return and lands at the saved Explore zoom',as
   await page.touchscreen.tap(90,540)
   await tick(450)
   const landed=await frame()
-  expect(landed).toMatchObject({zoom:0,lens:1.8,moving:false,pose:first.pose})
+  const checkLanding=async (view,previous)=>{
+    expect(view).toMatchObject({zoom:0,lens:1.8,moving:false,mouse:'digger',depth:0})
+    const pose=new Quaternion().fromArray(view.pose)
+    const position=new Vector3(0,1,0).applyQuaternion(pose)
+    const recent=await page.evaluate(()=>localStorage.getItem('tiny-earth:recent-starts').split(',').map(Number))
+    const chosen=recent.at(-1)
+    expect(previous).not.toContain(chosen)
+    expect(recent).toEqual([...previous.slice(1),chosen])
+    const [lat,lon]=earth.starts[chosen]
+    expect(position.distanceTo(normal(lat,lon))).toBeLessThan(1e-6)
+    const north=new Vector3(0,1,0).projectOnPlane(position).normalize()
+    expect(new Vector3().fromArray(view.facing).applyQuaternion(pose).distanceTo(north)).toBeLessThan(1e-6)
+    expect(new Quaternion().fromArray(view.world).angleTo(pose.invert())).toBeLessThan(1e-6)
+    return recent
+  }
+  const recent=await checkLanding(landed,[0,1,2,3,4,5,6,7,8,9])
+  expect(landed.pose).toEqual(first.pose)
   await expect(page.locator('#settings')).toBeVisible()
   await page.locator('#globe').tap()
   await tick(1000)
@@ -35,11 +56,17 @@ test('startup uses the live Globe return and lands at the saved Explore zoom',as
   await page.locator('#globe').tap()
   await tick(425)
   expect(await frame()).toMatchObject({world:halfway.world,lens:halfway.lens})
+  await tick(450)
+  await selectBow(page)
+  await tick(50)
+  expect((await frame()).mouse).toBe('mouse')
   await page.waitForLoadState('networkidle')
   await page.emulateMedia({reducedMotion:'reduce'})
   await page.reload()
   await canvas.waitFor()
-  expect(await frame()).toMatchObject({zoom:0,lens:1.8,pose:first.pose})
+  const restarted=await frame()
+  await checkLanding(restarted,recent)
+  expect(restarted.pose).not.toEqual(first.pose)
   await expect(page.locator('#settings')).toBeVisible()
   await page.waitForLoadState('networkidle')
 })
@@ -63,11 +90,13 @@ for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]
       await touch('touchMove',sx+dx,sy+dy)
     }
     await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+    await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
     // The 390px route crosses the Alps and wades in the North Sea.
     await page.goto(width===390 ? '/?check=meadows' : '/?check')
-    await page.locator('#settings').waitFor()
-    await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+    await finishOpening(page)
+    await selectBow(page)
     const tick = ms => page.clock.fastForward(ms)
+    await tick(100)
     const initial = await frame()
     const mute = page.locator('#mute')
     await page.locator('#settings').tap()
@@ -273,6 +302,7 @@ for (const [region,gesture,delay] of [
     const shot=name=>capture(page,name)
     const tick=ms=>page.clock.fastForward(ms)
     await finishOpening(page)
+    await selectBow(page)
     await tick(50)
     await tick(delay)
     await tick(810)
@@ -366,7 +396,7 @@ test('switching mice keeps the journey and enables a separate set of greetings',
     await tick(70)
   }
   await finishOpening(page)
-  await tick(100)
+  await select('Bow')
   const start=await frame()
   expect(start.mouse).toBe('mouse')
   await select('Stripes')
@@ -399,6 +429,94 @@ test('switching mice keeps the journey and enables a separate set of greetings',
   expect(errors).toEqual([])
 })
 
+test('Digger digs once on held soil, leaves a fading pit and lights the path at night',async ({page})=>{
+  await page.setViewportSize({width:393,height:852})
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=sahara')
+  await finishOpening(page)
+  const frame=()=>page.locator('canvas[data-frame]').evaluate(c=>JSON.parse(c.dataset.frame))
+  const tick=ms=>page.clock.fastForward(ms)
+  const cdp=await page.context().newCDPSession(page)
+  const touch=(type,...points)=>cdp.send('Input.dispatchTouchEvent',{
+    type,touchPoints:points.map(([x,y],id)=>({x,y,id})),
+  })
+  const site=[328,564]
+  const start=await frame()
+  await touch('touchStart',site)
+  await tick(300)
+  await expect(page.locator('#study-hold.digging')).toBeVisible()
+  await touch('touchCancel')
+  await tick(750)
+  expect(await frame()).toMatchObject({pose:start.pose,gesture:null,moving:false})
+  await touch('touchStart',site)
+  await touch('touchStart',site,[115,564])
+  await tick(750)
+  await touch('touchEnd')
+  await touch('touchStart',site)
+  await touch('touchMove',[328,605])
+  await tick(750)
+  await touch('touchEnd')
+  await tick(100)
+  expect(await frame()).toMatchObject({pose:start.pose,gesture:null,moving:false})
+  await touch('touchStart',site)
+  await tick(625)
+  await tick(50)
+  await tick(420)
+  await tick(710)
+  expect(await frame()).toMatchObject({gesture:'dig',moving:false})
+  await capture(page,'digger-bite')
+  await tick(1200)
+  await touch('touchEnd')
+  await tick(100)
+  const dug=await frame()
+  expect(dug).toMatchObject({gesture:null,moving:false})
+  expect(dug.facing[0]).toBeGreaterThan(.95)
+  await capture(page,'digger-dirt')
+  const pixels=async()=>sharp(await page.screenshot()).removeAlpha().raw().toBuffer()
+  const dirt=await pixels()
+  await tick(13000)
+  const sand=await pixels()
+  const mean=(image,x,y,w,h,channel)=>{
+    let total=0
+    for(let j=y;j<y+h;j++) for(let i=x;i<x+w;i++) total+=image[(j*393+i)*3+channel]
+    return total/(w*h)
+  }
+  expect(mean(sand,274,548,32,32,1)-mean(dirt,274,548,32,32,1)).toBeGreaterThan(15)
+  const toggle=id=>page.locator(`#${id}`).tap()
+  await toggle('settings')
+  await toggle('cycle')
+  await toggle('settings')
+  await tick(100)
+  await tick(55000)
+  expect((await frame()).night).toBe(1)
+  await capture(page,'digger-headlights')
+  const night=await pixels()
+  expect(mean(night,318,554,44,20,0)-mean(night,31,554,44,20,0)).toBeGreaterThan(45)
+  await page.keyboard.down('ArrowUp')
+  await tick(500)
+  await page.keyboard.up('ArrowUp')
+  await tick(200)
+  expect((await frame()).facing[2]).toBeCloseTo(-1,3)
+  await capture(page,'digger-taillights')
+  const behind=await pixels()
+  // Count the two red cores separately, allowing for pitch over the dune.
+  for (const left of [166,200]) {
+    let red=0
+    for (let y=576;y<602;y++) for (let x=left;x<left+22;x++) {
+      const i=(y*393+x)*3
+      if (behind[i]>200 && behind[i+1]<80) red++
+    }
+    expect(red).toBeGreaterThan(12)
+  }
+  expect(mean(behind,172,466,48,24,0)-mean(behind,318,554,44,20,0)).toBeGreaterThan(45)
+  await toggle('settings')
+  await toggle('cycle')
+  await toggle('settings')
+  await tick(100)
+  expect(await frame()).toMatchObject({night:0,moving:false})
+})
+
 test('Digger keeps a route, greets on tap and returns from Globe in the chosen language',async ({page})=>{
   await page.setViewportSize({width:360,height:780})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
@@ -408,6 +526,7 @@ test('Digger keeps a route, greets on tap and returns from Globe in the chosen l
   const frame=async()=>JSON.parse(await page.locator('canvas[data-frame]').getAttribute('data-frame'))
   const menu=page.locator('#settings')
   await finishOpening(page)
+  await selectBow(page)
   await tick(100)
   const start=await frame()
   await menu.tap()
@@ -462,12 +581,14 @@ test('Digger keeps a route, greets on tap and returns from Globe in the chosen l
 test('Explore zoom changes framing without moving the player, interfering with taps or changing the globe',{tag:'@smoke'},async ({page})=>{
   await page.setViewportSize({width:393,height:852})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check')
   const canvas=page.locator('canvas').first()
   const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
-  await page.locator('#settings').waitFor()
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+  await finishOpening(page)
+  await selectBow(page)
   const tick=ms=>page.clock.fastForward(ms)
+  await tick(100)
   const tap=id=>page.locator(`#${id}`).tap()
   const select=async level=>{
     await tap('settings')
@@ -561,12 +682,14 @@ test('Explore touch turns track the surface at every zoom and stop on release',a
 test('Explore pinch steps once per gesture, saves the level and leaves taps and travel alone',async ({page})=>{
   await page.setViewportSize({width:393,height:852})
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check')
   const canvas=page.locator('canvas').first()
   const frame=async()=>JSON.parse(await canvas.getAttribute('data-frame'))
-  await page.locator('#settings').waitFor()
-  await page.clock.pauseAt(new Date('2026-01-01T00:00:30Z'))
+  await finishOpening(page)
+  await selectBow(page)
   const tick=ms=>page.clock.fastForward(ms)
+  await tick(100)
   const cdp=await page.context().newCDPSession(page)
   const touch=(type,...xs)=>cdp.send('Input.dispatchTouchEvent',{
     type,touchPoints:xs.map((x,id)=>({id,x,y:450})),

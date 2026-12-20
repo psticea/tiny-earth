@@ -75,6 +75,20 @@ export function jump(pose: Quaternion, destination: Vector3) {
   pose.premultiply(delta.setFromUnitVectors(from,to)).normalize()
 }
 
+// A short, dry, unobstructed approach puts the teeth at the near lip of the pit.
+export function digApproach(pose:Quaternion, spot:Vector3, sample:(n:Vector3)=>{depth:number}) {
+  const start=up.clone().applyQuaternion(pose)
+  const distance=start.angleTo(spot)*earth.radius
+  if (distance<.34 || distance>1.35) return
+  const point=new Vector3()
+  const steps=Math.ceil(distance/.06)
+  for (let i=0;i<=steps;i++) {
+    point.lerpVectors(start,spot,i/steps).normalize()
+    if (sample(point).depth || obstacleAt(point)) return
+  }
+  return point.lerpVectors(start,spot,Math.max(0,1-.49/distance)).normalize()
+}
+
 // Rotating the entire tangent frame parallel-transports the heading, even at a pole.
 export function travel(pose: Quaternion, right: number, forward: number, dt: number) {
   const distance = earth.speed * Math.min(1, Math.hypot(right, forward)) * dt
@@ -166,6 +180,7 @@ function route(pose: Quaternion, goal: Vector3) {
 
 export class Journey {
   readonly move = new Vector2()
+  digTarget?: Vector3
   private contact?: Encounter
   bump?: Encounter
   private path: Vector3[] = []
@@ -188,10 +203,12 @@ export class Journey {
 
   steer(x: number,y: number) {
     this.path.length=0
+    this.digTarget=undefined
     this.move.set(x,y).clampLength(0,1)
   }
-  walkTo(pose: Quaternion, destination: Vector3) {
+  walkTo(pose: Quaternion, destination: Vector3, digTarget?:Vector3) {
     this.move.set(0,0)
+    this.digTarget=digTarget
     this.path=route(pose,destination)
   }
   step(pose: Quaternion, dt: number, sample: (n:Vector3)=>{swim:number}, explorer:Explorer='mouse') {

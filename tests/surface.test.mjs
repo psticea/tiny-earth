@@ -5,7 +5,7 @@ import { Vector3 } from 'three'
 import sharp from 'sharp'
 import { terrain } from '../src/surface.ts'
 import { frame, Journey, jump, normal } from '../src/travel.ts'
-import { animals, homes, earth, landmarks } from '../src/world.ts'
+import { animals, homes, earth, footprints, landmarks } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { nightAt, sunlight } from '../src/daylight.ts'
 
@@ -142,7 +142,39 @@ test('lakes and the North Sea shelf are wadeable, open ocean supports swimming',
   for (const [lat,lon] of [[0,-145],[0,-25],[0,85]]) {
     assert.equal(sample(normal(lat,lon)).swim,1)
   }
-  assert.equal(sample(normal(earth.start.lat,earth.start.lon)).depth,0)
+})
+
+test('all 100 starts are spread out and leave north-facing Digger on clear dry ground',async ()=>{
+  const places=JSON.parse(await readFile('public/places.json','utf8'))
+  const regions=new Set()
+  const starts=[]
+  assert.equal(earth.starts.length,100)
+  for (const [lat,lon] of earth.starts) {
+    const pose=frame(lat,lon,0)
+    const center=new Vector3(0,1,0).applyQuaternion(pose)
+    const region=placeAt(places,lat,lon)
+    const location=`${region} (${lat}, ${lon})`
+    assert.equal(placeAt(places,Math.asin(center.y)*180/Math.PI,Math.atan2(center.x,center.z)*180/Math.PI),region,location)
+    assert.ok(places.ro[region] && !region.includes('Ocean'),location)
+    regions.add(region)
+    assert.ok(starts.every(other=>center.angleTo(other)*earth.radius>1.3),location)
+    starts.push(center)
+    for (const site of [...earth.woods,...homes,...landmarks,...animals]) {
+      const profile=footprints[site.name]
+      const clearance=site.family ? .55 : site.clearance!==undefined ? site.clearance+.25
+        : .45+site.height*Math.max(profile.front,profile.rear)
+      assert.ok(center.angleTo(normal(site.lat,site.lon))*earth.radius>clearance,`${location}: ${site.name??site.family}`)
+    }
+    // Include both wheel tracks and the full reach of the lowered scoop.
+    const {elevation}=sample(center)
+    const point=new Vector3()
+    for (let x=-22;x<=22;x++) for (let z=-47;z<=22;z++) {
+      const ground=sample(point.set(x/100,earth.radius,z/100).normalize().applyQuaternion(pose))
+      assert.equal(ground.depth,0,location)
+      assert.ok(Math.abs(ground.elevation-elevation)<.1,location)
+    }
+  }
+  assert.ok(regions.size>=45)
 })
 
 test('manual and tap travel get a 30% boost only in deep water', () => {

@@ -6,6 +6,7 @@ import { Gestures } from './gestures.ts'
 import { kissCue, pawCue } from './mouse-cues.ts'
 import { dressMouse } from './fabric.ts'
 import { bindDigger } from './digger.ts'
+import { diggerMarks } from './digger-marks.ts'
 
 const { lerp, damp, smoothstep } = T.MathUtils
 const up = new T.Vector3(0,1,0)
@@ -107,7 +108,7 @@ function bind(model:T.Group,name:Mouse) {
   }
 }
 
-export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.Group, ground:Surface) {
+export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.Group, ground:Surface, onDig:()=>void) {
   const outfits={mouse:bind(explorers.mouse,'mouse'),stripes:bind(explorers.stripes,'stripes'),
     digger:bindDigger(explorers.digger,ground)}
   let active:typeof outfits[Explorer]=outfits.mouse
@@ -117,6 +118,8 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
   const cue=pawCue(accents)
   const kissHeart=kissCue(accents)
   const marks = tracks(world)
+  const dirt=diggerMarks(world,ground)
+  let digSpot:T.Vector3 | undefined
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = Math.PI, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
   let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
@@ -155,6 +158,13 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     gazeTime=0
     return variant
   }
+  function dig(pose:T.Quaternion,spot:T.Vector3) {
+    const local=foot.copy(spot).applyQuaternion(pose.clone().invert())
+    target=Math.atan2(local.x,local.z)
+    gazeTime=0
+    digSpot=spot
+    gestures.dig()
+  }
   const powder = new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshStandardMaterial({color:0xfff9ed}),14)
   powder.count=0
   powder.frustumCulled=false
@@ -190,11 +200,18 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     gazeTime=1.5
   }
   function animate(pose: T.Quaternion, move: T.Vector2, distance: number, dt: number, time: number,
-    wind:number,reduced:boolean,following:boolean,region:Region,here:ReturnType<Surface['sample']>) {
+    wind:number,reduced:boolean,following:boolean,region:Region,here:ReturnType<Surface['sample']>,night:number) {
     normal.copy(up).applyQuaternion(pose)
     const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
     // Holding the stick against an animal is contact, not a new step away.
-    gestures.update(dt,following,!!distance || (!!move.lengthSq() && !gestures.answering),cold,here.depth,region,wind,
+    const moving=!!distance || (!!move.lengthSq() && !gestures.answering)
+    if (gestures.current!=='dig' || moving || !following) digSpot=undefined
+    if (digSpot && gestures.age+dt>=.5) {
+      dirt.dig(digSpot,pose,target,time)
+      digSpot=undefined
+      onDig()
+    }
+    gestures.update(dt,following,moving,cold,here.depth,region,wind,
       ()=>oceanBearing(ground,pose,yaw))
     gazeTime=following ? Math.max(0,gazeTime-dt) : 0
     const look=smoothstep(gazeTime,0,.45)*smoothstep(1.5-gazeTime,0,.15)
@@ -207,16 +224,22 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     if (here.depth > .025) wet = 1
     else wet = Math.max(0,wet-distance)
     marks.update(dt)
+    dirt.roll(pose,yaw,following && active===outfits.digger && !here.depth ? distance : 0,time)
+    dirt.update(time)
     wake -= dt
     const patAge=gestures.progress('pat'), pat=pulse(patAge)
     if (here.depth > .025 && wake <= 0 && !pat && (distance || here.swim>.5)) {
       marks.leave(pose,foot.set(0,y+.008,0),yaw,true,false)
       wake = distance ? lerp(.33,.17,floating) : .8
     }
+    ground.headlights.value.setScalar(0)
     if ('wheels' in active) {
       model.position.y=y
       model.rotation.y=yaw
       active.drive(pose,yaw,distance,dt,time,reduced,here,gestures,gaze*look)
+      active.light(night)
+      const heading=yaw+active.model.rotation.y
+      ground.headlights.value.set(Math.sin(heading),Math.cos(heading),night)
       return here
     }
     const {body,head,pack,knot,tail,tailBase,limbs,mirror}=active
@@ -477,7 +500,7 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     return here
   }
   return Object.assign(animate,{
-    select,reset,lookAt,hit,hello,gestures,sprayTarget,
+    select,reset,lookAt,hit,hello,dig,gestures,sprayTarget,
     faceForward(){gestures.interrupt(); gazeTime=0; target=Math.PI},
     heading:()=>target,
     rotateView(angle:number) {

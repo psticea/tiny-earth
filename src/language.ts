@@ -9,11 +9,12 @@ const messages = {
   map: ['Map','Hartă'],
   options: ['World settings','Setări pentru glob și explorare'],
   overview: ['Globe overview','Vezi globul'],
-  rotateModel: ['Drag to turn','Glisează pentru a roti'],
+  touchModel: ['Drag to turn. Pinch to zoom.', 'Trage ca să rotești. Zoom cu două degete.'],
+  mouseModel: ['Drag to turn. Scroll to zoom.', 'Trage ca să rotești. Zoom cu rotița.'],
   backToExplore: ['Back to Explore','Înapoi la explorare'],
   play: [
-    'Tap to move or explore. Hold an animal or landmark for two seconds to learn about it. Swipe while still to look around. Press Space to see the path ahead. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
-    'Atinge ecranul ca să mergi sau să explorezi. Ține apăsat două secunde pe un animal sau un obiectiv ca să afli mai multe. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din față. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
+    'Tap to move or explore. Hold an animal, landmark or city home for two seconds to learn about it. With Digger stopped, hold nearby bare ground to dig. Swipe while still to look around. Press Space to see the path ahead. Spread two fingers to move one zoom level closer or pinch to move wider. In overview, drag to rotate, pinch or scroll to zoom, and tap to travel.',
+    'Atinge ecranul ca să mergi sau să explorezi. Ține apăsat două secunde pe un animal, un obiectiv sau o casă din oraș ca să afli mai multe. Când excavatorul stă pe loc, ține apăsat pe un petic liber de pământ din apropiere ca să sapi. Când stai pe loc, glisează ca să privești în jur. Apasă tasta Spațiu ca să vezi drumul din față. Depărtează două degete ca să vezi mai de aproape sau apropie-le ca să vezi mai de departe. Pe glob, trage ca să îl rotești, folosește două degete ca să schimbi scara și atinge un loc ca să ajungi acolo.',
   ],
   sound: ['Sound','Sunet'],
   unavailable: ['Sound unavailable','Sunet indisponibil'],
@@ -80,7 +81,7 @@ export function setupLanguage() {
     ] as const) document.querySelector(selector)!.setAttribute('aria-label',t(id))
     for (const [selector,id] of [
       ['#cycle span','cycle'],['#map-heading','map'],['#globe-heading','globe'],['#explore-heading','explore'],
-      ['.turn-hint span','rotateModel'],['#study-back span','backToExplore'],
+      ['#study-back span','backToExplore'],
       ['#mouse-heading','explorers'],['#mice [value=mouse] span','bow'],['#mice [value=stripes] span','stripes'],
       ['#mice [value=digger] span','digger'],
       ['#zoom-heading','zoom'],['#zoom-wide','wide'],['#zoom-normal','normal'],['#zoom-close','close'],['#zoom-detail','detail'],

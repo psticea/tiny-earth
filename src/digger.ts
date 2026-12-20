@@ -6,6 +6,34 @@ import type { Surface } from './surface.ts'
 const { smoothstep, clamp, damp }=T.MathUtils
 const up=new T.Vector3(0,1,0)
 
+// Match the painted roof lamps and rear lenses on the wooden body.
+function lamps(body:T.Object3D) {
+  const pixels=new Uint8Array(32*32*4)
+  for (let i=0;i<32*32;i++) {
+    const r=Math.hypot(i%32-15.5,Math.floor(i/32)-15.5)/16
+    pixels.set([255,255,255,255*(1-smoothstep(r,.19,.33)*.62-smoothstep(r,.25,1)*.38)],4*i)
+  }
+  const map=new T.DataTexture(pixels,32,32)
+  map.magFilter=T.LinearFilter
+  map.needsUpdate=true
+  const front=new T.SpriteMaterial({map,color:0xfff4b6,depthWrite:false})
+  const rear=new T.SpriteMaterial({map,color:0xff2412,depthWrite:false})
+  const lights=new T.Group()
+  for (const side of [-1,1]) {
+    const head=new T.Sprite(front), tail=new T.Sprite(rear)
+    head.position.set(side*.138,.416,.085)
+    tail.position.set(side*.105,.216,-.323)
+    head.scale.setScalar(.16)
+    tail.scale.setScalar(.19)
+    lights.add(head,tail)
+  }
+  body.add(lights)
+  return (night:number)=>{
+    lights.visible=night>0
+    front.opacity=rear.opacity=night
+  }
+}
+
 export function bindDigger(model:T.Group, ground:Pick<Surface,'sample'>) {
   model.scale.setScalar(earth.diggerHeight)
   function joint(name:string) {
@@ -14,6 +42,7 @@ export function bindDigger(model:T.Group, ground:Pick<Surface,'sample'>) {
     return node
   }
   const body=joint('Digger'), boom=joint('Boom'), scoop=joint('Scoop')
+  const light=lamps(body)
   const wheels=['-1Rear','1Rear','-1Front','1Front'].map(id=>{
     const hub=joint(`Wheel${id}`)
     return {hub,ring:joint(`Float${id}`),x:hub.position.x,z:hub.position.z}
@@ -60,9 +89,16 @@ export function bindDigger(model:T.Group, ground:Pick<Surface,'sample'>) {
 
     const rise=clamp((floor(0,.43)-base+.43*Math.sin(pitch)-.035)*3,0,.75)
     const reach=lift ? 1.34 : action==='cheer' ? 1.22 : action==='clap' ? .73+.38*sway : .62
+    if (action==='dig') {
+      const bite=smoothstep(p,.14,.39)*(1-smoothstep(p,.46,.66))
+      const lift=smoothstep(p,.46,.72)*(1-smoothstep(p,.73,1))
+      boom.rotation.x=-rise+.14*bite-(reduced ? .16 : .64)*lift
+      scoop.rotation.x=.71*rise+.15*bite-(reduced ? .08 : .32)*lift
+      return
+    }
     const raise=Math.max(rise,.29*inflation,reach*pulse*(reduced ? .53 : 1))
     boom.rotation.x=-raise
     scoop.rotation.x=.71*raise-(lift ? .38*sway*pulse : 0)
   }
-  return {model,body,wheels,scoop,drive}
+  return {model,body,wheels,scoop,drive,light}
 }

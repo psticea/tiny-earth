@@ -1,7 +1,7 @@
 import * as T from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unzlibSync } from 'fflate'
-import { Journey, frame, jump, normal } from './travel.ts'
+import { Journey, digApproach, frame, jump, normal } from './travel.ts'
 import { earth, encounterId, encounters, homes, landmarks, type Encounter, type ModelName } from './world.ts'
 import { controls } from './input.ts'
 import { surface } from './surface.ts'
@@ -27,8 +27,8 @@ const button = document.querySelector<HTMLButtonElement>('#globe')!
 const pin = document.querySelector<HTMLElement>('#pin')!
 const marker = document.querySelector<HTMLElement>('#destination')!
 const mute = document.querySelector<HTMLButtonElement>('#mute')!
-const { radius, start } = earth
-const pose = frame(start.lat, start.lon, start.heading)
+const { radius } = earth
+const pose = new T.Quaternion()
 const overview = new T.Quaternion()
 let latitude = 0
 let longitude = 0
@@ -56,6 +56,20 @@ scene.add(world, sun, sun.target, sky)
 let zoom = 0
 let wide = false
 const reduced = matchMedia('(prefers-reduced-motion: reduce)')
+
+function randomStart() {
+  const key='tiny-earth:recent-starts'
+  let recent:number[]=[]
+  try {
+    const saved=localStorage.getItem(key)
+    if (saved) recent=saved.split(',').slice(-10).map(Number)
+  } catch { /* Private browsing: all starts are available. */ }
+  const available=[...earth.starts.keys()].filter(index=>!recent.includes(index))
+  const index=available[Math.floor(Math.random()*available.length)]
+  try { localStorage.setItem(key,[...recent.slice(-9),index].join(',')) } catch { /* History is optional. */ }
+  const [lat,lon]=earth.starts[index]
+  return frame(lat,lon,0)
+}
 
 function centerGlobe() {
   magnification = 1
@@ -153,9 +167,12 @@ async function startGame() {
     load('peles'),load('colosseum'),load('stripes'),load('digger'),
   ])
   const player=new T.Group()
-  const animate=rig(player,{mouse,stripes,digger},world,ground)
   const audio=sound(mute)
-  const options=settings(animate.select)
+  const animate=rig(player,{mouse,stripes,digger},world,ground,()=>audio.react('dig',0))
+  const options=settings(name=>{
+    if (name!=='digger') journey.digTarget=undefined
+    animate.select(name)
+  })
   exploreZoom=options.exploreZoom()
   const illuminate=daylight(ground.solar.value,sun,sky)
   world.add(ground.mesh)
@@ -197,7 +214,8 @@ async function startGame() {
     }
     console.warn(`No clear approach for ${encounterId(site)}`)
   }
-  if (import.meta.env.DEV && check) {
+  if (import.meta.env.DEV && check!==null && check!=='random') {
+    pose.copy(frame(39.67,20.65,0))
     const destination = encounters.find(s => encounterId(s) === check)
     if (destination) approach(destination)
     const home=homes.find(site=>site.name===check)
@@ -220,7 +238,7 @@ async function startGame() {
       alpsnz:[-46.1,169.6],canopy:[-6.8,-68.4],shore:[-32,27],
     }
     if (Object.hasOwn(regions,check)) pose.copy(frame(...regions[check],0))
-  }
+  } else pose.copy(randomStart())
   const position = up.clone().applyQuaternion(pose)
   let reactionAge=Infinity
   const ray = new T.Raycaster()
@@ -283,6 +301,7 @@ async function startGame() {
     move.rotateAround(origin,-angle)
   }
   function explore(site: Encounter | 'mouse') {
+    journey.digTarget=undefined
     if (site==='mouse') {
       const greeting=animate.hello()
       if (greeting!==undefined) {
@@ -307,8 +326,16 @@ async function startGame() {
   const updateControls = controls(canvas,button,journey,{
     mode: () => host.inert || study.active ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
     toggle, rotate, select:choose, explore, recenter,
-    hit:(x,y) => animate.hit(camera,canvas,x,y) ? {tap:'mouse'} : props.hit(camera,canvas,x,y),
-    inspect:site=>study.open(site,props.sites.get(site)!.model),
+    hit:(x,y)=>{
+      if (animate.hit(camera,canvas,x,y)) return {tap:'mouse'}
+      const hit=props.hit(camera,canvas,x,y,options.explorer()==='digger' && !journey.moving)
+      if (hit.tap || hit.study || !hit.bare) return hit
+      const spot=world.worldToLocal(hit.bare).normalize()
+      const stop=digApproach(pose,spot,ground.sample)
+      if (!stop) return hit
+      return {dig:()=>journey.walkTo(pose,stop,spot)}
+    },
+    inspect:site=>study.open(site,props.studyModel(site)),
     stepZoom:options.stepZoom,
     zoom:factor=>{ magnification=T.MathUtils.clamp(magnification*factor,1,3.5) },
     touchTurnRate,
@@ -353,14 +380,19 @@ async function startGame() {
     const lon=T.MathUtils.radToDeg(Math.atan2(position.x,position.z))
     const here=ground.sample(position)
     const region=regionAt(lat,lon,here.depth,here.elevation)
-    animate(pose,move,distance,dt,time,wind,reduced.matches,following,region,here)
     height = T.MathUtils.damp(height,here.elevation,6,dt)
     const lens=options.exploreZoom()
     exploreZoom=reduced.matches || Math.abs(lens-exploreZoom)<.001 ? lens : T.MathUtils.damp(exploreZoom,lens,10,dt)
     const t = aim(dt,height)
     close.update(T.MathUtils.smoothstep(camera.zoom,zooms.normal,zooms.close),t)
-    if (following && journey.bump) explore(journey.bump)
     const night=illuminate(options.cycle(),dt,position,t)
+    animate(pose,move,distance,dt,time,wind,reduced.matches,following,region,here,following ? night : 0)
+    if (following && journey.bump) explore(journey.bump)
+    if (journey.digTarget && !journey.moving) {
+      const spot=journey.digTarget
+      journey.digTarget=undefined
+      if (following && !here.depth && position.angleTo(spot)*radius<.51) animate.dig(pose,spot)
+    }
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
       options.globe.borders() ? .83 : 0,t)
     const goal=journey.destination

@@ -3,8 +3,8 @@ import { encounterId, encounters } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { readFile } from 'node:fs/promises'
 import { Quaternion, Vector3 } from 'three'
-import { capture, finishOpening } from './capture.mjs'
-import { facts } from '../src/facts.ts'
+import { capture, finishOpening, selectBow } from './capture.mjs'
+import { facts, studyLabel } from '../src/facts.ts'
 
 test.use({viewport:{width:390,height:844}})
 
@@ -14,11 +14,8 @@ const representative=new Set([
   'elephant','penguin','dolphin','whale','kiwi','llama','lemur','camel','muskox','giraffe','otter',
 ])
 
-test('two-second hold opens a rotatable landmark and returns to Digger without a tap or time jump',async ({page})=>{
-  await page.addInitScript(()=>{
-    localStorage.setItem('tiny-earth:language','ro')
-    localStorage.setItem('tiny-earth:mouse','digger')
-  })
+test('two-second hold opens a landmark for pinch zoom and rotation, then returns to Digger without a tap or time jump',async ({page})=>{
+  await page.addInitScript(()=>localStorage.setItem('tiny-earth:language','ro'))
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check=peles')
@@ -42,11 +39,29 @@ test('two-second hold opens a rotatable landmark and returns to Digger without a
   await touch('touchEnd')
   await tick(100)
   await expect(dialog).toHaveAccessibleName(facts.peles.ro[0])
+  await expect(page.locator('#study-location')).toHaveText('Sinaia, România')
+  await expect(dialog).toHaveAccessibleDescription(`Sinaia, România ${facts.peles.ro[1]}`)
   await expect(page.locator('#study-fact')).toHaveText(facts.peles.ro[1])
   const panel=page.locator('#study-return')
   expect(await panel.boundingBox()).toEqual({x:0,y:422,width:390,height:422})
   const view=page.locator('#study-view canvas')
   const image=await view.screenshot()
+  const pinch=span=>touch('touchMove',[195-span,200],[195+span,200])
+  await touch('touchStart',[125,200],[265,200])
+  await pinch(110)
+  const close=await view.screenshot()
+  expect(close.equals(image)).toBe(false)
+  await pinch(150)
+  expect((await view.screenshot()).equals(close)).toBe(true)
+  await pinch(45)
+  const wide=await view.screenshot()
+  expect(wide.equals(close)).toBe(false)
+  expect(wide.equals(image)).toBe(false)
+  await pinch(30)
+  expect((await view.screenshot()).equals(wide)).toBe(true)
+  await pinch(70)
+  await touch('touchEnd')
+  expect((await view.screenshot()).equals(image)).toBe(true)
   await touch('touchStart',[90,316])
   await touch('touchMove',[290,140])
   await touch('touchEnd')
@@ -60,9 +75,13 @@ test('two-second hold opens a rotatable landmark and returns to Digger without a
   await expect(page.locator('#study-fact')).toHaveText(facts.peles.ro[1])
   expect(await panel.evaluate(p=>p.scrollHeight<=p.clientHeight && p.scrollWidth<=p.clientWidth)).toBe(true)
   await capture(page,'study-landscape')
+  await page.setViewportSize({width:568,height:320})
+  await tick(100)
+  await expect(page.locator('#study-location')).toBeInViewport({ratio:1})
+  expect(await panel.evaluate(p=>p.scrollHeight<=p.clientHeight && p.scrollWidth<=p.clientWidth)).toBe(true)
   await tick(30000)
   await expect(dialog).toBeVisible()
-  await page.touchscreen.tap(810,50)
+  await page.touchscreen.tap(540,50)
   await tick(80)
   await expect(dialog).toBeHidden()
   await page.setViewportSize({width:390,height:844})
@@ -73,6 +92,29 @@ test('two-second hold opens a rotatable landmark and returns to Digger without a
   await page.touchscreen.tap(x,y)
   await tick(100)
   expect((await frame()).targets.find(t=>t.name==='peles').variant).toBe(0)
+})
+
+test('holding a city home with Digger opens its local history instead of digging or travelling',async ({page})=>{
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=shanghai')
+  await finishOpening(page)
+  const frame=()=>page.locator('canvas[data-frame]').evaluate(c=>JSON.parse(c.dataset.frame))
+  const start=await frame()
+  expect(start.mouse).toBe('digger')
+  const cdp=await page.context().newCDPSession(page)
+  // Center of the tiled roof in the Shanghai approach.
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x:276,y:435}]})
+  await page.clock.fastForward(2000)
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await expect(page.locator('#study')).toHaveAccessibleName('Shikumen lane house')
+  await expect(page.locator('#study-location')).toHaveText('Shanghai, China')
+  await expect(page.locator('#study-fact')).toContainText('courtyard')
+  await capture(page,'study-home')
+  await page.locator('#study-return').tap()
+  await page.clock.fastForward(100)
+  await expect(page.locator('#study')).toBeHidden()
+  expect(await frame()).toMatchObject({pose:start.pose,moving:false,gesture:null})
 })
 
 test('drag, pinch, cancellation and Globe cannot open an animal study',async ({page})=>{
@@ -147,6 +189,7 @@ for (const site of encounters) {
       return value ? JSON.parse(value).targets : []
     }
     await finishOpening(page)
+    await selectBow(page)
     await expect.poll(async ()=>{
       await page.clock.fastForward(100)
       return (await targets()).length
@@ -169,6 +212,7 @@ for (const site of encounters) {
     await page.clock.fastForward(2050)
     await page.mouse.up()
     await expect(page.locator('#study')).toHaveAccessibleName(facts[site.name].en[0])
+    await expect(page.locator('#study-location')).toHaveText(studyLabel(site,'en')[2])
     await page.keyboard.press('ArrowLeft')
     await page.keyboard.press('Escape')
     await page.clock.fastForward(60)

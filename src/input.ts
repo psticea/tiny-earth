@@ -1,14 +1,14 @@
 import { Vector2 } from 'three'
 import type { Journey } from './travel.ts'
-import type { Encounter } from './world.ts'
+import type { Encounter, StudySubject } from './world.ts'
 
 type Target = Encounter | 'mouse'
 type Actions = {
   mode: () => 'overview' | 'follow' | 'transition'
   toggle: () => void
-  hit: (x:number,y:number) => {tap?:Target,study?:Encounter}
+  hit: (x:number,y:number) => {tap?:Target,study?:StudySubject,dig?:()=>void}
   explore: (site:Target) => void
-  inspect: (site:Encounter) => void
+  inspect: (site:StudySubject) => void
   select: (x:number,y:number) => void
   touchTurnRate: (x:number,y:number) => number
   look: (angle:number) => void
@@ -16,6 +16,10 @@ type Actions = {
   rotate: (dx:number,dy:number) => void
   zoom: (factor:number) => void
   stepZoom: (direction:-1|1) => void
+}
+
+export function wheelZoomFactor(event:WheelEvent) {
+  return Math.exp(-event.deltaY*(event.deltaMode===0 ? .002 : .04))
 }
 
 export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, journey: Journey, actions: Actions) {
@@ -39,18 +43,22 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     hold=undefined
     ring.hidden=true
   }
-  function startHold(site:Encounter) {
+  function startHold(site:StudySubject | undefined) {
     const {x,y}=anchor
+    ring.classList.toggle('digging',!site)
     ring.style.left=`${Math.max(28,Math.min(canvas.clientWidth-28,x))}px`
     ring.style.top=`${y<90 ? y+62 : y-62}px`
     ring.hidden=false
     hold=window.setTimeout(()=>{
       cancelHold()
-      if (actions.mode()!=='follow' || actions.hit(x,y).study!==site) return
-      // Consume this pointer before opening: its release must not also tap.
+      if (actions.mode()!=='follow') return
+      const hit=actions.hit(x,y)
+      if (hit.study!==site || (!site && (hit.tap || !hit.dig || journey.moving))) return
+      // Consume the pointer: releasing a hold must not also tap.
       clearGesture()
-      actions.inspect(site)
-    },2000)
+      if (site) actions.inspect(site)
+      else hit.dig?.()
+    },site ? 2000 : 650)
   }
   document.addEventListener('pointerdown',cancelHold,true)
   canvas.addEventListener('contextmenu',event=>{
@@ -184,7 +192,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
         gesture=journey.moving ? 'moving' : 'look'
         const hit=actions.hit(anchor.x,anchor.y)
         picked=hit.tap
-        if (hit.study && !keys.size) startHold(hit.study)
+        if (!keys.size && (hit.study || (!picked && !journey.moving && hit.dig))) startHold(hit.study)
       }
     })
     target.addEventListener('pointermove',update)
@@ -217,7 +225,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   canvas.addEventListener('wheel',e=>{
     if (actions.mode()!=='overview') return
     e.preventDefault()
-    actions.zoom(Math.exp(-e.deltaY*(e.deltaMode===0 ? .002 : .04)))
+    actions.zoom(wheelZoomFactor(e))
   },{passive:false})
   document.addEventListener('visibilitychange',stop)
   window.addEventListener('blur',stop)

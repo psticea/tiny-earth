@@ -14,6 +14,7 @@ import { frameCamera, skyHeight } from '../src/camera.ts'
 import { zooms } from '../src/settings.ts'
 import { populate } from '../src/props.ts'
 import { bindDigger } from '../src/digger.ts'
+import { diggerMarks } from '../src/digger-marks.ts'
 import { Gestures } from '../src/gestures.ts'
 
 test('Explore keeps the mouse centered below the horizon without enlarging her, including after Globe',()=>{
@@ -71,6 +72,47 @@ test('Digger rolls on land, widens its wheels to float and lifts the empty scoop
   gestures.update(.8,true,false,false,0)
   tick(0)
   assert.ok(scoop.getWorldPosition(new Vector3()).y>low+.2)
+})
+
+test('Digger stamps paired treads along the slope and its raised soil fades without moving the ground',()=>{
+  const world=new Group()
+  let depth=0
+  const ground={sample:n=>({depth,elevation:.1+.4*n.x})}
+  const marks=diggerMarks(world,ground)
+  const start=frame(0,0,0), end=frame(2,0,0)
+  marks.roll(start,Math.PI,0,0)
+  marks.roll(end,Math.PI,.35,.4)
+  marks.update(.4)
+  const [treads]=world.children
+  assert.equal(treads.count,8)
+  const matrix=new Matrix4()
+  function print(i) {
+    treads.getMatrixAt(i,matrix)
+    return new Vector3().setFromMatrixPosition(matrix)
+  }
+  assert.ok(Math.abs(print(0).distanceTo(print(1))-.36)<.01)
+  assert.ok(Math.abs(print(0).length()-print(1).length())>.01)
+  assert.ok(print(6).y>print(0).y)
+  marks.roll(end,0,0,.5)
+  marks.dig(normal(4,0),end,Math.PI,.5)
+  marks.update(1)
+  const pile=world.children[1]
+  assert.ok(pile.visible && pile.material.opacity===1)
+  const {color,position}=pile.geometry.attributes
+  const heights=[]
+  for (let i=0;i<position.count;i++) {
+    const point=new Vector3().fromBufferAttribute(position,i)
+    if (color.getW(i)>.9) heights.push(point.length()-earth.radius-ground.sample(point.normalize()).elevation)
+  }
+  assert.ok(heights.length>100 && heights.length<position.count*.7)
+  assert.ok(Math.max(...heights)>.1 && Math.min(...heights)<.01)
+  depth=1
+  marks.roll(start,0,.35,2)
+  assert.equal(treads.count,8)
+  marks.update(8)
+  assert.ok(!treads.visible && pile.material.opacity>0 && pile.material.opacity<1)
+  marks.update(13)
+  assert.ok(!pile.visible)
 })
 
 test('distant models share a 30% limit, stay grounded and regain full size nearby and in Globe',async()=>{
@@ -145,9 +187,9 @@ test('all exported encounters are grounded and sized relative to the standing mo
 
 test('ears, paws, flippers and tails stay inside the solid footprint during gestures',async()=>{
   const point=new Vector3()
-  for(const name of ['elephant','penguin','panda','kangaroo','fennec','reindeer','bison']) {
+  for(const name of ['elephant','penguin','panda','kangaroo','fennec','sloth','reindeer','bison']) {
     const model=await loadModel(name)
-    const pose=['fennec','reindeer','bison'].includes(name)
+    const pose=['fennec','sloth','reindeer','bison'].includes(name)
       ? wildlifeReaction(name,model) : animalReaction(name,model,new Group())
     const {halfWidth,rear,front}=footprints[name]
     let reach=0
@@ -192,6 +234,29 @@ test('Santa stays hidden until the cottage is tapped, faces either approach and 
     assert.ok(Math.abs(new Box3().setFromObject(santa,true).max.y-top)<.001)
     react(2.1,0,1,false,0,0)
     assert.ok(!visible())
+  }
+})
+
+test('a visible city home can be studied but never becomes a tap target',async()=>{
+  const world=new Group()
+  new Group().add(world)
+  const ground={mesh:new Group(),sample:()=>({elevation:0})}
+  const props=populate(world,ground,await loadModel('tower'),new Mesh())
+  const camera=new PerspectiveCamera(46,1,.08,150)
+  const canvas={getBoundingClientRect:()=>({left:0,top:0,width:400,height:400})}
+  const hit=()=>props.hit(camera,canvas,200,200)
+  for (const home of homes) {
+    const model=await loadModel(home.name)
+    props.addHome(home,model)
+    world.updateMatrixWorld()
+    camera.position.copy(model.localToWorld(new Vector3(0,.5,3)))
+    camera.lookAt(model.localToWorld(new Vector3(0,.5,0)))
+    camera.updateMatrixWorld()
+    props.contact.position.copy(model.parent.position)
+    assert.deepEqual(hit(),{tap:undefined,study:home},home.city)
+    assert.equal(props.studyModel(home),model)
+    model.parent.visible=false
+    assert.equal(hit().study,undefined,home.city)
   }
 })
 

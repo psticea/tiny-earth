@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Quaternion, Vector3 } from 'three'
-import { frame, Journey, jump, normal, travel } from '../src/travel.ts'
+import { digApproach, frame, Journey, jump, normal, travel } from '../src/travel.ts'
 import { animals, earth, encounters, encounterId, footprints, homes, landmarks } from '../src/world.ts'
 
 for (const fps of [24, 60, 120]) {
@@ -43,6 +43,23 @@ test('a diagonal drag is capped, reversible and stops on release', () => {
 const tower = normal(earth.tower.lat,earth.tower.lon)
 const location = pose => new Vector3(0,1,0).applyQuaternion(pose)
 const clearance = pose => location(pose).angleTo(tower) * earth.radius
+
+test('Digger only approaches nearby dry ground with a clear path and yields to steering',()=>{
+  const pose=frame(24,10,0)
+  const spot=normal(30,10)
+  const land=()=>({depth:0,swim:0})
+  const stop=digApproach(pose,spot,land)
+  assert.ok(Math.abs(stop.angleTo(spot)*earth.radius-.49)<.001)
+  assert.equal(digApproach(pose,normal(33,10),land),undefined)
+  assert.equal(digApproach(pose,spot,n=>({depth:n.y>.44 && n.y<.46 ? .1 : 0})),undefined)
+  assert.equal(digApproach(frame(earth.tower.lat-5,earth.tower.lon,0),tower,land),undefined)
+  const path=new Journey()
+  path.walkTo(pose,stop,spot)
+  path.step(pose,.1,land,'digger')
+  assert.equal(path.digTarget,spot)
+  path.steer(1,0)
+  assert.equal(path.digTarget,undefined)
+})
 
 test('Digger travels 15% faster at any depth and can finish a mouse route without overshooting',()=>{
   for (const swim of [0,.5,1]) {
