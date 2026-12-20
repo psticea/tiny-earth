@@ -257,9 +257,9 @@ main:has(#globe[aria-pressed=true]) canvas.rotating { cursor: grabbing; }
   touch-action: none;
   pointer-events: auto;
   background: #19475624;
-  border: 1.5px solid #fff8e7ce;
-  box-shadow: inset 0 1px 5px #143d5538, 0 1px 3px #204c552a;
-  opacity: .49;
+  border: 1.5px solid #fff8e7;
+  box-shadow: 0 0 0 1.5px #153e4cce, inset 0 1px 5px #143d5538, 0 1px 3px #204c552a;
+  opacity: .54;
   transition: opacity .16s;
 }
 .stick.left { left: calc(23px + env(safe-area-inset-left)); }
@@ -270,7 +270,7 @@ main:has(.stick.engaged) .stick:not(.engaged) { opacity: .16; }
   top: 50%; left: 50%; width: 38%; height: 38%;
   background: #fff5d891;
   border-width: 1.5px;
-  box-shadow: 0 2px 4px #28516240;
+  box-shadow: 0 0 0 1.5px #153e4cce, 0 2px 4px #28516240;
 }
 @media (orientation: landscape) {
   main { background-size: auto 39%, auto, auto; background-repeat: repeat-x, no-repeat, no-repeat; }
@@ -311,6 +311,31 @@ main > canvas, #study { -webkit-touch-callout: none; }
 #study-hold.digging circle { stroke: #e67c27; animation-duration: .47s; animation-delay: .18s; }
 @keyframes show-book { from { opacity: 0; } }
 @keyframes read-ring { from { stroke-dashoffset: 100; } to { stroke-dashoffset: 0; } }
+
+#study-book {
+  inset: 0 auto auto 0;
+  width: 48px;
+  height: 48px;
+  translate: -50% -50%;
+  padding: 9px;
+  background: none;
+  box-shadow: none;
+  color: #194c5a;
+  -webkit-touch-callout: none;
+}
+#study-book svg {
+  display: block;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #123e5440);
+  animation: lift-book .32s ease-out;
+}
+#study-book:active svg { scale: .94; }
+#options:not([hidden]) ~ #study-book { visibility: hidden; }
+#study-hold:not([hidden]) ~ #study-book { visibility: hidden; transition: visibility 0s .18s; }
+@keyframes lift-book { from { transform: translateY(5px); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  #study-book svg { animation-name: show-book; }
+}
 
 #study {
   position: fixed;

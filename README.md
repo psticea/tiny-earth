@@ -60,8 +60,9 @@ Japan and something might land on her paw. In blowing desert sand she shields
 her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
 
-**Take a closer look:** In Explore, press and hold an animal, landmark or city home
-for two seconds, until the little book ring fills. Drag the model to turn it
+**Take a closer look:** In Explore, tap the little book that briefly appears
+when you approach or tap an animal, landmark or city home. You can also hold
+the subject for two seconds, until the book ring fills. Drag the model to turn it
 all the way around or tilt it up and down. Spread two fingers on the model
 to zoom in or pinch to zoom out. On desktop, scroll over the model or use
 the **+** and **−** keys. Each model has a name, location and 20–30 word

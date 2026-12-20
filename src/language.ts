@@ -9,6 +9,7 @@ const messages = {
   map: ['Map','Hartă'],
   options: ['World settings','Setări pentru glob și explorare'],
   overview: ['Globe overview','Vezi globul'],
+  openBook: ['Learn more','Află mai multe'],
   touchModel: ['Drag to turn. Pinch to zoom.', 'Trage ca să rotești. Zoom cu două degete.'],
   mouseModel: ['Drag to turn. Scroll to zoom.', 'Trage ca să rotești. Zoom cu rotița.'],
   backToExplore: ['Back to Explore','Înapoi la explorare'],

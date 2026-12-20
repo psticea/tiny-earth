@@ -421,10 +421,13 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     }
   }
 
+  function studyTarget(site:StudySubject) {
+    return 'city' in site ? houses.get(site) : sites.get(site)
+  }
   return {
-    contact, addEncounter, addScenery, addHome, hit, update, sites,
+    contact, addEncounter, addScenery, addHome, hit, update, sites, studyTarget,
     studyModel(site:StudySubject) {
-      const target='city' in site ? houses.get(site) : sites.get(site)
+      const target=studyTarget(site)
       if (!target) throw new Error(`Study model is not loaded: ${site.name}`)
       return target.model
     },

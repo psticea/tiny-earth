@@ -19,6 +19,7 @@ import { closeDetail } from './close-detail.ts'
 import { discoveryReaction, santaReaction } from './discoveries.ts'
 import { placeReaction } from './places.ts'
 import { studyView } from './study.ts'
+import { studyBook } from './study-book.ts'
 
 const host = document.querySelector('main')!
 const cover = document.querySelector<HTMLElement>('#opening')!
@@ -319,15 +320,18 @@ async function startGame() {
     reactionAge=0
   }
   let previous = 0
+  const playerHit=(x:number,y:number)=>animate.hit(camera,canvas,x,y)
+  const book=studyBook(canvas,camera,props,playerHit)
   const study=studyView(paused=>{
     previous=0
     audio.pause(paused)
+    if (paused) book.hide()
   })
   const updateControls = controls(canvas,button,journey,{
     mode: () => host.inert || study.active ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
-    toggle, rotate, select:choose, explore, recenter,
+    toggle, rotate, select:choose, explore, recenter, book,
     hit:(x,y)=>{
-      if (animate.hit(camera,canvas,x,y)) return {tap:'mouse'}
+      if (playerHit(x,y)) return {tap:'mouse'}
       const hit=props.hit(camera,canvas,x,y,options.explorer()==='digger' && !journey.moving)
       if (hit.tap || hit.study || !hit.bare) return hit
       const spot=world.worldToLocal(hit.bare).normalize()
@@ -412,6 +416,7 @@ async function startGame() {
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
+    book.update(!host.inert && canMove())
     names(world.quaternion,t,magnification,!host.inert && options.globe.names(),options.explore.names(),lat,lon)
     const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,explorer:options.explorer(),
       active:reactionAge<2.2,gesturing:!!animate.gestures.current,reduced:reduced.matches,moving:distance>0}

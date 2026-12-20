@@ -1,4 +1,5 @@
 import { Vector2 } from 'three'
+import type { studyBook } from './study-book.ts'
 import type { Journey } from './travel.ts'
 import type { Encounter, StudySubject } from './world.ts'
 
@@ -8,6 +9,7 @@ type Actions = {
   toggle: () => void
   hit: (x:number,y:number) => {tap?:Target,study?:StudySubject,dig?:()=>void}
   explore: (site:Target) => void
+  book: ReturnType<typeof studyBook>
   inspect: (site:StudySubject) => void
   select: (x:number,y:number) => void
   touchTurnRate: (x:number,y:number) => number
@@ -34,6 +36,8 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   let turnRate = 0
   let exploreSpan = 0
   let picked: Target | undefined
+  let subject: StudySubject | undefined
+  const {book}=actions
   const ring=document.querySelector<HTMLElement>('#study-hold')!
   let hold:number | undefined
 
@@ -156,12 +160,12 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     }
     last.copy(point)
   }
-  for (const target of [canvas,button,...sticks] as HTMLElement[]) {
+  for (const target of [canvas,book.button,button,...sticks] as HTMLElement[]) {
     target.addEventListener('pointerdown',e=>{
       const mode=actions.mode()
       if (mode==='transition' || e.button!==0) return
       if (pointers.size) {
-        if (target!==canvas || (gesture!=='rotate' && gesture!=='look' && gesture!=='moving')) return
+        if ((target!==canvas && target!==book.button) || (gesture!=='rotate' && gesture!=='look' && gesture!=='moving')) return
         const second=new Vector2(e.clientX,e.clientY)
         const [first]=pointers.values()
         exploreSpan=mode==='follow' ? second.distanceTo(first) : 0
@@ -178,6 +182,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       dragged=false
       turnRate=0
       picked=undefined
+      subject=undefined
       if (target===button) gesture='button'
       else if (target.classList.contains('stick')) {
         keys.clear()
@@ -190,8 +195,13 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       } else if (mode==='overview') gesture='rotate'
       else {
         gesture=journey.moving ? 'moving' : 'look'
+        if (target===book.button) {
+          subject=book.current
+          return
+        }
         const hit=actions.hit(anchor.x,anchor.y)
         picked=hit.tap
+        subject=hit.study
         if (!keys.size && (hit.study || (!picked && !journey.moving && hit.dig))) startHold(hit.study)
       }
     })
@@ -209,9 +219,18 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       if (ended==='stick') { stop(); return }
       if (dragged || ended==='pinch') return
       if (ended==='button') { stop(); actions.toggle() }
+      else if (target===book.button) {
+        if (subject && subject===book.current && !keys.size && actions.mode()==='follow') actions.inspect(subject)
+      }
       else if (picked) {
-        if (actions.hit(e.clientX,e.clientY).tap===picked) actions.explore(picked)
-      } else if (!keys.size) actions.select(e.clientX,e.clientY)
+        if (actions.hit(e.clientX,e.clientY).tap===picked) {
+          actions.explore(picked)
+          if (subject) book.reveal(subject)
+        }
+      } else if (!keys.size) {
+        if (subject && actions.hit(e.clientX,e.clientY).study===subject) book.reveal(subject)
+        actions.select(e.clientX,e.clientY)
+      }
     })
     for (const event of ['pointercancel','lostpointercapture'] as const) {
       target.addEventListener(event,e=>{
@@ -222,6 +241,9 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     }
   }
   button.addEventListener('click',e=>{ if (e.detail===0) { stop(); actions.toggle() } })
+  book.button.addEventListener('click',e=>{
+    if (!e.detail && book.current && !pointers.size && !keys.size && actions.mode()==='follow') actions.inspect(book.current)
+  })
   canvas.addEventListener('wheel',e=>{
     if (actions.mode()!=='overview') return
     e.preventDefault()
