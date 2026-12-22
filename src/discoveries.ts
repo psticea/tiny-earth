@@ -8,7 +8,7 @@ const {lerp,smoothstep}=T.MathUtils
 
 // Work in the stone's own coordinates so the painted light follows the carved
 // relief, even when the lower courses have been fitted to a hillside.
-function paint(group:T.Object3D,key:string,fragment:string) {
+export function paint(group:T.Object3D,key:string,fragment:string) {
   const state={value:new T.Vector3()}
   const pattern={value:new T.Vector2()}
   const material=new T.MeshStandardMaterial({roughness:.94,vertexColors:true})

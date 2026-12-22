@@ -104,7 +104,7 @@ const face = /* glsl */ `
 const brushes = { flowers, grove, architecture, face }
 const trees = new Set<ModelName>(earth.woods.map(tree=>tree.family))
 const buildings = new Set(['Giza','Wall','Machu','Colosseum','Treasury','Castillo','Borobudur',
-  'Taj','UlughBeg','TilyaKori','SherDor','Peles','Cottage'])
+  'Taj','UlughBeg','TilyaKori','SherDor','Peles','Cottage','Angkor'])
 
 export function closeDetail() {
   const strength = {value:0}

@@ -484,43 +484,74 @@ function bridge() {
 function sugarloaf() {
   const root=joint(null,'Sugarloaf')
   island(root,.702,.459,sea,.73,.028)
-  const foliage=['#2f6045','#4d8344','#7ca741','#a7bf4c']
-  // Rounded striations in the pale granite rise through the coastal forest.
-  function morro(x,z,w,h,lean) {
-    const rows=[[-.074,.815,'#926d49'],[.029,1.07,'#ded485'],[.144,1.036,foliage[0]],[.219,1,foliage[1]],
-      [.266,.928,foliage[2]],[.317,.865,'#797752'],[.42,.811,'#998979'],[.6,.741,'#bea889'],
-      [.75,.631,'#baad93'],[.822,.575,'#cfc19d'],[.879,.5,'#9e9a72'],
-      [.912,.458,foliage[1]],[.939,.416,foliage[2]],[.971,.327,foliage[3]],[1,0,foliage[1]]]
-    sewn(root,rows,w<.25 ? 16 : 36,([v,r],a)=>{
-      const k=w*r*(1+.058*sin(a*6+v+x*4)+.039*sin(10*a+1.8*v))
-      return [x+lean*v+k*sin(a),.115+(h-.115)*v+.02*r*cos(4*a+v),z+.86*k*cos(a)]
-    },([v,,c],a)=>blend(c,v>.9 ? '#39603e' : '#47494a',
-      .098*(1+sin(5*a+v-x*7))+.205*cos(7*a+v)**6))
-    for(let i=0;i<(w<.25 ? 6 : 11);i++) {
-      const a=2.4*i
-      const r=w*(.28+.08*cos(i*4))
-      oval(root,foliage[i%4],x+.845*w*sin(a),.178+.048*sin(i*4)+.082*h,z+.715*w*cos(a),r,r*1.15,r,8)
+  const foliage=['#175648','#337745','#70a83d','#acd14c']
+  // The bare, streaked face sweeps down into the bay. The forest climbs higher
+  // in the saddle and on the sheltered side than on the seaward granite.
+  function morro(x,z,w,h,lean,main=false) {
+    const rows=[[.049,.91,'#4c5658'],[.121,1.03,'#5c6462'],[.15,1.02,'#9e9180'],
+      [.191,.961,'#c3ac83'],[.236,.89,'#aa9b84'],[.294,.839,'#af9d85'],[.375,.791,'#bfb29d'],
+      [.488,.741,'#ccbaa0'],[.607,.689,'#d4c3a6'],[.718,.633,'#c9b9a1'],[.793,.574,'#dac5a3'],
+      [.86,.513,'#e1cda7'],[.918,.42,'#cfb78e'],[.96,.333,'#aaaf69'],[.987,.227,foliage[2]],[1,0,foliage[1]]]
+    const surface=([v,r],a)=>{
+      const u=a+.22*v+.051*sin(5*a+2*v)
+      const k=w*r*(1+.059*sin(3*u)+.022*cos(8*u)+.015*sin(15*u-v))
+      const y=.115+(h-.115)*(v-.115)/.885
+      return [x+lean*v+k*sin(a),y+.013*r*cos(5*a+v),z+k*.88*cos(a)-.048*v]
+    }
+    const canopy=a=>main ? .215-.138*cos(a*2)+.079*sin(3*a+.5) : .61+.19*sin(3*a)+.067*cos(8*a)
+    sewn(root,rows,main ? 64 : 32,surface,([v,,c],a)=>{
+      const u=a+.19*v+.027*sin(6*a+7*v)
+      const grain=.09*(1+sin(11*u))+.31*cos(5*u-.68)**10+.17*sin(19*u+v)**6
+      const wet=blend(c,'#424756',grain*(.8+.2*cos(11*v+3*u)))
+      const green=blend(foliage[0],foliage[2],.64+.17*sin(9*u)+.2*sin(17*v))
+      return blend(wet,green,T.MathUtils.smoothstep(canopy(a)-v,-.055,.045))
+    })
+    const trees=main ? 23 : w>.25 ? 17 : 9
+    for(let i=0;i<trees;i++) {
+      const a=i*tau/trees
+      const v=canopy(a)-.045
+      if(v<.19 || (!main && cos(a)>.61 && v>.62)) continue
+      const j=rows.findIndex(row=>row[0]>v)
+      const [lo,r]=rows[j-1], [hi,end]=rows[j]
+      const [tx,ty,tz]=surface([v,T.MathUtils.lerp(r,end,(v-lo)/(hi-lo))],a)
+      const size=w*(.169+.038*cos(7*i))
+      oval(root,foliage[i%3],tx,ty,tz,size,size*.79,size,8)
+      if(i%3) oval(root,foliage[2+i%2],tx-.017,ty+size*.47,tz,size*.76,size*.54,size*.79,7)
     }
   }
-  morro(-.354,-.021,.321,.451,-.035)
-  morro(.291,-.06,.354,.91,.055)
-  morro(-.011,-.19,.202,.386,-.047)
+  morro(-.348,-.023,.307,.451,-.045)
+  morro(.274,-.055,.37,.918,.076,true)
+  morro(-.057,-.17,.195,.364,-.054)
+  // A pair of wind-bent palms mark the low, forested Urca shore.
+  for(const [x,z,h] of [[-.543,.131,.246],[-.461,.194,.179]]) {
+    oval(root,'#bfb189',x,.122,z,.084,.06,.069,9)
+    oval(root,foliage[2],x-.012,.156,z-.022,.065,.039,.061,9)
+    cord(root,'#805737',.014,[[x,.096,z],[x-.026,.123+h*.5,z],[x-.047,.123+h,z]],6)
+    for(let i=0;i<7;i++) {
+      const a=i*2.4, length=h*(.413+.093*sin(a*3))
+      sewn(root,steps(5),5,(v,b)=>{
+        const r=.027*sin(v*PI)**.65
+        return [x-.047+length*v*sin(a)+r*cos(a)*cos(b),
+          .123+h+length*(1.79*v-2.03*v*v)+.36*r*sin(b),z+length*v*cos(a)-r*sin(a)*cos(b)]
+      },v=>blend(foliage[1],foliage[3],v))
+    }
+  }
   for(const [x,y] of [[-.394,.437],[.359,.899]]) {
-    slab(root,'#d49a5b',x,y-.034,.046,.17,.063,.246)
-    slab(root,'#ffebc0',x,y+.017,.073,.144,.067,.151)
-    slab(root,'#31566b',x,y+.042,.076,.148,.034,.155)
-    slab(root,'#d76034',x,y+.075,.071,.185,.026,.19)
+    slab(root,'#b67842',x,y-.041,-.008,.199,.066,.275)
+    slab(root,'#ffebc0',x,y+.017,.032,.166,.067,.169)
+    slab(root,'#225268',x,y+.042,.034,.171,.034,.174)
+    slab(root,'#ea5624',x,y+.075,.034,.209,.026,.207)
   }
   const cable=t=>[-.394+.753*t,.517+.462*t-.044*sin(PI*t),.226]
   for(const [x,y] of [[-.394,.517],[.359,.979]]) {
-    cord(root,'#384854',.009,[[x,y,.135],[x,y,.237]],1)
+    cord(root,'#384854',.009,[[x,y,.102],[x,y,.237]],1)
     for(const s of sides) {
-      cord(root,'#fcd78f',.008,[[x+s*.061,y-.05,.141],[x+s*.029,y,.219],[x,y,.226]],2)
-      slab(root,ivory,x+s*.036,y-.041,.153,.009,.038,.009)
+      cord(root,'#fcd78f',.009,[[x+s*.061,y-.05,.115],[x+s*.029,y,.219],[x,y,.226]],2)
+      slab(root,ivory,x+s*.045,y-.041,.124,.011,.047,.011)
     }
   }
-  cord(root,'#394650',.008,steps(14).map(cable),16)
-  cord(root,'#435963',.004,steps(14).map(t=>{
+  cord(root,'#263845',.009,steps(14).map(cable),16)
+  cord(root,'#435963',.005,steps(14).map(t=>{
     const [x,y,z]=cable(t)
     return [x,y-.009*sin(PI*t),z-.036]
   }),16)
@@ -533,15 +564,15 @@ function sugarloaf() {
     oval(car,'#ffbc36',.018*s,.009*s,.01,.007,.007,.003,8)
   }
   // The Bondinho has panoramic wraparound windows and a flared, bright skirt.
-  const body=[[-.185,0,steel],[-.185,.69,steel],[-.179,.78,'#c3491d'],[-.16,.95,'#ff8923'],
-    [-.15,.987,'#ffc334'],[-.146,1,ivory],[-.139,1,ivory],[-.136,1,'#123548'],[-.102,.966,'#246884'],
-    [-.089,.94,'#56b0bc'],[-.085,.927,steel],[-.082,.948,ivory],[-.075,1,ivory],
-    [-.068,.949,'#ffbc35'],[-.061,.668,'#ffdf7a'],[-.06,0,steel]]
-  const shell=(r,y,a)=>[.094*r*soft(sin(a),.64),y,.072*r*soft(cos(a),.64)]
+  const body=[[-.202,0,steel],[-.202,.69,steel],[-.196,.78,'#c3491d'],[-.177,.95,'#ff8c0d'],
+    [-.16,.987,'#ffbe13'],[-.156,1,ivory],[-.149,1,ivory],[-.146,1,'#103246'],[-.104,.966,'#146588'],
+    [-.089,.94,'#71c8d8'],[-.085,.927,steel],[-.082,.948,ivory],[-.075,1,ivory],
+    [-.068,.949,'#ffac1f'],[-.061,.668,'#ffdb5b'],[-.06,0,steel]]
+  const shell=(r,y,a)=>[.105*r*soft(sin(a),.64),y,.072*r*soft(cos(a),.64)]
   sewn(car,body,32,([y,r],a)=>shell(r,y,a),([,,c],a)=>blend(c,steel,.19*cos(4*a+.3)**4))
   for(let i=0;i<12;i++) {
     const a=i*PI/6
-    cord(car,ivory,.0035,[shell(.999,-.144,a),shell(.94,-.079,a)],1)
+    cord(car,ivory,.004,[shell(.999,-.154,a),shell(.94,-.079,a)],1)
   }
   return root
 }
@@ -550,21 +581,21 @@ function victoria() {
   const root=joint(null,'Victoria')
   const foam='#e5fff2', basalt='#514651'
   // The basalt shelf ends just behind the curtain. Its back is buried in the upstream slope.
-  sewn(root,[[0,.35,.04],[.16,.355,-.009],[.38,.343,-.044],[.65,.342,-.091],
-    [.725,.352,-.097],[.763,.351,-.119],[.784,.334,-.141],[.787,0,-.23]],48,
+  sewn(root,[[0,.449,.041],[.16,.457,.001],[.38,.449,-.04],[.65,.452,-.084],
+    [.725,.454,-.099],[.763,.452,-.119],[.784,.448,-.141],[.787,0,-.23]],48,
   ([y,w,front],a)=>{
     const v=(1+soft(cos(a),.32))*.5
     return [w*soft(sin(a),.36),y,-.36+v*(front+.36+.012*cos(a*13+y))
       +(1-v)*.014*cos(a*18+3*y)*(1-y)]
   },([y],a)=>blend(basalt,'#997050',.3+.2*sin(11*a+y)+.28*sin(y*15)))
 
-  // Cross sections of two unequal, eroded banks, low and broad below the spray.
-  // The wide toes meet the soil; the mossy crests climb towards opposite ends of the brink.
-  const bank=[[.368,0,0],[.339,.035,.064],[.296,.096,.113],[.241,.137,.151],
-    [.206,.146,.223],[.16,.234,.298],[.121,.36,.327],[.064,.487,.414],
-    [.039,.473,.567],[.006,.582,.668],[-.028,.728,.745],[-.061,.855,.831],
-    [-.084,.915,.87],[-.123,.941,.892],[-.162,.942,.91],[-.201,.931,.967],
-    [-.234,.912,1],[-.267,.887,.996],[-.31,.862,.963],[-.346,.836,.893],
+  // A transverse chasm between the brink and the opposing headlands. Only
+  // the narrow outlet between the two rocky spurs continues downstream.
+  const bank=[[.368,0,0],[.339,.083,.113],[.296,.176,.246],[.241,.288,.324],
+    [.206,.308,.353],[.16,.345,.378],[.121,.313,.332],[.088,.267,.291],
+    [.039,.283,.337],[.006,.448,.473],[-.028,.672,.661],[-.061,.812,.807],
+    [-.084,.865,.836],[-.123,.887,.862],[-.162,.899,.876],[-.201,.893,.924],
+    [-.234,.871,1],[-.267,.864,.982],[-.31,.858,.94],[-.346,.836,.893],
     [-.36,.82,.84],[-.379,.8,.815],[-.38,0,0]]
   const section=[[.172,0,basalt],[.188,.354,'#53434a'],[.225,.62,'#785749'],[.26,.798,'#59474a'],
     [.287,.892,'#967051'],[.305,.944,'#776349'],[.325,.978,'#688840'],[.35,1,'#a7b94e'],
@@ -576,59 +607,71 @@ function victoria() {
     patch(root,s>0 ? section : [...section].reverse(),bank,([x,v],[z,left,right])=>{
       const h=s>0 ? right : left
       const furrow=sin(36*z+3*v+s)+.56*sin(71*z+5*x)
-      const inlet=T.MathUtils.smoothstep(-z,.27,.36)
-      const toe=T.MathUtils.smoothstep(z,.036,.295)
-      const edge=x+(.046*toe-.044*inlet)*(1-T.MathUtils.smoothstep(x,.337,.484))
-      const width=edge-(.091*toe+.071*inlet)*T.MathUtils.smoothstep(x,.275,.53)+.009*furrow*sin(PI*v)
+      const inlet=T.MathUtils.smoothstep(-z,.2,.36)
+      const toe=T.MathUtils.smoothstep(z,.058,.243)
+      const edge=T.MathUtils.lerp(.401-.169*inlet,.154+.026*s,toe)
+      const width=T.MathUtils.lerp(edge,.53-.071*inlet-.083*toe,(x-.172)/.358)
+        +.008*furrow*sin(PI*v)
+      const cliff=T.MathUtils.smoothstep(z,.02,.121)*(1-T.MathUtils.smoothstep(z,.16,.286))
       return [s*width,h*(v+.038*furrow*v*(1-v)),
-        z+.021*sin(22*x+s+v*3)*Math.min(1,8*(.38-abs(z)))]
+        z+.021*sin(22*x+s+v*3)*Math.min(1,8*(.38-abs(z)))+.044*cliff*(1-v)]
     },([x,v,c],[z])=>{
-      const bankColor=v>.85 && z>-.044 ? blend(c,'#936c4e',.7+.27*sin(z*37+s*2)) : c
+      const bankColor=v>.85 && z>-.044 ? blend(c,'#936c4e',.31+.27*sin(z*37+s*2)) : c
       return blend(bankColor,v>.89 ? '#45652f' : '#49343e',
         .141*(1+sin(31*z+v*4+s))+.135*cos(14*x+42*z)**4)
     })
   }
 
   // One surface from the incoming river, over the changing lip and into the shallows.
-  // Leave the terminal sections level and open for the terrain waterways.
+  // Roll the level ends just below the terrain to seal the waterline at both banks.
   const river=joint(root,'Zambezi')
-  const flow=[[.36,.025,.22,'#60cacc',0],[.304,.025,.23,'#55c3c6',0],
-    [.245,.026,.259,'#4db4bf',.12],[.179,.03,.29,'#70d5cc',.24],
-    [.136,.034,.319,'#a0e5d8',.53],[.103,.057,.332,foam,.74],
-    [.077,.116,.335,'#99d9d9',.91],[.048,.249,.33,'#79c5cf',1],
-    [.018,.41,.306,'#89d2db',1],[-.004,.55,.302,'#b1e5df',1],
-    [-.022,.666,.297,'#a3e0dc',1],[-.042,.731,.296,'#ccf3e6',1],
-    [-.063,.767,.293,foam,.95],[-.096,.792,.298,'#c4efdf',.81],
-    [-.143,.8,.31,'#79d8c7',.49],[-.216,.8,.304,'#58c8bc',.24],
-    [-.287,.8,.294,'#48b7b4',.12],[-.36,.8,.28,'#53c0bc',0]]
-  const stream=(t,[z,y,w,,k])=>[(2*t-1)*w,y+.005*k*sin(34*t),
-    z+k*(.022*sin(11*t+y)+.015*cos(37*t)+.006*sin(101*t+y))]
-  patch(river,steps(64),flow,stream,(t,[,y,,c,k])=>blend(c,'#237d9c',
-    k*(.124+.109*sin(69*t+y)+.192*cos(13*t+y)**6)))
-  // Livingstone Island divides the brink; two white shoulders fan out beneath it.
-  const split=.365
-  for(const s of sides) {
-    patch(river,steps(4),flow.slice(5,15),(u,row)=>{
-      const t=split+s*(.048+.069*row[1])+(u-.5)*(.044+.036*sin(4*row[1]))
-      const [x,y,z]=stream(t,row)
-      return [x,y+.007*sin(PI*u),z+.01*sin(PI*u)]
-    },(u,row)=>blend(row[3],foam,sin(PI*u)*row[4]))
+  const flow=[[.36,0,.221,'#357787',0],[.36,.025,.22,'#60cacc',0],[.304,.025,.23,'#55c3c6',0],
+    [.245,.026,.259,'#3799a9',.12],[.179,.03,.369,'#429fae',.24],
+    [.136,.034,.411,'#95ded4',.53],[.103,.057,.438,foam,.74],
+    [.077,.116,.446,'#b3e9e1',.91],[.048,.249,.443,'#68bfd1',1],
+    [.018,.41,.445,'#8dd8de',1],[-.004,.55,.448,'#c1ede6',1],
+    [-.022,.666,.448,'#b0ebdf',1],[-.042,.731,.448,'#e1fff6',1],
+    [-.063,.767,.446,foam,.95],[-.096,.792,.449,'#c4efdf',.81],
+    [-.143,.8,.441,'#79d8c7',.49],[-.216,.8,.42,'#58c8bc',.24],
+    [-.287,.8,.358,'#48b7b4',.12],[-.36,.8,.28,'#53c0bc',0],[-.36,.77,.28,'#308888',0]]
+  const stream=(t,[z,y,w,,k])=>[(2*t-1)*w,y+.006*k*sin(34*t),
+    z+k*(.018*sin(19*t+y)+.012*cos(37*t)+.006*sin(101*t+y))]
+  patch(river,steps(128),flow,stream,(t,[z,y,,c,k])=>{
+    const water=blend(c,'#20799c',k*(.147+.12*sin(69*t+y)+.32*cos(17*t+y)**6))
+    const braid=sin(44*t+.69*sin(18*t+y)+.16*cos(5*y+t))**8
+    const froth=.5+.5*sin(97*t+4*y+1.3*sin(48*t+13*z))
+    return blend(water,foam,k*(.97*braid+.59*froth**4))
+  })
+  // The islands sit on projections of the basalt cliff, not on the water.
+  for(const [x,w,depth,h] of [[-.294,.061,.109,.856],[.097,.089,.137,.894],[.331,.034,.077,.833]]) {
+    const rows=[[.03,1.08,-.015,basalt],[.16,1.24,-.013,'#4b3e4b'],[.29,.97,-.04,'#664f49'],
+      [.48,.702,-.066,'#794e3f'],[.63,.69,-.087,'#584044'],[.72,.765,-.098,'#876048'],
+      [.81,.781,-.111,'#613e3a'],[.887,.93,-.112,'#9e784e'],[.927,1,-.113,'#674d43'],
+      [.961,.952,-.116,'#69883d'],[.987,.753,-.11,'#aabd4d'],[1,0,-.11,'#92aa48']]
+    sewn(root,rows,19,([v,r,z],a)=>{
+      const k=r*(1+.086*sin(5*a+v)+.06*cos(3*a+3*v))
+      const setback=x<0 ? .061 : x>.25 ? .092 : 0
+      return [x+w*k*soft(sin(a),.74)+.052*sin(6*v+5*x)*r*(1-v),v*h,
+        z+depth*k*soft(cos(a),.72)-setback*(1-T.MathUtils.smoothstep(v,.61,.97))]
+    },([,,,c],a)=>blend(c,basalt,.154*(1+cos(5*a))))
+    for(let i=0;i<6;i++) {
+      const a=i*2.4, r=w*(.44+.111*cos(i))
+      oval(root,['#376740','#66913e','#96be41'][i%3],x+w*.49*sin(a),h-.012+.007*sin(i),
+        -.11+depth*.38*cos(a),r,r*.91,r*1.34,8)
+    }
   }
-  turn(root,-.08,-.112,[[.679,.036,basalt],[.777,.074,'#795954'],[.803,.066,'#9d774e'],
-    [.822,.051,'#62823a'],[.832,0,'#a4bf43']],13,.82,.99)
-  for(let i=0;i<4;i++) oval(root,i%2 ? '#628335' : '#91a839',-.116+.023*i,
-    .825+.01*sin(4*i),-.119+.015*cos(i),.025,.03,.031,8)
-  for(let i=0;i<15;i++) {
-    const t=(i+.48)/15
-    const [x,,z]=stream(t,flow[5])
-    const r=.038+.009*cos(i*4)
-    oval(root,i%2 ? '#b4e9e3' : '#c6f5e7',x,.064,z,r,r*(1.13+.21*sin(i)),r,8)
-    oval(root,foam,x,.039,z+.039,r*1.14,r*.49,r*.95,8)
+  for(let i=0;i<21;i++) {
+    const t=.104+.792*(i+.48)/21
+    const [x,,z]=stream(t,flow[6])
+    const r=.045+.013*cos(i*4)+.009*sin(i)
+    const lift=r*(1.31+.29*sin(i))
+    oval(root,i%2 ? '#b4e9e3' : '#c6f5e7',x,Math.max(.066,lift+.001),z,r,lift,r,8)
+    oval(root,foam,x,.046,z+.033,r*1.14,r*.59,r*.95,8)
   }
   // Spalled blocks interrupt the wider ledge and carry the wet banks down into the pool.
-  for(const [x,z,w,d,h] of [[-.258,.113,.094,.113,.242],[.262,.091,.083,.091,.205],
-    [.35,.204,.098,.114,.21],[-.315,.263,.091,.074,.123],[.222,.282,.056,.053,.079],
-    [-.213,.324,.052,.041,.058],[-.244,-.074,.079,.084,.842],[.225,-.091,.061,.063,.806]]) {
+  for(const [x,z,w,d,h] of [[-.315,.169,.119,.084,.311],[.343,.147,.098,.075,.374],
+    [.35,.204,.098,.114,.345],[-.234,.263,.105,.084,.246],[.222,.299,.069,.066,.178],
+    [-.169,.324,.053,.044,.114],[-.451,-.074,.058,.084,.868],[.451,-.091,.058,.063,.853]]) {
     const rows=[[0,1,basalt],[.32,.965,'#5b514f'],[.64,.836,'#786055'],[.843,.764,'#9b7050'],
       [.929,.665,'#705d45'],[.973,.573,h>.2 ? '#748d3e' : '#a6845b'],[1,0,h>.2 ? '#a5b84c' : '#bea477']]
     sewn(root,rows,14,([v,r],a)=>{
@@ -636,8 +679,8 @@ function victoria() {
       return [x+w*radius*sin(a),v*h,z+d*radius*cos(a)-v*.035]
     },([,,c],a)=>blend(c,basalt,.19*(1+sin(a*5+x))))
   }
-  for(const [x,y,z,r] of [[.386,.94,-.245,.069],[-.37,.912,-.157,.083],
-    [.337,.827,-.079,.063],[-.354,.171,.178,.087],[.336,.201,.179,.062]]) {
+  for(const [x,y,z,r] of [[.446,.925,-.223,.063],[-.451,.881,-.157,.068],
+    [.449,.845,-.102,.059],[-.298,.318,.17,.083],[.341,.356,.159,.074]]) {
     for(let i=0;i<5;i++) {
       const a=2.4*i
       oval(root,['#527737','#799737','#a1b443'][i%3],x+r*.55*sin(a),y+.013*sin(4*i),
@@ -741,25 +784,44 @@ function uluru() {
   const root=joint(null,'Uluru')
   island(root,.794,.519,sand,.74,.028)
   const cliff=joint(root,'Sandstone')
-  // Water-worn vertical flutes are deeper at the foot and flatten out over the crown.
-  const profile=[[.067,.793,'#933934'],[.138,1,'#a93f30'],[.19,.982,'#c85232'],[.234,.956,'#ca5734'],
-    [.319,.903,'#b94f35'],[.483,.861,'#cd5433'],[.583,.84,'#e16a3a'],[.672,.818,'#d65c36'],
-    [.73,.797,'#e06437'],[.808,.763,'#d8552c'],[.86,.727,'#df6937'],[.903,.675,'#ef753e'],
-    [.938,.594,'#f78247'],[.958,.512,'#f79450'],[.968,.41,'#ef8342'],[.975,.254,'#ee8445'],
-    [.982,.115,'#ee773d'],[.984,0,'#f98747']]
-  const groove=(a,v)=>{
-    const u=a+.07*v+.021*sin(3*a+6*v)
-    return .08*(1+sin(11*u))+.29*sin(8*u+4)**6+.82*cos(5*u-.4)**12+.49*sin(13*u+4)**6
+  // Sweep over the long spine, from the steep western bluff to the low eastern toe.
+  // Each station sets summit height, half-depth and the offset of the watershed.
+  const spine=[[-.741,.083,.035,-.032],[-.715,.243,.112,-.037],[-.687,.314,.16,-.044],
+    [-.652,.602,.227,-.047],[-.616,.743,.286,-.051],[-.562,.842,.341,-.047],
+    [-.473,.91,.388,-.038],[-.37,.932,.418,-.02],[-.276,.971,.436,.002],
+    [-.19,.97,.418,.022],[-.072,.994,.405,.028],[.08,.978,.428,.017],
+    [.16,.94,.441,.003],[.23,.931,.443,-.008],[.328,.944,.418,-.026],
+    [.418,.897,.393,-.034],[.493,.791,.355,-.03],[.557,.627,.306,-.01],
+    [.616,.405,.239,.006],[.684,.288,.156,.014],[.722,.185,.092,.014],[.752,.081,.026,.01]]
+  const sections=spine.slice(1).flatMap((end,i)=>{
+    const start=spine[i], count=Math.ceil((end[0]-start[0])/.016)
+    return steps(count).slice(i ? 1 : 0).map(t=>start.map((v,j)=>T.MathUtils.lerp(v,end[j],t)))
+  })
+  const flank=[[0,.92,'#8b3232'],[.056,1,'#a63d2f'],[.119,.99,'#cc5731'],[.185,.94,'#be472e'],
+    [.27,.902,'#b8482f'],[.38,.86,'#d3542d'],[.52,.826,'#d95128'],[.625,.8,'#ce502f'],
+    [.714,.765,'#de5b2c'],[.81,.721,'#e45e2b'],[.878,.664,'#eb672f'],[.925,.564,'#ed7034'],
+    [.963,.451,'#f78342'],[.981,.318,'#f88742'],[.995,.159,'#ed7838']]
+  const profile=[...flank,[1,0,'#f97e39'],...flank.map(([v,d,c])=>[v,-d,c]).reverse()]
+  // Incisions follow individual runoff paths. Some fork; others end at shallow caves.
+  const bell=t=>Math.exp(-t*t)
+  const relief=([x,h,w,z],[v,d,c])=>{
+    const u=x-.04*v+.009*sin(17*x+6*v)
+    const wall=T.MathUtils.smoothstep(abs(d),.26,.8)
+    const channel=d>0 ? .86*bell((u+.402)/.034)+.46*bell((u+.328-.064*v)/.021)
+      +.68*bell((u+.121+.044*v)/.027)*v+.83*bell((u-.205+.092*v)/.046)
+      +.4*bell((u-.244)/.018)+.67*bell((u-.446-.07*v)/.029)
+      : .81*bell((u+.245)/.058)+.61*bell((u-.06-.075*v)/.028)+.86*bell((u-.356)/.043)
+    const hollow=bell((v-.195)/.127)*(bell((x+.21)/.086)+.84*bell((x-.356)/.06))
+    const wear=wall*(channel+.95*hollow)
+    const grain=sin(17*x+3*d+2*v)+.54*cos(41*x-5*d+3*v)+.32*sin(68*x+6*v)
+    const layer=.5+.5*sin(32*v+6*x+grain)
+    const out=d*(1+.026*grain-.17*wear+.012*layer)
+    const summit=h+.013*grain-.042*channel*wall
+    return {point:[x,.08+(summit-.08)*v,z+w*out],
+      color:blend(c,'#682332',.71*wear+.095*layer+.038*grain)}
   }
-  // Dark mineral streaks below shallow, rain-scoured hollows.
-  const runoff=(a,v)=>cos(7*a+.56*v+.21*sin(5*a+3*v))**18*(.55+.45*cos(4*a))*T.MathUtils.smoothstep(.93-v,0,.26)
-  sewn(cliff,profile,112,([v,r],a)=>{
-    const k=r*(1+.027*cos(6*a)+.043*sin(3*a)-.141*groove(a,v)-.029*runoff(a,v))
-    const dip=r*(.082*sin(a+.68)+.042*cos(3*a+2)+.027*sin(6*a)+.038*groove(a,v))
-    return [.739*k*soft(sin(a),.68)-.079*v,.096+(v-.096)*(1-dip),
-      .448*k*soft(cos(a),.71)+.042*sin(a*3)*r]
-  },([v,,c],a)=>blend(c,'#722b32',groove(a,v)*(.63-.28*v)+.067*cos(a*8+v)+.4*runoff(a,v)))
-  for(const [x,z] of [[-.32,.404],[.534,.316]]) {
+  patch(cliff,sections,profile,(s,p)=>relief(s,p).point,(s,p)=>relief(s,p).color)
+  for(const [x,z] of [[-.42,.369],[.489,.337]]) {
     for(const s of sides) {
       cord(root,'#684534',.009,[[x,.119,z],[x,.174,z],[x+s*.037,.213,z+.016*s]],4)
       oval(root,'#54643c',x+s*.036,.208,z+.016*s,.055,.027,.04,9)

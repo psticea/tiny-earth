@@ -24,6 +24,9 @@ export const landmarks = [
   { name:'gastown', lat:49.82, lon:-122.35, rotation:108, approach:235, sideView:.68, distance:.92, clearance:.35, width:.69, rise:.73, depth:.69 },
   { name:'peles', lat:45.36, lon:25.54, rotation:-19, approach:45, sideView:1.65, distance:.61, clearance:.56, width:.48, rise:.65, depth:.44 },
   { name:'santa', lat:86, lon:-105, rotation:-19, sideView:.62, distance:1.24, clearance:.59, width:.77, rise:.88, depth:.75 },
+  { name:'djenne', lat:13.91, lon:-4.55, rotation:142, approach:195, sideView:.68, distance:1.1, clearance:.65, width:.45, rise:.48, depth:.42 },
+  { name:'monument', lat:36.98, lon:-110.1, rotation:65, approach:285, sideView:.58, distance:1.13, clearance:.70, width:.43, rise:.45, depth:.39 },
+  { name:'angkor', lat:13.72, lon:103.88, rotation:114, approach:235, sideView:1.6, distance:.66, clearance:.58, width:.35, rise:.39, depth:.33 },
 ] as const
 
 // Half-width and rear/front reach in model heights. Include the trunk,
@@ -50,6 +53,9 @@ export const footprints = {
   camel: {halfWidth:.30,rear:.79,front:.77},
   giraffe: {halfWidth:.20,rear:.37,front:.62},
   otter: {halfWidth:.86,rear:1.34,front:1.81},
+  puffin: {halfWidth:.68,rear:.68,front:.68},
+  orangutan: {halfWidth:.57,rear:.57,front:.57},
+  capybara: {halfWidth:.55,rear:.76,front:1.14},
 }
 
 export const animals = [
@@ -79,6 +85,9 @@ export const animals = [
   { id:'camel', name:'camel', lat:44, lon:101, rotation:-144, approach:75, sideView:.62, distance:1.22, height:.65 },
   { id:'giraffe', name:'giraffe', lat:-26.1, lon:25, rotation:-57, sideView:.56, distance:1.3, height:.86 },
   { id:'otter', name:'otter', lat:51, lon:-169, rotation:-51, sideView:.62, distance:1.18, height:.32, immersion:.34 },
+  { id:'puffin', name:'puffin', lat:64.76, lon:-21.1, rotation:135, approach:190, sideView:2.6, distance:.51, height:.36 },
+  { id:'orangutan', name:'orangutan', lat:-2.95, lon:114.45, rotation:-71, approach:50, sideView:1.05, distance:.765, height:.52 },
+  { id:'capybara', name:'capybara', lat:-16.7, lon:-56.63, rotation:135, approach:285, sideView:.65, distance:1.14, height:.44 },
 ] as const
 
 export type Encounter = typeof landmarks[number] | typeof animals[number]
@@ -116,12 +125,12 @@ export const earth = {
   swimMultiplier: 1.3,
   // Latitude/longitude pairs spaced by surface distance, not by map projection.
   starts: [
-    [66,-137], [35,-115.5], [64,-114.5], [54.6,-110.9], [21,-103.5],
+    [66,-137], [33.24,-115.06], [64,-114.5], [54.6,-110.9], [21,-103.5],
     [31,-102.5], [47.5,-94], [35,-91.5], [65.5,-91.5], [31.5,-83],
     [-2.5,-75.5], [44.9,-72.9], [58.1,-72.3], [-42,-67], [-10.5,-66.5],
-    [7.4,-65.6], [-30.1,-64.7], [51.6,-61.8], [-20.5,-59.5], [.5,-55.5],
+    [7.4,-65.6], [-30.1,-64.7], [51.6,-61.8], [-21.55,-59.6], [.5,-55.5],
     [-32,-54.5], [-9,-51.5], [-19,-47], [65.1,-43.6], [-10.5,-39],
-    [75,-29], [16,-14.5], [9.5,-6.5], [22.5,-5.5], [-74.3,-3.1],
+    [75,-29], [16,-14.5], [9,-7], [22.5,-5.5], [-74.3,-3.1],
     [31.9,-.6], [14.5,2.5], [21.5,8.5], [.6,11.1], [30,11],
     [-18,14], [-26,17], [10.5,17], [22,18], [-11.5,19],
     [44.3,19.1], [.5,21.5], [29.5,22], [52.9,23.6], [15.5,25],
@@ -131,8 +140,8 @@ export const earth = {
     [20.5,53.5], [51.5,54], [29,55.5], [41,57.9], [29.5,65.5],
     [49.5,68.5], [24,73], [15.6,75.6], [65.5,77.9], [43.2,79.3],
     [33,79.5], [55,82], [-71.1,83.1], [24,83.5], [32.1,92.9],
-    [61.5,93], [45.5,93.5], [20.5,95.5], [55,103.5], [24,105.5],
-    [14.4,105.7], [67.5,109], [38.5,110.5], [25,116], [58.5,117],
+    [61.5,93], [45.5,93.5], [20.5,95.5], [55,103.5], [27.6,107.7],
+    [20.99,103.7], [67.5,109], [38.5,110.5], [25,116], [58.5,117],
     [-23.5,118], [48.5,118], [-70.5,119.5], [-30,127.5], [-19.1,127.9],
     [54,129.5], [46.4,132.9], [62.5,135], [-24.5,137.5], [-5.5,140],
     [69.5,144.5], [-29,147.5], [63.1,155.9], [-76.5,156.7], [66.4,176.5],
@@ -169,6 +178,8 @@ export const earth = {
     castillo:'castillo.glb', registan:'registan.glb', borobudur:'borobudur.glb', torres:'torres.glb',
     gastown:'gastown.glb', peles:'peles.glb', santa:'santa.glb', beaver:'beaver.glb',
     muskox:'muskox.glb', camel:'camel.glb', giraffe:'giraffe.glb', otter:'otter.glb',
+    puffin:'puffin.glb', orangutan:'orangutan.glb', capybara:'capybara.glb',
+    djenne:'djenne.glb', monument:'monument.glb', angkor:'angkor.glb',
     birch:'birch.glb', acacia:'acacia.glb', baobab:'baobab.glb', eucalyptus:'eucalyptus.glb',
     cherry:'cherry.glb', understory:'understory.glb',
   },

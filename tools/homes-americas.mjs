@@ -153,6 +153,8 @@ function mexico() {
 function buenosaires() {
   const root=joint(null,'BuenosAires'), windows=joint(root,'Windows')
   const plaster='#f9c98c', sandstone='#ce895e', green='#15625e', iron='#373449', wine='#893b36'
+  // Present the street and the long patio together on approach.
+  root.rotation.y=-.49
   const front=.729
   // Raised street salon, with projecting limestone courses and a high attic.
   courses(root,0,.504,.932,.45,[
@@ -218,7 +220,11 @@ function buenosaires() {
       patch(root,sides,steps(14),(t,j)=>at(u+t*.018,y+.02+j*(h-.036)/14,.054+t*s*.007+j%2*.005),
         (_,j)=>j%2?'#61a88f':'#124749')
     }
-    if(a===PI/2) return
+    if(a===PI/2) {
+      for(const s of sides) slab(root,green,...at(s*w/2,y,.019),w-.005,.067,.015).rotation.y=a
+      oval(root,brass,...at(.016,y+.119,.028),.009,.013,.009,6)
+      return
+    }
     for(const v of [0,.114]) cord(root,iron,.009,[at(-w-.022,y+v,.064),at(w+.022,y+v,.064)],1)
     for(let i=-2;i<=2;i++) {
       const u=i*(w+.017)/2
@@ -229,31 +235,53 @@ function buenosaires() {
   for(const x of [-.008,.264]) opening(x,front,0,.216,.29,.076)
   slab(root,'#dbab86',-.296,0,.75,.253,.15,.138)
 
-  // A row of adjoining rooms opening onto the same long, tiled side court.
-  slab(root,plaster,-.208,0,-.221,.509,.561,1.03,.024)
-  slab(root,sandstone,.26,0,-.216,.437,.124,1.02)
-  for(const z of [.102,-.228,-.563]) opening(.0465,z,PI/2,.156,.264,.076)
+  // Three French doors, one to each room, share a single checkerboard patio.
+  slab(root,plaster,-.242,0,-.221,.441,.561,1.03,.024)
+  slab(root,sandstone,.249,0,-.216,.55,.124,1.02)
+  for(const z of [.102,-.228,-.563]) opening(-.0215,z,PI/2,.156,.264,.076)
   opening(-.212,-.736,PI,.18,.24,.08)
-  for(let i=0;i<4;i++) for(let j=0;j<10;j++) {
-    const tile=part(root,new T.PlaneGeometry(.103,.098),(i+j)%2 ? cream : '#ac5543',
-      .108+i*.105,.126,.224-.099*j)
-    tile.rotation.x=-PI/2
+  for(let i=0;i<4;i++) for(let j=0;j<8;j++) {
+    const x=.052+i*.121,z=.205-.121*j
+    patch(root,[-1,1],[1,-1],(u,v)=>[x+.059*u,.127,z+.059*v],
+      ()=>(i+j)%2 ? cream : '#b55340')
   }
-  // Corrugated zinc roof, and a bowed shade above the iron gallery posts.
-  slab(root,'#487371',-.209,.505,-.231,.568,.105,1.049).rotation.z=-.126
-  patch(root,steps(32),[.295,-.757],(i,z)=>[-.498+i*.018,.649-i*.00225+.009*(i%2),z],
+  // Roll the canvas back over two bays, leaving only the iron gallery frame.
+  slab(root,'#487371',-.244,.504,-.231,.51,.105,1.049).rotation.z=-.126
+  patch(root,steps(24),[.295,-.757],(i,z)=>[-.5+i*.0215,.643-i*.0027+.009*(i%2),z],
     i=>i%2?'#83aca0':'#457272')
   for(const z of [.25,-.066,-.39,-.698]) {
-    turn(root,.248,z,[[.12,.031,iron],[.179,.031,green],[.208,.016,green],
-      [.413,.013,green],[.441,.029,iron],[.459,.028,green]],8)
+    turn(root,.151,z,[[.12,.029,iron],[.179,.029,green],[.208,.014,green],
+      [.429,.012,green],[.456,.024,iron],[.473,.024,green]],8)
+    cord(root,green,.011,[[0,.53,z],[.151,.467,z]],1)
   }
-  patch(root,steps(8),[.281,-.725],(i,z)=>[.029+.031*i,.559-.093*(i/8)**2,z],
-    i=>blend('#cd6445','#faad69',i/8))
-  slab(root,wine,.274,.443,-.218,.028,.036,1.014)
-  slab(root,plaster,.449,0,-.218,.048,.211,1.017)
-  slab(root,cream,.449,.207,-.218,.059,.024,1.017)
-  pot(root,.364,.125,-.595,.08)
-  for(let i=-1;i<=1;i++) leaf(root,.364+i*.049,.277,-.595,.044,.105,.067,'#98ac38',-i*.68)
+  slab(root,green,.151,.458,-.218,.024,.025,.983)
+  for(let j=0;j<5;j++) {
+    patch(root,steps(8),[j,j+1],(i,t)=>[-.015+.024*i,.559-.092*(i/8)**2,.281-.071*t],
+      i=>blend(j%2 ? cream : clay,'#ffba75',i/22))
+  }
+  slab(root,sandstone,.502,0,-.218,.048,.111,1.017)
+  slab(root,plaster,.502,.106,-.218,.048,.083,1.017)
+  slab(root,cream,.502,.185,-.218,.059,.024,1.017)
+  // A potted jacaranda at the far end, with sprays of lilac above the coping.
+  pot(root,.362,.127,-.566,.102)
+  cord(root,'#774536',.028,[[.362,.234,-.566],[.331,.397,-.556],[.383,.586,-.553]],5)
+  cord(root,'#8f5238',.017,[[.345,.442,-.556],[.423,.49,-.46],[.436,.535,-.422]],4)
+  for(const [x,y,z,r] of [[.32,.566,-.62,.127],[.433,.544,-.485,.139],
+    [.312,.605,-.427,.107],[.402,.655,-.572,.125]]) {
+    oval(root,'#52894a',x,y,z,r,r*.73,r,10)
+    for(const s of sides) {
+      oval(root,s>0?'#b186ed':'#8c66ca',x+s*r*.38,y+r*.41,z-s*r*.38,
+        r*.83,r*.59,r*.77,10).rotation.z=-s*.28
+    }
+    oval(root,'#d2a6f6',x+r*.13,y+r*.867,z+r*.15,r*.52,r*.35,r*.48,9)
+  }
+  // Red geraniums tucked into the street-side ironwork.
+  slab(root,clay,.264,.24,.81,.167,.054,.059,.008,-.01)
+  for(let i=-1;i<=1;i++) {
+    const x=.264+i*.059
+    leaf(root,x,.306,.812,.047,.039,.034,'#83aa3c')
+    oval(root,i ? '#f04a46' : '#ff8071',x,.342-i*i*.012,.818,.032,.032,.035,7)
+  }
   // Clerestories on the long wall and a little capped kitchen flue.
   slab(root,sandstone,-.454,0,-.215,.043,.158,1.023)
   slab(root,cream,-.457,.154,-.215,.05,.023,1.023)

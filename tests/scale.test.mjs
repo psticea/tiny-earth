@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals, earth, footprints, homes, landmarks } from '../src/world.ts'
 import { animalReaction } from '../src/animals.ts'
 import { wildlifeReaction } from '../src/wildlife.ts'
+import { branchReaction } from '../src/branch-friends.ts'
 import { frame, normal } from '../src/travel.ts'
 import { terrain } from '../src/surface.ts'
 import { santaReaction } from '../src/discoveries.ts'
@@ -213,14 +214,15 @@ test('all exported encounters are grounded and sized relative to the standing mo
 
 test('ears, paws, flippers and tails stay inside the solid footprint during gestures',async()=>{
   const point=new Vector3()
-  for(const name of ['elephant','penguin','panda','kangaroo','fennec','sloth','reindeer','bison']) {
+  for(const name of ['elephant','penguin','panda','kangaroo','fennec','sloth','reindeer','bison','puffin','orangutan','capybara']) {
     const model=await loadModel(name)
-    const pose=['fennec','sloth','reindeer','bison'].includes(name)
+    const pose=['puffin','orangutan','capybara'].includes(name) ? branchReaction(name,model)
+      : ['fennec','sloth','reindeer','bison'].includes(name)
       ? wildlifeReaction(name,model) : animalReaction(name,model,new Group())
     const {halfWidth,rear,front}=footprints[name]
     let reach=0
     for(const variant of [0,1,2]) {
-      for(const age of [.375,.75,1.25,1.5,2]) {
+      for(const age of [.375,.55,.7,.75,1.25,1.5,2]) {
         pose(age,age*2,variant,false,variant-1)
         model.updateMatrixWorld()
         model.traverseVisible(mesh=>{
@@ -234,6 +236,22 @@ test('ears, paws, flippers and tails stay inside the solid footprint during gest
       }
     }
     assert.ok(reach<=halfWidth,`${name} extends ${reach-halfWidth} beyond its footprint`)
+  }
+})
+
+test('fish, umbrella and grass only appear on the second response and settle before the next',async()=>{
+  for(const [name,prop] of [['puffin','Catch'],['orangutan','Parasol'],['capybara','Grass']]) {
+    const model=await loadModel(name)
+    const pose=branchReaction(name,model), detail=model.getObjectByName(prop)
+    for(const reduced of [false,true]) {
+      for(const tap of [0,1,2,3,4]) {
+        pose(1,1,tap,reduced,0)
+        assert.equal(detail.visible,tap%3===1,name)
+        if(detail.visible) assert.ok(detail.scale.x>.5,name)
+        pose(2,2,tap,reduced,0)
+        assert.ok(!detail.visible,name)
+      }
+    }
   }
 })
 
@@ -320,7 +338,9 @@ test('each city home has separate window glass, a dry footprint and enough clear
 test('coastal sites fit dry land except the seaward edge of the Colosseum', async ()=>{
   const {data,info}=await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
   const {sample}=terrain(data,info.width,info.height)
-  for (const site of landmarks.filter(s=>['torres','borobudur','castillo','colosseum','gastown','peles'].includes(s.name))) {
+  const coastal=[...landmarks,...animals].filter(s=>
+    ['torres','borobudur','castillo','colosseum','gastown','peles','angkor','orangutan','puffin'].includes(s.name))
+  for (const site of coastal) {
     const scene=await loadModel(site.name)
     scene.updateMatrixWorld()
     const rotation=frame(site.lat,site.lon,-site.rotation)
@@ -333,7 +353,7 @@ test('coastal sites fit dry land except the seaward edge of the Colosseum', asyn
         v.fromBufferAttribute(a,i).applyMatrix4(mesh.matrixWorld)
         if (v.y>.045) continue
         feet++
-        v.set(v.x*site.width,earth.radius,v.z*site.depth).applyQuaternion(rotation).normalize()
+        v.set(v.x*(site.width??site.height),earth.radius,v.z*(site.depth??site.height)).applyQuaternion(rotation).normalize()
         if (sample(v).depth>0) wet++
       }
     })

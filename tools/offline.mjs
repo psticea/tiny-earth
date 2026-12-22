@@ -1,14 +1,14 @@
 import { createHash } from 'node:crypto'
 import { readFile, readdir, unlink, writeFile } from 'node:fs/promises'
 import { join, sep } from 'node:path'
-import { deflateSync } from 'node:zlib'
+import { zlibSync } from 'fflate'
 
 // Keep the source GLBs editable. Pack each model separately so the offline
 // release fits the size budget without making the opening wait for distant sites.
 for (const name of await readdir('dist')) {
   if (!name.endsWith('.glb')) continue
   const path=join('dist',name)
-  await writeFile(`${path}.zlib`,deflateSync(await readFile(path)))
+  await writeFile(`${path}.zlib`,zlibSync(await readFile(path),{level:9}))
   await unlink(path)
 }
 

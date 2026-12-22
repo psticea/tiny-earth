@@ -251,7 +251,9 @@ function niagara() {
   const strata = '#555569', shale = '#747182', wet = '#38485a', moss = '#749c41'
   const smooth = T.MathUtils.smoothstep
   // Sweep two different escarpments down to the gravel, rather than enclosing the pool.
-  const section = [[.304,0,wet],[.316,.32,wet],[.327,.66,strata],[.316,.86,shale],
+  const section = [[.304,0,wet],[.316,.29,wet],[.306,.33,strata],[.302,.36,shale],
+    [.32,.389,'#918e86'],[.327,.591,strata],[.313,.62,'#494759'],[.31,.68,shale],
+    [.329,.704,'#989283'],[.316,.86,shale],
     [.33,.92,'#858276'],[.352,.969,moss],[.393,1,'#adbf55'],[.465,.978,'#93ad48'],
     [.492,.939,'#658137'],[.503,.891,'#7f7e6e'],[.489,.836,strata],[.494,.763,'#484352'],
     [.539,.738,'#9d9a7b'],[.55,.703,shale],[.535,.608,strata],[.546,.568,wet],
@@ -262,10 +264,11 @@ function niagara() {
       const z = -.489+.963*t
       const erosion = sin(z*17+side*2)+.54*cos(31*z+side)+.39*sin(55*z+8*y)
       const shoulder = smooth(x,.4,.7)
-      const ledge = .872+.034*erosion-.037*side+.018*sin(13*x+4*z)
-      const toe = smooth(z+.09*shoulder,.112+side*.037,.464+side*.02)
+      const ledge = .871+.022*erosion-.021*side+.015*sin(13*x+4*z)
+      const toe = smooth(z+.052*shoulder,.246+side*.012,.464+side*.01)
       const height = ledge*(1-toe)+.053*toe
-      return [side*(x+.015*erosion+.017*sin(10*z+side*3)-shoulder*(.007+.115*toe)),
+      const bend = .151*smooth(z,-.47,.063)-.121*smooth(z,.305,.476)
+      return [side*(x+bend*(.98-shoulder)+.01*erosion+.009*sin(10*z+side*3)-.09*shoulder*toe),
         height*y,z+.022*sin(10*x+side*2+z*7)*sin(PI*t)]
     }
     const rows = steps(32)
@@ -294,57 +297,72 @@ function niagara() {
       [h*.86,.83,top,lean*.72],[h*.924,.729,grass?'#99b74c':'#868487',lean],
       [h*.99,.366,top,lean],[h,0,top,lean]],.84,.068)
   }
-  for (const row of [[-.53,-.262,.133,.175,1,true],[.537,-.083,.153,.175,.932,true],
-    [-.531,.099,.161,.153,.706,true],[.516,.219,.145,.145,.46,true],
-    [-.44,.313,.118,.12,.351,true],[-.564,.29,.122,.097,.224,false],
-    [.398,.373,.095,.101,.164,false],[-.331,.404,.086,.069,.091,false],
-    [.308,.422,.045,.043,.057,false]]) outcrop(...row)
-  for(const tree of [[-.55,.688,.072,.219],[-.478,.687,.151,.152],
-    [.493,.5,.21,.208],[.545,.435,.216,.158],[-.421,.341,.314,.152],
-    [.414,.786,-.307,.172],[-.448,.857,-.435,.122]]) evergreen(root,...tree)
+  for (const row of [[-.567,-.268,.118,.169,.956,true],[.581,-.146,.133,.169,.914,true],
+    [-.617,.108,.115,.147,.767,true],[.612,.213,.109,.134,.503,true],
+    [-.534,.324,.106,.113,.358,true],[-.598,.293,.093,.097,.235,false],
+    [.491,.348,.099,.118,.212,true],[.407,.409,.081,.072,.104,false],
+    [-.403,.407,.095,.069,.089,false],[-.329,.439,.045,.043,.055,false]]) outcrop(...row)
+  for(const tree of [[-.565,.942,-.267,.058],[-.624,.747,.15,.219],[-.63,.709,.193,.156],
+    [.63,.486,.224,.203],[.647,.461,.279,.157],[-.529,.336,.383,.171],
+    [.45,.2,.353,.117],[.45,.811,-.315,.177],[-.449,.85,-.435,.121]]) evergreen(root,...tree)
 
   // One continuous ribbon: outlet, plunge pool, accelerating fall, rounded lip, inlet.
-  const brink = u=>-.02+.214*u*u+.011*sin(8*u)
-  const fall = (u,f)=>[u*(.393-.043*f),.768-.735*f*f,
-    brink(u)+.119*f+.009*sin(37*u+2*f)+.005*sin(69*u-f)]
-  // Keep the motion paths in the same coordinates as the folds of the curtain.
-  root.userData.streams=steps(15).map(t=>steps(6).map(f=>
-    fall((t-.5)*1.65,f).map(c=>Number(c.toFixed(4)))))
-  const curtain = steps(12).reverse().map(f=>[f,blend('#dcfff2','#39bfc4',sin(PI*f))])
-  const flow = [[.5,'#55b6bf'],[.455,'#5bc6c9'],[.369,'#429fb7'],[.306,'#65cdd3'],
-    ...curtain,[-.018,'#b1eee9'],[-.064,'#78ddd6'],[-.189,'#4cbbc2'],[-.47,'#55b6bf']]
-  function water(u,row) {
-    const [v] = row
-    if (row===flow[0] || row===flow.at(-1)) return [.36*u,v>0 ? .025 : .8,v]
-    if (curtain.includes(row)) return fall(u,v)
-    if (v>0) return [.376*u,.025+(v<.31 ? .006 : 0),v+.116*u*u*(.5-v)/.194]
-    const t = (v+.47)/.47
-    return [(.36+.033*t)*u,.8-.016*t**7+.004*sin(36*u)*t,v+brink(u)*t]
+  // Carry the two wings downstream, curling their flow in toward the basin.
+  const fall = (u,f)=>{
+    const a=1.49*u, fold=.009*sin(34*u+2*f)+.005*sin(69*u-f)
+    return [(.513-.039*f-fold)*sin(a),.765-.733*f*f,
+      .272-(.421-.107*f-fold)*cos(a)**1.45+.011*sin(8*u)]
   }
-  patch(root,steps(64).map(t=>t*2-1),flow,water,(u,[,c])=>
-    blend(c,'#207da2',.145*(1+sin(37*u)+.52*cos(71*u))*(1-abs(u)**4)+.12*abs(u)))
+  const inlet = (u,t)=>{
+    const [x,,z]=fall(u,0)
+    return [T.MathUtils.lerp(.36*u,x,t)+.055*sin(PI*t)*u**3,.8-.017*t**11+.004*sin(36*u)*t,
+      T.MathUtils.lerp(-.47,z,t)]
+  }
+  // Keep the motion paths in the same coordinates as the folds of the curtain.
+  root.userData.streams=steps(19).map(t=>steps(6).map(f=>
+    fall((t-.5)*1.79,f).map(c=>Number(c.toFixed(4)))))
+  const curtain = steps(14).reverse().map(f=>[f,blend('#e5fff9','#1db7b6',sin(PI*f)**.78)])
+  const flow = [[2,'#55b6bf'],[1.85,'#51bfc6'],[1.57,'#2293a9'],[1.32,'#50c3c6'],[1.2,'#9be5e2'],
+    ...curtain,[-.972,'#c4fdf3'],[-.915,'#6ee4d6'],[-.755,'#30b8bd'],[-.38,'#299dae'],[0,'#55b6bf']]
+  patch(root,steps(88).map(t=>t*2-1),flow,(u,row)=>{
+    const [v]=row
+    if (row===flow.at(-1) || v<0) return inlet(u,-v)
+    if (v<=1) return fall(u,v)
+    const [x,,z]=fall(u,1)
+    return [T.MathUtils.lerp(x,.36*u,(v-1)**3),.025+.005*(2-v),T.MathUtils.lerp(z,.5,v-1)]
+  },(u,[v,c])=>{
+    const streak=.11*(1+sin(34*u)+.63*cos(69*u))+.092*abs(u)
+    return blend(c,'#126288',streak*(v>1 || v<0 ? .35 : sin(PI*v)**.53))
+  })
   // Broken white crests bend round the Horseshoe before the water drops.
-  for(const [u,width,setback] of [[-.61,.26,.044],[-.16,.13,.035],[.39,.41,.04],
-    [.11,.26,.17],[-.52,.15,.247],[.58,.075,.308]]) {
+  for(const [u,width,setback] of [[-.65,.26,.06],[-.18,.136,.049],[.43,.409,.053],
+    [.11,.215,.32],[-.53,.15,.497],[.586,.094,.63]]) {
     patch(root,steps(14),[-1,1],(t,s)=>{
-      const v=u+width*(2*t-1), r=setback+.013*sin(8*t)+s*(.001+.008*sin(PI*t))
-      const [x,y,z]=water(v,[-r])
+      const v=u+width*(2*t-1), r=setback+.021*sin(8*t)+s*(.001+.015*sin(PI*t))
+      const [x,y,z]=inlet(v,1-r)
       return [x,y+.009,z]
     },(_,s)=>s>0 ? '#f1fffa' : '#97ebe3')
   }
-  for(let i=0;i<13;i++) {
-    const u=(i-6)*.149+.03*sin(i)
+  for(let i=0;i<19;i++) {
+    const u=(i-9)*.096+.023*sin(i)
     const path = steps(8).map(t=>{
       const [x,y,z] = fall(u,t*(.23+.17*(1+sin(7*i))))
-      return [x,y,z+.004]
+      return [x-.004*sin(1.49*u),y,z+.004*cos(1.49*u)]
     })
     cord(root,i%3 ? '#a8e9e4' : '#f0fff8',.0045+.002*cos(2*i),path,9)
   }
-  for(let i=0;i<17;i++) {
-    const u=(i-8)/9, [x,y,z]=fall(u,1)
-    const r=.042+.014*(1+sin(i*4.2))-.017*abs(u)
-    oval(root,i%2 ? '#b9e5ea' : '#e5fbf7',x,y+.03,z+.009,r,.86*r,r*1.2,9)
-    oval(root,'#f1fffa',x+.012,y+.009,z+.057,r*.794,r*.43,r*.9,8)
+  for(let i=0;i<23;i++) {
+    const u=(i-11)/12, [x,y,z]=fall(u,1)
+    const r=.053+.015*(1+sin(i*4.2))-.017*abs(u)
+    oval(root,i%2 ? '#b9e5ea' : '#e5fbf7',x*.965,y+.019,z+.012,r,.60*r,r*1.07,9)
+    oval(root,'#f1fffa',x*.858,y+.004,z+.068*cos(u*1.49),r*.86,r*.43,r*.97,8)
+  }
+  for(const [u,w,d] of [[-.43,.27,.17],[.26,.4,.15],[-.11,.29,.274],[.29,.125,.358]]) {
+    patch(root,steps(18),[1,-1],(t,s)=>{
+      const [x,,z]=fall(u+w*(2*t-1),1)
+      const distance=d+.009*sin(t*10)+s*.008*sin(PI*t)
+      return [x*(1-distance),.034,z+distance]
+    },()=> '#b8ede8')
   }
   return root
 }
@@ -355,50 +373,69 @@ function machu() {
     [.129,1,'#8b9944'],[.165,.936,'#b6be59'],[.169,0,'#799142']],.637,.039)
   // Huayna Picchu's crag leans out of a lower, forested saddle. Bare granite
   // follows the vertical flutes rather than colouring each peak in stripes.
-  for(const [x,z,w,h,lean] of [[-.423,-.148,.194,.602,.039],[.355,-.108,.236,.666,.103],
-    [.106,-.179,.217,.818,.097],[.002,-.159,.315,1,-.091]]) {
-    const rows = [[.126,1,0],[.316,1,0],[h*.66,.778,.27],[h*.72,.63,.73],
-      [h*.84,.476,.94],[h*.882,.384,1.14],[h*.957,.272,1],[h*.985,.151,.79],[h,0,.77]]
-    sewn(root,rows,40,([y,r,bend],a)=>{
-      const lobe=1+.128*sin(6*a+2*y)+.108*cos(9*a+y)+.071*cos(15*a)
-      return [x+lean*bend+w*r*sin(a)*lobe,y-.017*r*sin(4*a+y),z+w*r*.714*cos(a)*lobe]
+  for(const [x,z,w,h,lean] of [[-.406,-.183,.186,.643,-.061],[.346,-.139,.203,.615,.119],
+    [.243,-.243,.186,.746,.071],[.052,-.228,.202,.878,.061],[-.063,-.208,.308,1,-.073]]) {
+    const rows = [[.126,1,0],[h*.46,1,0],[h*.59,.865,.18],[h*.705,.699,.46],
+      [h*.78,.547,.94],[h*.871,.446,1.16],[h*.93,.351,1.23],
+      [h*.977,.238,1.05],[h*.996,.121,.86],[h,0,.8]]
+    sewn(root,rows,48,([y,r,bend],a)=>{
+      const lobe=1+.151*sin(5*a+3*y)+.085*cos(9*a+y)+.059*cos(15*a)
+      return [x+lean*bend+w*r*sin(a)*lobe,y-.027*r*sin(4*a+y),z+w*r*.703*cos(a)*lobe]
     },([y],a)=>{
-      const rock=blend('#3c5946','#988975',.42+.43*cos(9*a+y))
-      const green=blend('#376443','#a5bc4d',y/h)
-      return blend(rock,green,.26+.48*sin(6*a+2*y)+.87*(y/h)**10)
+      const rock=blend('#304643','#998775',.46+.49*cos(9*a+y))
+      const green=blend('#1d5645','#a8c44f',(y/h)**3)
+      return blend(rock,green,.42+.51*sin(5*a+3*y)+.98*(y/h)**12)
     })
   }
 
   // Fold the retaining walls around the ridge, leaving a grassy plaza at
   // the top. The short flight of steps follows the kink in each front wall.
+  const ashlar='#d3b992', sun='#f4dcae'
   for(let i=0;i<6;i++) {
-    const y=.216+.054*i, x=.006+.013*i, z=.464-.047*i
-    const rim=[[-.47+.042*i,z-.037],[-.19+.02*i,z+.012],[x,z],[.23,z-.031],
-      [.439-.026*i,z-.042],[.646-.049*i,.187],[.664-.05*i,-.091],
+    const y=.216+.054*i, x=-.129+.021*i, z=.461-.05*i
+    const rim=[[-.462+.03*i,z-.059],[x-.103,z],[x+.089,z],
+      [.213+.007*i,z+.002+.034*sin(i)],[.464-.026*i,z-.054],
+      [.646-.049*i,.187-.021*i],[.664-.05*i,-.091],
       [.485-.02*i,-.349+.028*i],[.263,-.444+.025*i],[-.286,-.434+.036*i],
       [-.556+.045*i,-.303+.034*i],[-.658+.048*i,-.057],[-.609+.043*i,.241-.023*i]]
-    sewn(root,[[y-.071,1,'#695647'],[y-.022,.993,'#c1ab86'],[y-.013,.991,'#8a8646'],
-      [y,.976,'#cad861'],[y,.911,'#91b643'],[y,0,'#759340']],rim.length,
+    sewn(root,[[y-.071,1,'#56483e'],[y-.021,.993,'#ac987d'],[y-.017,.992,'#6a7f37'],
+      [y,.976,'#ccdb61'],[y,.902,'#93b944'],[y,0,'#759340']],rim.length,
     ([v,r],a)=>{
       const [u,w]=rim[Math.round(a*rim.length/(2*PI))]
       return [r*u,v,r*w]
     },([,,c],a)=>blend(c,'#63523c',.09*(1+sin(6*a+i))))
-    stone(root,'#b09878',x,y-.051,z+.016,.093,.034,.042,.005,0,.119)
-    stone(root,'#ecd199',x+.006,y-.026,z-.008,.092,.031,.042,.005,0,.119)
+    for(let j=0;j<2;j++) {
+      const step=x+.01*j, top=y-.02+.027*j, front=z+.034-.025*j
+      stone(root,'#907055',step,top-.039,front,.139,.036,.048,.004,.003)
+      stone(root,j ? sun : '#e2c79a',step,top-.011,front+.004,.137,.012,.046,.004)
+    }
+    // A handful of individual facing stones break the long earthen courses.
+    for(const side of [-1,1]) {
+      const start=side<0 ? 0 : 3
+      const [a,b]=rim[start], [c,d]=rim[start+1]
+      const angle=Math.atan2(b-d,c-a)
+      const width=Math.hypot(c-a,d-b)/3
+      for(let j=0;j<3;j++) {
+        const t=(j+.5)/3
+        stone(root,blend('#857362','#b39e81',.5+.47*sin(i*3+j*9+side)),
+          a+(c-a)*t,y-.058,b+(d-b)*t,width,.04,.016,.004,.003,angle)
+      }
+    }
   }
 
-  const ashlar='#d3b992', sun='#f2d5a3'
   function hall(x,y,z,a,w,d,h,bays,thatched=false) {
     place(root,x,y,z,a,room=>{
       const sill=bays===1 ? 0 : .034, lintel=h-.023, bay=w/bays
       stone(room,'#95795c',0,-.115,0,w+.007,.123,d+.007,.005)
       stone(room,'#604939',0,.004,0,w-.032,.007,d-.033,.002)
-      stone(room,'#87705e',0,0,-d/2+.012,w,h-.012,.027,.005,.004)
+      stone(room,'#796253',0,0,-d/2+.012,w,h-.012,.027,.005,.004)
       stone(room,sun,0,h-.017,-d/2+.012,w,.018,.028,.004)
-      if(sill) stone(room,ashlar,0,0,d/2-.012,w,sill,.026,.004)
+      if(sill) for(let i=0;i<bays;i++) {
+        stone(room,i%2 ? ashlar : '#bb9d7d',bay*(i+.5)-w/2,0,d/2-.012,bay,sill,.029,.005)
+      }
       // Skew just the inner edges of the jambs for Inca trapezoidal openings.
       for(let i=0;i<=bays;i++) {
-        const u=-w/2+i*bay, opening=Math.min(.064,.57*bay)
+        const u=-w/2+i*bay, opening=Math.min(.078,.64*bay)
         const panel=new T.BoxGeometry(1,1,1,1,4,1)
         const pos=panel.attributes.position
         for(let k=0;k<pos.count;k++) {
@@ -410,10 +447,12 @@ function machu() {
         panel.computeVertexNormals()
         part(room,panel,k=>{
           const course=Math.round(4*(pos.getY(k)-sill)/(lintel-sill))
-          return blend(ashlar,'#8e715d',course===2 ? .43 : .08*((course+i)%3))
+          return blend(ashlar,'#835f4c',course===2 ? .61 : .13*((course+i)%3))
         },0,0,d/2-.012)
       }
-      stone(room,sun,0,lintel,d/2-.012,w+.005,.024,.034,.005)
+      for(let i=0;i<bays;i++) {
+        stone(room,i%2 ? '#e4c599' : sun,bay*(i+.5)-w/2,lintel,d/2-.012,bay,.026,.038,.005)
+      }
       for(const s of [-1,1]) {
         const end=s*(w/2-.012)
         stone(room,ashlar,end,0,0,.026,h-.003,d-.04,.004)
@@ -428,26 +467,39 @@ function machu() {
           part(room,gable,sun,end-.0115,h-.006,0).rotation.y=PI/2
         }
         if(thatched) {
-          const roof=new T.BoxGeometry(w+.043,.023,d*.9)
-          part(room,roof,'#d79442',0,h+d*.205,s*d*.303).rotation.x=s*.81
-          for(let i=-2;i<=2;i++) cord(room,'#f6bd5d',.004,[[i*w*.209,h+d*.59,0],
-            [i*w*.209,h-d*.081,s*d*.61]],1)
+          const roof=stone(room,'#cc7f35',0,h+d*.133,s*d*.226,w+.049,.022,d*.92,.009)
+          roof.rotation.x=s*.81
+          for(let i=-3;i<=3;i++) cord(room,i%2 ? '#efad4b' : '#f5bf63',.005,
+            [[i*w*.164,h+d*.605,0],[i*w*.172,h-d*.097,s*d*.663]],2)
         }
       }
       if(thatched) stone(room,'#f6be60',0,h+d*.505,0,w+.051,.025,.025,.006)
     })
   }
-  hall(-.243,.484,.025,.305,.203,.141,.119,1,true)
-  hall(.226,.484,.036,-.257,.264,.131,.145,3)
-  hall(-.457,.379,.115,.666,.164,.103,.102,1)
+  hall(-.261,.484,.014,.366,.192,.15,.126,1,true)
+  hall(.234,.484,.011,-.234,.302,.143,.153,3)
+  hall(-.464,.379,.115,.666,.164,.103,.102,1)
   hall(.487,.379,.062,-.925,.153,.115,.124,1)
   hall(.255,.433,-.32,2.912,.171,.113,.106,2)
   hall(-.268,.379,-.317,-2.92,.192,.114,.119,1,true)
-  for(const [x,y,z,w,a] of [[-.115,.485,.162,.184,.07],[-.193,.485,.116,.109,1.5],
-    [.356,.43,.164,.133,-.49],[.425,.378,.213,.132,.241],
-    [-.31,.379,.258,.152,.34],[-.398,.326,.319,.114,.073]]) {
-    stone(root,ashlar,x,y-.011,z,w,.063,.042,.006,.004,a)
-    stone(root,sun,x+.019*cos(a),y+.049,z-.019*sin(a),w-.046,.023,.038,.005,0,a)
+  // The main gateway straddles the top landing. Lean the jambs inward
+  // beneath a single broad capstone, leaving a real opening into the plaza.
+  for(const s of [-1,1]) {
+    for(let j=0;j<3;j++) {
+      stone(root,j===1 ? ashlar : '#bc9e7f',-.01+s*(.074-.005*j),.482+j*.042,.159,
+        .055+.005*j,.043,.067,.006,.002)
+    }
+  }
+  stone(root,sun,-.01,.608,.159,.216,.039,.077,.008,.004)
+  for(const [x,y,z,w,a] of [[-.187,.485,.166,.157,.07],[-.244,.485,.115,.092,1.5],
+    [.157,.432,.208,.165,-.11],[.318,.43,.181,.133,-.49],[.431,.378,.197,.127,.241],
+    [-.302,.379,.259,.148,.34],[-.413,.326,.308,.121,.073]]) {
+    stone(root,'#ad8e70',x,y-.011,z,w,.038,.047,.006,.003,a)
+    for(const s of [-1,1]) {
+      stone(root,s<0 ? ashlar : '#e5c899',x+s*w*.25*cos(a),y+.024,z-s*w*.25*sin(a),
+        w*.5,.031,.044,.005,.002,a)
+    }
+    stone(root,sun,x+.024*cos(a),y+.053,z-.024*sin(a),w-.054,.022,.038,.005,0,a)
   }
   return root
 }

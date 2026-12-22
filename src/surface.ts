@@ -98,6 +98,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
   const borders = { value: 0 }
   const solar = { value: new T.Vector3() }
   const headlights = { value: new T.Vector3() }
+  const mountainMist = { value: 0 }
   const brushMap={value:new T.Texture()}
   const tidePool={value:new T.Texture()}
   const linework={value:new T.DataTexture()}
@@ -123,7 +124,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
   const material = new T.ShaderMaterial({
     lights: true,
     uniforms: { ...T.UniformsUtils.clone(T.UniformsLib.lights), atlas: { value: atlas }, time, brushMap,
-      ink: { value: ink }, borders, solar, headlights, closeStrength, pullback, tidePool, linework },
+      ink: { value: ink }, borders, solar, headlights, mountainMist, closeStrength, pullback, tidePool, linework },
     vertexShader: `
       #include <common>
       #include <shadowmap_pars_vertex>
@@ -157,6 +158,8 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
       uniform float borders;
       uniform vec3 solar;
       uniform vec3 headlights;
+      uniform float mountainMist;
+      uniform mat4 modelMatrix;
       uniform float time;
       float hash(vec3 x) {
         x = fract(x * .1031);
@@ -279,6 +282,22 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
             col += (col+vec3(.32,.23,.08))*vec3(1.12,.95,.44)*beam*reach*headlights.z;
           }
         }
+        // Shade only terrain seen through the cloud layer. Peaks and the
+        // separately rendered explorer, trees and landmarks stay in front.
+        if (mountainMist > 0. && altitude < .64 && coast > .38) {
+          vec3 ray = normalize(eye) * mat3(modelMatrix);
+          float b = dot(p,ray);
+          float r = ${radius.toFixed(2)} + .64;
+          vec3 cloud = p + ray * (sqrt(max(0.,b*b + r*r - dot(p,p))) - b);
+          float range = length((cameraPosition-eye).xz);
+          float veil = smoothstep(.65,1.45,range)*(1.-smoothstep(2.3,4.,range))
+                     * (1.-smoothstep(.35,.64,altitude))*smoothstep(.38,.65,coast);
+          vec3 q = cloud*vec3(1.6,3.6,1.45) + vec3(0.,0.,time*.075);
+          float billow = .63*noise(q)+.26*noise(q*2.5+time*.024)+.11*noise(q*6.);
+          float density = smoothstep(.39,.73,billow);
+          vec3 tint = mix(vec3(.94,.96,1.),vec3(.49,.58,.76),night);
+          col = mix(col,tint,.53*mountainMist*veil*density);
+        }
         if (borders > 0.) {
           vec2 print = boundaryInk(st);
           float landInk = smoothstep(.38,.48,map.r);
@@ -335,7 +354,7 @@ export async function surface(closeStrength={value:0},pullback={value:0}) {
       piece.receiveShadow = !wide && !lowPower
     }
   }
-  return { mesh, sample, time, cull, loadMaterials, borders, solar, headlights }
+  return { mesh, sample, time, cull, loadMaterials, borders, solar, headlights, mountainMist }
 }
 
 export type Surface = Awaited<ReturnType<typeof surface>>

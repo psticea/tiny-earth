@@ -6,25 +6,35 @@ const angles = Array.from({length:10},(_,i) => i * PI/9)
 
 function conifer() {
   const root = joint(null,'Spruce')
-  cord(root,trunk,.042,[[0,0,0],[.012,.22,0],[0,.62,0]])
+  sewn(root,[[0,.08],[.04,.062],[.19,.048],[.56,.029],[.88,.012]],14,
+    ([y,r],a)=>[r*sin(a)+.012*sin(9*y),y,r*cos(a)],
+    ([y],a)=>blend('#583530','#bc7743',.37+.23*cos(5*a+3*y)))
   const tiers = [
-    [.16,.245,.45,'#2d725d'], [.34,.208,.404,'#368469'],
-    [.52,.158,.36,'#49916b'], [.67,.119,.33,'#72a773'],
+    [.18,.251,.43,9,'#32806b'], [.325,.225,.42,8,'#41946e'],
+    [.48,.177,.39,7,'#58a774'], [.635,.133,.365,5,'#8bbb69'],
   ]
-  tiers.forEach(([y,w,h,green],i) => {
+  tiers.forEach(([y,w,h,count,green],i) => {
     const profile = [[0,0],[.05,.7],[.1,.96],[.18,1],[.3,.91],[.52,.63],[.86,.26],[.97,.14],[1,0]]
-    sewn(root,profile,35,([t,r],a) => {
-      const branch = cos(7*a+i*2)
-      const span = w*r*(1+.12*branch+.045*sin(3*a))
-      return [span*sin(a),y+t*h-.036*branch*r,span*cos(a)]
-    },([t],a) => blend('#113a3c',green,.17+.61*sin(t*PI)+.18*cos(7*a+i*2)))
-    for(let j=0;j<7;j++) {
-      const a=(j*2*PI-i*2)/7
-      const bough=sewn(root,[[0,0],[.21,.89],[.46,1],[.74,.65],[.92,.31],[1,0]],8,
-        ([t,r],b)=>[-w*r*.31*sin(b),h*(.5-.51*t)+w*r*.27*cos(b),w*(.23+.98*t)],
-        ([t],b)=>blend('#164a46',green,.25+.42*cos(b)+.31*t))
+    sewn(root,profile,count*4,([t,r],a) => {
+      const branch=cos(count*a+i*2)
+      const span=w*r*(.87+.09*branch+.055*sin(3*a))
+      return [span*sin(a)+.026*t*t,y+t*h-r*(.026*branch+.032*sin(2*a+i)),span*cos(a)]
+    },([t],a)=>blend('#113a3c',green,.14+.59*sin(t*PI)+.12*cos(count*a+i*2)))
+    // Vary the fall of each bough and turn the new growth back toward the light.
+    for(let j=0;j<count;j++) {
+      const a=(j*2*PI-i*2)/count, reach=w*(1.24+.13*cos(3*a+i))
+      const drop=h*(.59+.085*sin(2*a+i)+.05*cos(5*a))
+      const fall=t=>h*.54-drop*t*(1.58-.7*t)
+      const bough=sewn(root,[[0,0],[.24,.81],[.46,1],[.63,.84],[.79,.56],[.95,.24],[1,0]],8,
+        ([t,r],b)=>[w*(.09*t*t*sin(4*a)-.365*r*sin(b)),
+          fall(t)+w*r*(.27*cos(b)-.13*sin(b)**2),reach*(.14+.86*t)],
+        ([t],b)=>blend('#103941',green,.19+.37*cos(b)+.38*t))
       bough.position.y=y
       bough.rotation.y=a
+      if((i+j)%3===0) {
+        const tip=[reach*.72*sin(a),y+fall(.67)+w*.14,reach*.72*cos(a)]
+        sprig(root,tip,a,w*.36,w*.089,w*.195,green,i<2?'#65ab7a':'#aace73')
+      }
     }
   })
   return root

@@ -325,7 +325,7 @@ async function startGame() {
   const study=studyView(paused=>{
     previous=0
     audio.pause(paused)
-    if (paused) book.hide()
+    if (paused) book.dismiss()
   })
   const updateControls = controls(canvas,button,journey,{
     mode: () => host.inert || study.active ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
@@ -413,6 +413,9 @@ async function startGame() {
     const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
     props.update(dt,time,camera,eye,t,position,wind,reduced.matches)
     detail(position,time,t>.35,reduced.matches||lowPower)
+    const mist=region==='himalayas' ? T.MathUtils.smoothstep(here.elevation,.19,.5)*(reactionAge<2.2 ? .2 : 1) : 0
+    ground.mountainMist.value=following ? T.MathUtils.damp(ground.mountainMist.value,mist,4,dt) : 0
+    if (ground.mountainMist.value<.001) ground.mountainMist.value=0
     ground.time.value = reduced.matches ? 0 : time
     ground.cull(eye,t>.5,lowPower)
     renderer.render(scene, camera)
@@ -451,10 +454,11 @@ async function startGame() {
   }))
   const [{animalReaction},{wildlifeReaction},{landmarkReaction},{addUnderstory},bed,
     {forestReaction},{oceanReaction},{kiwiReaction},
-    {northernReaction},{plainsSeaReaction},{atmosphere}] = await Promise.all([
+    {northernReaction},{plainsSeaReaction},{atmosphere},{branchReaction},{heritageReaction}] = await Promise.all([
     import('./animals.ts'),import('./wildlife.ts'),import('./landmarks.ts'),import('./understory.ts'),load('understory'),
     import('./forest-animals.ts'),import('./ocean-animals.ts'),import('./kiwi.ts'),
     import('./northern-animals.ts'),import('./giraffe-otter.ts'),import('./atmosphere.ts'),
+    import('./branch-friends.ts'),import('./heritage.ts'),
     foliage,ground.loadMaterials(),
   ])
   const weather=atmosphere(host,{world,camera,ground,sites:props.sites})
@@ -492,6 +496,7 @@ async function startGame() {
           const model = source.clone()
           const species=site.name
           const react=species==='kiwi' ? kiwiReaction(model)
+            : species==='puffin'||species==='orangutan'||species==='capybara' ? branchReaction(species,model)
             : species==='muskox'||species==='camel' ? northernReaction(species,model)
             : species==='giraffe'||species==='otter' ? plainsSeaReaction(species,model)
             : species==='bear'||species==='lemur'||species==='beaver' ? forestReaction(species,model)
@@ -503,6 +508,7 @@ async function startGame() {
         } else if (site.name!=='tower') {
           const id=site.name
           const react=id==='santa' ? santaReaction(source,camera)
+            : id==='djenne'||id==='monument'||id==='angkor' ? heritageReaction(id,source)
             : id==='giza'||id==='wall'||id==='sydney'||id==='machu'||id==='niagara'
             ? landmarkReaction(id,source)
             : id==='castillo'||id==='registan'||id==='borobudur'||id==='torres'||id==='gastown'||id==='peles'
@@ -513,11 +519,11 @@ async function startGame() {
       }
     }
   }
-  async function populateAll(names:Set<ModelName>) {
+  async function populateAll(names:Set<ModelName>,workers:number) {
     const queue=[...names]
-    await Promise.all([populateNext(queue),populateNext(queue),populateNext(queue)])
+    await Promise.all(Array.from({length:workers},()=>populateNext(queue)))
   }
-  await populateAll(opening)
+  await populateAll(opening,3)
   // Warm the Explore shaders behind the still globe, before the first camera move.
   render(0)
   if (!reduced.matches) {
@@ -532,7 +538,9 @@ async function startGame() {
   }
   host.inert=false
   renderer.setAnimationLoop(render)
-  await populateAll(distant)
+  // Once playable, fill the browser's six request slots so the larger
+  // distant collection can finish before offline installation.
+  await populateAll(distant,6)
   if (import.meta.env.PROD && 'serviceWorker' in navigator) {
     navigator.serviceWorker.register('./sw.js').catch(error=>console.warn('Offline installation unavailable',error))
   }

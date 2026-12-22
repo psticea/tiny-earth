@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { haze } from './places.ts'
 import { reprise, type Reaction } from './reprise.ts'
 
 type Landmark = 'giza' | 'wall' | 'niagara' | 'machu' | 'sydney'
@@ -143,7 +144,7 @@ function rainbow(model: T.Group): Reaction {
   const ripples = Array.from({length:2},()=>{
     const shape = new T.RingGeometry(.915,1,32,1,PI,PI).rotateX(-PI/2)
     const ring = new T.Mesh(shape,new T.MeshBasicMaterial({color:'#d8fffa',transparent:true,depthWrite:false}))
-    ring.position.set(0,.036,.125)
+    ring.position.set(0,.036,.115)
     ring.raycast = () => {}
     model.add(ring)
     return ring
@@ -180,7 +181,8 @@ function rainbow(model: T.Group): Reaction {
       currents[i].getPoint(f,drop.position)
       currents[i].getPoint(Math.min(1,f+.015),tangent).sub(drop.position).normalize()
       drop.quaternion.setFromUnitVectors(up,tangent)
-      drop.position.z+=.008
+      drop.position.x*=.981
+      drop.position.z+=.007
       const r=(.009+.004*pulse)*sin(PI*f)
       drop.scale.set(r,r*(3+7*f),r)
       drop.updateMatrix()
@@ -189,20 +191,21 @@ function rainbow(model: T.Group): Reaction {
     for(let i=0;i<4;i++){
       const f=(time*.89+i*.39)%1
       const r=.009*sin(PI*f)
-      stream.place(currents.length+i,(i-1.5)*.136,.804,-.439+.35*f,r,.006,r*6)
+      stream.place(currents.length+i,(i-1.5)*(.132+.065*f),.804,-.446+.311*f,r,.006,r*6)
     }
     spray.show(true)
     mist.show(true)
     for (let i=0;i<18;i++) {
-      const f=(time*1.57+i*.618)%1, u=.78*sin(i*2.4)
-      const z=.104+.214*u*u
+      const f=(time*1.57+i*.618)%1
+      const path=paths[(i*7+1)%paths.length]
+      const [x,,z]=path[path.length-1]
       const rise=sin(PI*f)
-      spray.place(i,.35*u*(1-.23*f),.06+(.064+pulse*.181)*rise*(.8+.2*cos(i)),
-        z+f*(.091+.088*pulse),(.01+.009*pulse)*rise)
+      spray.place(i,x*(.96-.24*f),.06+(.064+pulse*.181)*rise*(.8+.2*cos(i)),
+        z+.033+f*(.091+.088*pulse),(.01+.009*pulse)*rise)
       if (i<10) {
         const drift=(time*.63+i*.38)%1
         const r=(.079+.048*pulse)*sin(PI*drift)
-        mist.place(i,.34*u*(1-drift*.33),.064+drift*(.166+.25*pulse),z+.07*drift,r,r*1.35,r)
+        mist.place(i,x*(.97-drift*.26),.064+drift*(.166+.25*pulse),z+.037+.07*drift,r,r*1.35,r)
       }
     }
     for(let i=0;i<ripples.length;i++) {
@@ -237,20 +240,22 @@ function rainbow(model: T.Group): Reaction {
 }
 
 function clouds(model: T.Group): Reaction {
-  const mist = particles(model,16,new T.MeshStandardMaterial({color:'#fffdf5',roughness:1}),12)
-  mist.show(true)
+  const mist = haze(model,16,'#fffdf5')
+  mist.show(16)
   const sample=reprise(.52,0)
-  return (elapsed,time,tap,reduced) => {
+  return (elapsed,time,tap,reduced,_,night) => {
     const {power:part,second,third}=sample(elapsed,tap)
+    mist.strength.value=(.42-.24*night)*(1-.67*part)
     for (let i=0;i<16;i++) {
       const side = i%2 ? -1 : 1
       const j = Math.floor(i/2)%4
-      const size = (.121+.046*sin(j*2))*(1-part*(reduced ? .84 : .55-.29*second-.24*third))
+      const front = i<8
+      const size = (.065+.022*sin(j*2))*(1-part*(reduced ? .84 : .55-.29*second-.24*third))
       const travel=part*(reduced ? .15 : 1)
-      const x=side*(.074+j*.115*(1-.52*travel)+(.56-.43*second-.33*third)*travel)
-      const lift=.08+second*(.58+.07*j)-third*.32
-      mist.place(i,x,.376+.017*sin(time*1.8+side)+lift*travel+.029*sin(i*4),
-        i<8 ? .402 : -.405,size*1.26,size*.76,size*.89)
+      const x=side*((front ? .422 : .246)+j*.078+(.22-.19*second-.135*third)*travel)
+      const lift=.08+second*(.39+.038*j)-third*.153
+      mist.set(i,x,(front ? .257 : .496)+.016*sin(time*1.8+side)+lift*travel+.016*sin(i*4),
+        front ? .314-.034*j : -.361,size*1.45,size*.68,size*.89)
     }
     mist.mesh.instanceMatrix.needsUpdate = true
   }

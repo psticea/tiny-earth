@@ -142,24 +142,16 @@ export class WeatherArt {
     }
 
     const travel = state.reduced ? 0 : state.time * 3 + drift * 3
-    const clouds = 2 + Math.floor(w / 600)
+    const skyOpacity = opacity * (1-fade((state.elevation-.14)/.22))
+    const clouds = skyOpacity ? 2 + Math.floor(w / 600) : 0
     for (let i = 0; i < clouds; i++) {
       const x = wrap((w + 200) * (i + .55) / clouds + travel * (1 + .4 * (i % 2)), w + 200) - 100
       const size = i % 2 ? .66 : .51
-      this.puff(x, 77 + (i % 3) * 97, size, .4*opacity)
-      if (abs(x + 33 - w/2) < 485) this.wash(x + 33, 455 + (i % 3) * 108, 168 * size, 40 * size, .054*opacity)
+      this.puff(x, 77 + (i % 3) * 97, size, .4*skyOpacity)
+      if (abs(x + 33 - w/2) < 485) this.wash(x + 33, 455 + (i % 3) * 108, 168 * size, 40 * size, .054*skyOpacity)
     }
     if (region === 'antarctica') this.flurries(drift)
     if (region === 'amazon' && this.rain > 0) this.shower()
-    if (region === 'himalayas') {
-      for (const side of [-1,1]) {
-        const x=w/2+side*(min(w*.32,215)+20*sin(time*.39+side))
-        const y=390+side*25+10*cos(time*.6+side)
-        this.wash(x,y+14,106,25,.28*opacity)
-        this.puff(x,y,1.21,.87*opacity)
-        this.puff(x+side*(49+18*cos(time*.29)),y+22,.84,.74*opacity)
-      }
-    }
     if (!state.reduced && (region === 'meadows' || region === 'savanna')) this.steps(region,stepAge)
   }
 

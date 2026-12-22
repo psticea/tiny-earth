@@ -287,6 +287,26 @@ for (const [width,height] of [[360,780],[375,812],[390,844],[393,852],[430,932]]
   })
 }
 
+test('Himalayan mist leaves the valley clear of opaque foreground clouds',async ({page})=>{
+  await page.setViewportSize({width:393,height:852})
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=himalayas')
+  await finishOpening(page)
+  for (let i=0;i<10;i++) await page.clock.fastForward(100)
+  await expect(page.locator('canvas[data-frame]')).toHaveAttribute('data-frame',/"region":"himalayas"/)
+  await capture(page,'himalayan-mist')
+  // A few stray snowflakes are fine, but no opaque banks over the route ahead.
+  const coverage=await page.locator('main canvas:nth-of-type(2)').evaluate(canvas=>{
+    const {width,height}=canvas
+    const {data}=canvas.getContext('2d').getImageData(0,height*.35,width,height*.19)
+    let opaque=0
+    for (let i=3;i<data.length;i+=4) if (data[i]>160) opaque++
+    return opaque/(data.length/4)
+  })
+  expect(coverage).toBeLessThan(.01)
+})
+
 for (const [region,gesture,delay] of [
   ['meadows','stretch',17000],['arctic','warm',2100],['ocean','pat',5100],
   ['meadows','butterfly',3250],['japan','blossom',3250],['sahara','shield',3250],['shore','sit',3250],

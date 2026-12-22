@@ -99,7 +99,7 @@ function petals(model:T.Group,poolside:boolean):Animate {
 }
 
 // Feather translucent spray, fog and torchlight to nothing at the silhouette.
-function haze(root:T.Group,n:number,color:string) {
+export function haze(root:T.Group,n:number,color:string) {
   const strength = {value:1}
   const material = new T.ShaderMaterial({
     uniforms:{ tint:{value:new T.Color(color)}, strength },

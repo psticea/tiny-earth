@@ -177,6 +177,30 @@ export const facts = {
     en:['Sea otter','Some sea otters use stones as tools. Floating on its back, an otter rests a stone on its chest and taps a shell against it until it cracks.'],
     ro:['Vidră de mare','Unele vidre de mare folosesc pietre drept unelte. Plutind pe spate, vidra ține o piatră pe piept și lovește scoica de ea până se sparge.'],
   },
+  puffin: {
+    en:['Atlantic puffin','A puffin dives and flaps its wings to fly underwater. It pins each fish against the roof of its beak with its tongue, then catches another.'],
+    ro:['Papagal de mare','Papagalul de mare dă din aripi ca să zboare sub apă. Cu limba ține peștișorii lipiți de cerul gurii cât timp mai prinde unul.'],
+  },
+  orangutan: {
+    en:['Bornean orangutan','Look at those long arms! An orangutan can hold one branch while it reaches for the next. Even its feet can grip like hands.'],
+    ro:['Urangutan de Borneo','Ce brațe lungi are urangutanul! Cu o mână se ține de o creangă, iar cu cealaltă o apucă pe următoarea. Poate prinde crengile și cu picioarele.'],
+  },
+  capybara: {
+    en:['Capybara','The world’s biggest rodent can hide almost completely underwater. Its eyes, ears and nostrils sit high on its head, just above the surface.'],
+    ro:['Capibara','Cea mai mare rozătoare din lume se poate ascunde aproape cu totul sub apă. Ochii, urechile și nările rămân la suprafață, în partea de sus a capului.'],
+  },
+  djenne: {
+    en:['Great Mosque of Djenné','Every year, neighbors coat their mosque with fresh mud to protect it from rain. The wooden beams sticking out of the walls give them footholds.'],
+    ro:['Marea Moschee din Djenné','În fiecare an, localnicii acoperă moscheea cu un strat nou de lut ca să o apere de ploaie. Se cațără pe grinzile care ies din ziduri.'],
+  },
+  monument: {
+    en:['Monument Valley','These sandstone towers once belonged to one great plateau. Over millions of years, water and wind wore away softer rock, leaving two giant mitten shapes.'],
+    ro:['Valea Monumentelor','Aceste turnuri de piatră făceau parte dintr-un singur platou. Milioane de ani, apa și vântul au ros roca mai moale. Vezi cele două mănuși uriașe?'],
+  },
+  angkor: {
+    en:['Angkor Wat','Khmer builders made this temple to look like a sacred mountain. Its five towers stand for mountain peaks, and a wide moat surrounds them like an ocean.'],
+    ro:['Angkor Wat','Khmerii au construit acest templu în chip de munte sfânt. Cele cinci turnuri sunt vârfurile lui, iar șanțul plin cu apă îl înconjoară ca un ocean.'],
+  },
 } satisfies Record<Encounter['name'],Discovery>
 
 // Use the intended region, not the coordinates adjusted for the toy globe.
@@ -229,6 +253,12 @@ const locations: Record<ReturnType<typeof encounterId>,[en:string,ro:string]> = 
   camel:['Gobi Desert, Mongolia','Deșertul Gobi, Mongolia'],
   giraffe:['North West Province, South Africa','Provincia Nord-Vest, Africa de Sud'],
   otter:['Aleutian Islands, North Pacific','Insulele Aleutine, Pacificul de Nord'],
+  puffin:['Iceland','Islanda'],
+  orangutan:['Borneo, Indonesia','Borneo, Indonezia'],
+  capybara:['Pantanal, Brazil','Pantanal, Brazilia'],
+  djenne:['Djenné, Mali','Djenné, Mali'],
+  monument:['Arizona–Utah border, USA','Granița Arizona–Utah, SUA'],
+  angkor:['Siem Reap, Cambodia','Siem Reap, Cambodgia'],
 }
 
 export function studyLabel(site:StudySubject,language:keyof Discovery): [title:string, fact:string, location:string] {

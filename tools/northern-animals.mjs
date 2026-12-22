@@ -168,25 +168,28 @@ function muskox() {
   return root
 }
 
+function camelCoat(y) {
+  return blend('#f7d396','#d7823b',smoothstep(y,-.177,.021))
+}
+
 function camelBack(body) {
-  // Raise the humps directly from the back; keep a deep saddle between them
-  // and a narrow tousled ridge along each crest.
+  // Broad, rounded crowns rise from the same surface as the saddle.
   const rows=sample([
     [-.478,.012,0,0],[-.454,.012,.082,.095],[-.399,.008,.137,.146],
     [-.308,.006,.168,.166],[-.22,.001,.178,.177],[-.114,-.009,.18,.173],
     [-.012,-.015,.176,.173],[.092,-.012,.166,.17],[.189,-.008,.155,.164],
     [.263,-.014,.121,.137],[.307,-.018,.075,.089],[.332,-.009,0,0],
   ],5)
-  const crest=z=>.225*exp(-(((z+.257)/.092)**2))+.244*exp(-(((z-.05)/.091)**2))
-  sewn(body,rows,32,([z,c,w,h],a)=>{
-    const rise=smoothstep(-cos(a),.14,.99)
-    const ridge=rise**5*(.036+.009*sin(z*139)+.005*sin(z*251))
-    const lift=crest(z)*(rise**1.48+ridge*4)
-    return [(w-.12*lift)*sin(a),c-h*cos(a)+lift,z-.12*lift]
-  },([z],a)=>{
-    const belly=blend('#f5cf90','#d18743',smoothstep(-cos(a),-.98,.21))
-    const ridge=smoothstep(-cos(a)+.055*sin(61*z+4*a),.71,1)
-    return blend(belly,'#80412b',ridge*(.36+2.7*crest(z)))
+  const dome=t=>exp(-(.62*t*t+.38*t**4))
+  const crest=z=>.231*dome((z+.261)/.106)+.252*dome((z-.055)/.104)
+  sewn(body,rows,40,([z,c,w,h],a)=>{
+    const rise=smoothstep(-cos(a),.04,1)
+    const lift=crest(z)*rise**1.32
+    return [(w-.048*lift)*sin(a),c-h*cos(a)+lift,z-.07*lift]
+  },([z,c,,h],a)=>{
+    const ridge=smoothstep(-cos(a)+.034*sin(61*z+4*a),.64,1)
+    const tuft=.08*sin(89*z+5*a)+.06*cos(47*z-7*a)
+    return blend(camelCoat(c-h*cos(a)),'#86412c',ridge*(.22+2.7*crest(z)+tuft))
   })
 }
 
@@ -197,11 +200,12 @@ function camelLeg(root,s,front) {
     [.057,-.005,.031,.03],[.092,-.019,.028,.029],[.141,-.019,.023,.024],
     [.215,front ? -.009 : -.046,.025,.029],[.241,front ? -.006 : -.052,.032,.035],
     [.265,front ? -.011 : -.045,.033,.035],[.31,front ? -.018 : -.02,.033,.043],
-    [.376,front ? -.034 : .023,.046,.058],[.454,front ? -.026 : .037,.067,.088],
-    [.526,.007,.072,.093],[.593,0,.057,.066],[.633,0,0,0],
+    [.376,front ? -.034 : .023,.046,.058],[.454,front ? -.026 : .037,.059,.079],
+    [.526,front ? -.023 : .035,.057,.076],[.593,front ? -.022 : .026,.042,.052],[.633,0,0,0],
   ],(x,y,z,a)=>{
     const knee=exp(-(((y-.244)/.025)**2))*smoothstep(cos(a)*(front?1:-1),.35,.78)
-    const coat=blend('#f2c285','#c47939',smoothstep(y,.16,.46)+.05*cos(5*a+31*y))
+    const shin=blend('#f2c285','#c47939',smoothstep(y,.16,.46)+.05*cos(5*a+31*y))
+    const coat=blend(shin,camelCoat(y-.52),smoothstep(y,.29,.394))
     return blend(coat,'#79402d',Math.max(.78*knee,1-smoothstep(y,.026,.057)))
   },true,16)
   leg.position.set(x,0,z)
@@ -219,11 +223,12 @@ function camelHead(neck) {
     [.257,-.04,.048,.035],[.269,-.047,0,0],
   ],(x,y,z,a)=>{
     const dapple=.045*cos(8*a+41*z)
-    const face=blend('#b76434','#eaa956',.66-.19*cos(a)+dapple)
+    const brow=exp(-(((y-.063)/.022)**2+((z-.084)/.042)**2))
+    const face=blend('#af522a','#ffbf66',.54-.19*cos(a)+dapple+.49*brow)
     const cheek=smoothstep(z-.27*abs(x)+.081*cos(a),.085,.178)
     return blend(face,'#ffe0a6',cheek)
   },false,28)
-  eyes(head,.083,.023,.085,.019,.98,true)
+  eyes(head,.083,.023,.085,.024,.98,true)
   const jaw=joint(head,'Jaw',0,-.044,.081)
   shape(jaw,[
     [-.03,-.004,0,0],[-.006,-.014,.061,.035],[.055,-.03,.052,.025],
@@ -240,8 +245,8 @@ function camelHead(neck) {
   for (const s of sides) {
     oval(head,'#efbf84',s*.025,-.056,.249,.038,.03,.022,14).rotation.y=s*.33
     oval(head,coffee,s*.048,-.026,.254,.018,.007,.006,12).rotation.set(-.44,s*.62,-s*.32)
-    cord(head,coffee,.0036,[[0,-.078,.262],[s*.03,-.083,.251],
-      [s*.052,-.076,.233],[s*.056,-.064,.211],[s*.06,-.051,.185]])
+    cord(head,coffee,.0044,[[0,-.078,.262],[s*.03,-.083,.251],
+      [s*.052,-.076,.233],[s*.057,-.064,.211],[s*.065,-.045,.185]])
     const ear=joint(head,`Ear${s}`,s*.066,.064,-.026)
     sewn(ear,[[0,-.024],[.72,-.019],[1,-.004],[.95,.011],[.71,.019],[.6,.013],[.37,.002],[0,0]],18,
       ([r,d],a)=>[s*.015+.035*r*sin(a),.037-.055*r*cos(a),d-.013*r*cos(a)],
@@ -250,8 +255,12 @@ function camelHead(neck) {
   }
   cord(head,'#ac644a',.0033,[[0,-.038,.267],[0,-.058,.268],[0,-.078,.265]],5)
   for (let i=-1;i<=1;i++) {
-    oval(head,i===0?'#c27639':'#a95e30',i*.026,.096-.007*abs(i),.025,.027,.023,.054,12)
-      .rotation.set(.17,-.23,.44*i)
+    const h=.102-.009*abs(i), x=i*.029
+    shape(head,[
+      [-.035,h-.026,0,0,x],[-.002,h-.002,.024,.022,x],
+      [.047,h+.014,.026,.026,x+.007],[.081,h,.019,.02,x+.016],
+      [.099,h-.023,0,0,x+.03],
+    ],(x,y,z,a)=>blend('#8a402f','#d37b35',.52-.29*cos(a)-.14*i),false,12)
   }
 }
 
@@ -276,7 +285,8 @@ function camel() {
   ],(x,y,z,a)=>{
     const mane=smoothstep(-cos(a)+.046*sin(y*61+3*a),.57,.97)
     const throat=smoothstep(cos(a),.37,1)
-    return blend(blend('#d78b43','#f7c47c',throat),'#91482b',mane)
+    const neck=blend(blend('#d7823b','#f9cb85',throat),'#91482b',mane)
+    return blend(camelCoat(y-.008),neck,smoothstep(y+.26*z,.025,.15))
   },true,28)
   for (let i=0;i<6;i++) {
     const y=.12+i*.05, z=.042+.011*i

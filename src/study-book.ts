@@ -5,6 +5,7 @@ import { encounters, homes, type StudySubject } from './world.ts'
 import type { populate } from './props.ts'
 
 const subjects=[...encounters,...homes]
+const approachRange=1.65, leaveRange=2.1
 
 export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnType<typeof populate>,
   playerHit:(x:number,y:number)=>boolean) {
@@ -16,17 +17,26 @@ export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnT
   const projection=new T.Matrix4(), part=new T.Matrix4()
   const bounds=new T.Box3()
   let current:StudySubject | undefined
-  let until=0, nextCheck=0
+  let revealedAt=0, until=0, nextCheck=0
 
   function hide() {
     if (!current) return
     current=undefined
     button.hidden=true
   }
+  function dismiss() {
+    hide()
+    // Don't queue another cue for a neighbor passed on the way to this subject.
+    for (const site of subjects) {
+      const target=props.studyTarget(site)
+      if (target?.anchor.visible && rangeTo(target.anchor)<=approachRange) seen.add(site)
+    }
+  }
   function reveal(site:StudySubject) {
     seen.add(site)
     current=site
-    until=performance.now()+3600
+    revealedAt=performance.now()
+    until=revealedAt+3600
     button.setAttribute('aria-label',`${t('openBook')}: ${studyLabel(site,language)[0]}`)
   }
 
@@ -37,6 +47,9 @@ export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnT
     return !playerHit(x,y) && props.hit(camera,canvas,x,y).study===site
   }
 
+  function rangeTo(anchor:T.Group) {
+    return point.setFromMatrixPosition(anchor.matrixWorld).distanceTo(props.contact.position)
+  }
   function approach(width:number,height:number) {
     let nearest:StudySubject | undefined
     let distance=Infinity
@@ -44,10 +57,10 @@ export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnT
       const target=props.studyTarget(site)
       if (!target) continue
       const {anchor}=target
-      const range=point.setFromMatrixPosition(anchor.matrixWorld).distanceTo(props.contact.position)
+      const range=rangeTo(anchor)
       // Leave a little room to turn or back up without prompting again.
-      if (range>2.1) seen.delete(site)
-      if (!anchor.visible || range>1.65 || seen.has(site) || !inSight(site,anchor,width,height)) continue
+      if (range>leaveRange) seen.delete(site)
+      if (!anchor.visible || range>approachRange || seen.has(site) || !inSight(site,anchor,width,height)) continue
       // Don't queue extra reminders for a cluster of discoveries.
       seen.add(site)
       if (range>distance) continue
@@ -67,7 +80,6 @@ export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnT
   function update(following:boolean) {
     if (!following || !panel.hidden) return hide()
     const now=performance.now()
-    if (now>=until && current) hide()
     if (!current && now<nextCheck) return
     const width=canvas.clientWidth,height=canvas.clientHeight
     if (now>=nextCheck) {
@@ -81,6 +93,10 @@ export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnT
     if (!current) return
     const target=props.studyTarget(current)
     if (!target?.anchor.visible) return hide()
+    // Let children watch first, even if they take a long time to roll to a stop.
+    if (rangeTo(target.anchor)<=leaveRange) until=Math.max(until,now+400)
+    if (now>=until) return hide()
+    const opacity=1-.22*T.MathUtils.smoothstep(now-revealedAt,3200,3600)
 
     // Project the same solid parts as the study model, not spray, shadows or sparkles.
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse)
@@ -110,11 +126,11 @@ export function studyBook(canvas:HTMLCanvasElement,camera:T.Camera,props:ReturnT
     for (const [cx,cy] of [[x,top-28],[right+28,y],[left-28,y],[x,bottom+28]]) {
       if (cx<28 || cx>width-28 || cy<28 || cy>height-28 || playerHit(cx,cy) || overlapsControl(cx,cy)) continue
       button.style.transform=`translate(${Math.round(cx)}px,${Math.round(cy)}px)`
-      button.style.opacity=String(Math.min(1,(until-now)/400))
+      button.style.opacity=String(opacity*Math.min(1,(until-now)/400))
       button.hidden=false
       return
     }
     hide()
   }
-  return {button,update,reveal,hide,get current(){return current}}
+  return {button,update,reveal,dismiss,get current(){return current}}
 }

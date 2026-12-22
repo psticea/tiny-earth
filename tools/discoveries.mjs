@@ -8,7 +8,7 @@ const umber='#613d38', cream='#fff0bd', gold='#f7b545'
 
 // A section follows a rounded rectangle, with extra samples across each flat
 // face for painted stone and for fitting the bottom courses into the terrain.
-function masonry(parent,x,z,w,d,rows,round=.02,steps=1) {
+export function masonry(parent,x,z,w,d,rows,round=.02,steps=1) {
   const arc=Math.max(w,d)<.32 ? 1 : 2
   return sewn(parent,rows,4*(steps+arc),([y,cut],a)=>{
     if(cut===w/2) return [x,y,z]
@@ -23,7 +23,7 @@ function masonry(parent,x,z,w,d,rows,round=.02,steps=1) {
   },([,,c],a)=>blend(c,umber,.047*(1+cos(11*a+rows[0][0]*47))))
 }
 
-function block(parent,c,x,y,z,w,h,d,b=.008) {
+export function block(parent,c,x,y,z,w,h,d,b=.008) {
   b=Math.min(b,w*.2,h*.24,d*.2)
   return masonry(parent,x,z,w,d,[[y,b,blend(c,umber,.48)],[y+b,0,blend(c,umber,.26)],
     [y+h-b,0,c],[y+h,b,c],[y+h,w/2,c]],b)
@@ -224,6 +224,7 @@ function registan() {
 
 function myna(root,i,x,y,z) {
   const bird=joint(root,`Bird${i}`,x,y,z)
+  bird.scale.setScalar(.78)
   bird.rotation.y=Math.atan2(x,z)+PI/2
   const white='#fff7df', indigo='#284260'
   oval(bird,white,0,.031,0,.039,.039,.077,8)
@@ -260,40 +261,47 @@ function borobudur() {
     return [r*(u*cos(q)+v*sin(q)),y,r*(v*cos(q)-u*sin(q))]
   },([,,c],a)=>blend(c,shade,.16*(1+cos(16*a+.2))))
 
-  function stupa(x,y,z,w,h,central=false) {
-    const rows=[[0,1,shade],[.066,.99,warm],[.099,.89,shade],[.178,.905,stone],
-      [.217,.801,ash],[.403,.711,ash],[.509,.573,warm],[.567,.341,stone],
-      [.62,.301,shade],[.65,.235,warm],[.924,.112,stone],[1,0,warm]]
-    if(central) rows.splice(5,6,[.297,.79,stone],[.38,.752,warm],[.458,.679,warm],
-      [.52,.537,warm],[.562,.329,ash],[.615,.34,stone],[.635,.315,warm],
-      [.657,.197,shade],[.693,.17,warm],[.901,.106,stone])
-    sewn(root,rows,central ? 32 : 12,([v,r],a)=>[x+w*r*sin(a),y+h*v,z+w*r*cos(a)],
-      ([,,c],a)=>blend(c,shade,.11*(1+cos(4*a))))
-    if(central) return
+  function stupa(x,y,z,w,h) {
+    const rows=[[0,1,shade],[.09,1,ash],[.14,.9,warm],[.21,.84,shade],
+      [.29,.8,ash],[.53,.69,ash],[.67,.56,'#b5a19a'],[.75,.31,ash],
+      [.76,.31,shade],[.8,.34,warm],[.84,.17,stone],[.98,.119,stone],[1,0,warm]]
+    sewn(root,rows,12,([v,r],a)=>[x+w*r*sin(a),y+h*v,z+w*r*cos(a)],
+      ([,,c],a)=>blend(c,shade,.09*(1+cos(4*a))))
     // Diamond openings in the sloping skirts of the small lattice bells.
     for(let j=0;j<6;j++) {
       const a=j*tau/6
       panel(root,[0,1],[0,1],(u,k)=>{
-        const t=a+(u-k)*.328,v=.351+(u+k-1)*.132
-        const r=w*(.831-(v-.217)*.59)
+        const t=a+(u-k)*.36,v=.436+(u+k-1)*.164
+        const r=w*(.82-(v-.29)*.46)
         return [x+r*sin(t),y+h*v,z+r*cos(t)]
-      },()=>shade)
+      },()=>'#383442')
     }
   }
   // Three concentric round terraces rising above the square galleries.
-  const steps=[[.67,.46,16],[.497,.524,12],[.346,.59,8]]
+  const steps=[[.67,.46,16,.084,.136],[.497,.518,12,.079,.148],[.346,.576,8,.07,.154]]
   const terrace=[]
   for(const [r,y] of steps) {
     terrace.push([y-.068,r-.01,shade],[y-.019,r,ash],[y-.009,r,warm],[y,r-.01,stone],
       [y,r-.157,shade])
   }
   sewn(root,terrace,36,([y,r],a)=>[r*sin(a),y,r*cos(a)],row=>row[2])
-  stupa(0,.581,0,.191,.419,true)
-  for(const [r,y,n] of steps) {
+  // One unpierced bell rises clear of the smaller, darker lattice stupas.
+  const crown=[[.56,.189,shade],[.598,.189,ash],[.616,.182,warm],
+    [.629,.159,shade],[.65,.17,stone],[.665,.168,'#f2ce98'],[.674,.152,stone],
+    [.704,.148,warm],[.762,.135,'#dbb585'],[.8,.11,'#e5bf91'],[.824,.075,warm],
+    [.83,.05,shade],[.837,.052,stone],[.84,0,stone]]
+  sewn(root,crown,32,([y,r],a)=>[r*sin(a),y,r*cos(a)],
+    ([,,c],a)=>blend(c,shade,.04*(1+cos(8*a))))
+  block(root,stone,0,.83,0,.115,.039,.115)
+  block(root,'#f3ce91',0,.865,0,.133,.02,.133)
+  sewn(root,[[.884,.046,shade],[.914,.041,stone],[.973,.023,warm],[1,0,cream]],16,
+    ([y,r],a)=>[r*sin(a),y,r*cos(a)],row=>row[2])
+  const perches=[1,4,6]
+  for(const [r,y,n,w,h] of steps) {
     for(let j=0;j<n;j++) {
       const a=(j+.5)*tau/n,x=(r-.091)*sin(a),z=(r-.091)*cos(a)
-      stupa(x,y,z,.091,.216)
-      if(n===8 && [0,3,6].includes(j)) myna(root,j/3,x,y+.216,z)
+      stupa(x,y,z,w,h)
+      if(n===8 && perches.includes(j)) myna(root,perches.indexOf(j),x,y+h,z)
     }
   }
   fourFaces(root,face=>{
@@ -622,6 +630,8 @@ function peles() {
   return root
 }
 
-for(const [id,build] of Object.entries({castillo,registan,borobudur,torres,gastown,peles})) {
-  if (!process.argv[2] || process.argv[2]===id) await exportModel(id,build)
+if (import.meta.main) {
+  for(const [id,build] of Object.entries({castillo,registan,borobudur,torres,gastown,peles})) {
+    if (!process.argv[2] || process.argv[2]===id) await exportModel(id,build)
+  }
 }

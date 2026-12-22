@@ -177,6 +177,62 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
         chimes([2,4,5],.21,'felt',.022)
       }
       break
+    case 'puffin':
+      if(v===0) {
+        for(let i=0;i<7;i++) air(.11+i*.192,1380,.043,.141,.027,474)
+      } else if(v===1) {
+        air(.17,453,.054,.46,.13,1720)
+        bubbles(.53,4,.014)
+      } else {
+        note(.08,282,.024,.4,'reed',.057,371,415)
+        note(.97,361,.018,.32,'reed',.046,238)
+      }
+      break
+    case 'orangutan':
+      if(v===0) {
+        for(const t of [.14,.86]) {
+          air(t,590,.043,.59,.154,2100)
+          note(t+.35,279,.021,.19,'wood',.019,157)
+        }
+      } else if(v===1) {
+        air(.09,1010,.052,.51,.084,2870)
+        for(const t of [.43,.72,.86,1.18]) note(t,636,.013,.17,'wood',.009,356)
+      } else {
+        air(.11,1220,.047,.37,.072,2390)
+        note(.31,354,.03,.23,'wood',.015,525)
+        note(.71,296,.017,.41,'flute',.07,183)
+      }
+      break
+    case 'capybara':
+      if(v===0) {
+        air(.04,1920,.033,.35,.038,760)
+        for(const t of [.25,.42,1.41]) note(t,1319,.015,.194,'flute',.023,1046,1760)
+      } else if(v===1) {
+        for(const t of [.24,.81,1.38]) air(t,2490,.044,.268,.021,816)
+      } else {
+        air(.09,322,.047,.64,.28,693)
+        note(.65,183,.018,1.04,'felt',.19,108)
+      }
+      break
+    case 'djenne':
+      if(v===1) {
+        for(const t of [.1,.27,.44]) air(t,1680,.03,.27,.049,830)
+        note(.57,1035,.017,.39,'flute',.07,745,1281)
+      } else chimes(v===0?[0,2,4,5]:[4,3,1,0],.301,'wood',.025)
+      break
+    case 'monument':
+      if(v===0) {
+        air(0,326,.072,1.81,.46,2200)
+        air(.47,1970,.037,1.31,.34,274)
+      } else if(v===1) note(.17,835,.018,1.09,'flute',.128,512,1399)
+      else chimes([5,4,3,0],.29,'felt',.027)
+      break
+    case 'angkor':
+      if(v===1) {
+        bubbles(.13,4,.013)
+        air(.06,658,.041,1.55,.274,2189)
+      } else chimes(v===0?[1,3,6]:[3,5,4,7],v===0?.27:.17,'glass',.018)
+      break
     case 'kiwi':
       if (variant%2) {
         for (const t of [.27,.64]) note(t,243,.023,.14,'wood',.015,136)

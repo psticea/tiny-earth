@@ -178,7 +178,7 @@ export function studyView(onPause:(paused:boolean)=>void) {
     pivot.add(item.subject)
     radius=item.radius
     camera.zoom=1
-    yaw='height' in site ? .91 : -.32
+    yaw=site.name==='orangutan' ? .22 : 'height' in site ? .91 : -.32
     tilt='height' in site ? .16 : .3
     dialog.showModal()
     onPause(true)

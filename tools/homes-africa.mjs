@@ -111,14 +111,15 @@ function kinshasa() {
   const zinc='#62aabd', deep='#234658'
 
   // Offset the two rooms to tuck a shaded veranda into the elbow of the house.
-  slab(root,brick,0,0,0,1.386,.196,1.026,.036)
-  slab(root,'#f79b50',0,.16,0,1.396,.048,1.036,.016)
-  slab(root,brick,.013,.018,.55,.46,.117,.193,.022)
-  slab(root,'#ffb356',.013,.125,.536,.393,.055,.149)
+  slab(root,brick,0,0,.059,1.386,.196,1.144,.036)
+  slab(root,'#ffad5a',0,.16,.059,1.396,.048,1.154,.016)
+  slab(root,brick,.013,0,.685,.411,.099,.181,.022)
+  slab(root,'#ff9144',.013,.091,.657,.36,.061,.129)
   // Fold two long sheets over the rooms, with louvres in the high-side step.
   function wing(left,right,a,b,ribs) {
     const slope=x=>a+(b-a)*(x-left)/(right-left)
-    const high=a<b, near=high ? .482 : .134
+    const high=a<b, near=high ? .43 : .055
+    const front=high ? .534 : .297, back=-.573
     const start=high ? -.68 : -.21, end=high ? -.2 : .679
     const room=slab(root,high ? maize : '#d98242',(start+end)/2,.193,
       (near-.482)/2,end-start,.6,near+.482,.021)
@@ -129,24 +130,25 @@ function kinshasa() {
     }
     room.geometry.computeVertexNormals()
     const folds=steps(4*ribs)
-    const color=t=>blend(deep,zinc,.84+.31*cos(t*ribs*2*PI))
-    const metal=(x,t)=>[x,slope(x)+.004*cos(t*ribs*2*PI),.648-1.296*t]
+    const color=t=>blend(deep,high ? '#79becb' : zinc,.84+.29*cos(t*ribs*2*PI))
+    const depth=t=>front+(back-front)*t
+    const metal=(x,t)=>[x,slope(x)+.004*cos(t*ribs*2*PI),depth(t)]
     patch(root,[left,right],folds,metal,(_,t)=>color(t))
-    patch(root,[right,left],[0,1],(x,t)=>[x,slope(x)-.041,.648-1.296*t],()=>deep)
+    patch(root,[right,left],[0,1],(x,t)=>[x,slope(x)-.041,depth(t)],()=>deep)
     for(const s of sides) {
       const x=s<0 ? left : right
-      patch(root,folds,s<0 ? [1,0] : [0,1],(t,v)=>[x,v ? metal(x,t)[1] : slope(x)-.041,
-        .648-1.296*t],(_,v)=>v ? zinc : deep)
-      patch(root,s>0 ? [left,right] : [right,left],[[-.041,.648,deep],[-.037,.657,'#e89a4b'],
-        [-.014,.659,cream],[-.009,.648,cream],[.004,.648,zinc]],
-      (u,[h,d])=>[u,slope(u)+h,s*d],(_,row)=>row[2])
+      patch(root,folds,s<0 ? [1,0] : [0,1],(t,v)=>[x,v ? metal(x,t)[1] : slope(x)-.041,depth(t)],
+        (_,v)=>v ? zinc : deep)
+      patch(root,s>0 ? [left,right] : [right,left],[[-.041,0,deep],[-.037,.009,'#e89a4b'],
+        [-.014,.011,cream],[-.009,0,cream],[.004,0,zinc]],
+      (u,[h,d])=>[u,slope(u)+h,(s>0 ? front : back)+s*d],(_,row)=>row[2])
     }
   }
-  wing(-.262,.813,.824,.658,20)
-  wing(-.813,-.123,.73,.996,19)
-  slab(root,teal,-.19,.807,0,.04,.116,.904)
-  patch(panes,[.431,-.431],[.822,.91],(z,y)=>[-.167,y,z],()=>glass)
-  for(const y of [.838,.88]) slab(root,zinc,-.16,y,0,.036,.017,.883)
+  wing(-.262,.789,.824,.658,13)
+  wing(-.789,-.123,.73,.996,16)
+  slab(root,teal,-.19,.807,-.027,.04,.116,.828)
+  patch(panes,[.36,-.414],[.822,.91],(z,y)=>[-.167,y,z],()=>glass)
+  for(const y of [.838,.88]) slab(root,zinc,-.16,y,-.027,.036,.017,.799)
 
   // A wood frame, slim sunshade and jalousie blades above the glass.
   function window(x,y,z,w,h,a) {
@@ -162,45 +164,68 @@ function kinshasa() {
     }
     bar(brick,0,-.034,.032,w+.086,.029,.102)
   }
-  window(-.44,.357,.482,.304,.252,0)
-  window(.425,.32,.134,.292,.203,0)
-  window(.675,.331,-.192,.362,.194,PI/2)
-  for(const z of [-.246,.217]) window(-.681,.336,z,.275,.209,-PI/2)
+  window(-.44,.357,.43,.304,.252,0)
+  window(.425,.32,.055,.292,.203,0)
+  window(.675,.331,-.217,.334,.194,PI/2)
+  for(const z of [-.246,.187]) window(-.681,.336,z,.275,.209,-PI/2)
   for(const x of [-.435,.015,.446]) window(x,.323,-.482,.259,.195,PI)
 
-  slab(root,cocoa,.01,.204,.139,.337,.447,.056)
-  slab(root,'#f45c32',.01,.209,.17,.259,.396,.035)
-  for(const y of [.239,.425]) slab(root,'#ff9241',.01,y,.187,.199,.148,.018)
-  oval(root,gold,.099,.39,.207,.022,.021,.022,8)
-  slab(root,cream,-.165,.204,.455,.061,.58,.067)
-  slab(root,teal,.647,.196,.45,.052,.455,.06)
-  slab(root,cream,.204,.2,.469,.034,.506,.063)
+  slab(root,cocoa,.01,.204,.06,.337,.447,.056)
+  slab(root,'#f45c32',.01,.209,.091,.259,.396,.035)
+  for(const y of [.239,.425]) slab(root,'#ff9241',.01,y,.108,.199,.148,.018)
+  oval(root,gold,.099,.39,.128,.022,.021,.022,8)
+  slab(root,cream,-.178,.204,.266,.048,.582,.06)
+  slab(root,teal,.641,.196,.238,.06,.465,.072)
+
+  // A woven runner leads from the sunny steps into the shade.
+  slab(root,teal,.011,.206,.418,.298,.013,.378)
+  for(let j=0;j<4;j++) {
+    patch(root,steps(4),[0,1],(t,r)=>[.011+.276*(t-.5),.22,.569-j*.086-.031*r-.032*cos(4*PI*t)],
+      ()=>j%2 ? gold : cream)
+  }
 
   // Cast openwork blocks with alternating leaf-shaped holes, wrapping the corner.
   function screen(x,z,a,n) {
     const at=(u,v,r)=>[x+u*cos(a)+r*sin(a),v,z+r*cos(a)-u*sin(a)]
     const ring=[[1,0],[1,1],[0,1],[-1,1],[-1,0],[-1,-1],[0,-1],[1,-1],[1,0]]
     const profile=[[1,.025,maize],[.91,.031,cream],[.8,.03,cream],
-      [.76,.012,brick],[.76,-.024,cocoa],[1,-.024,maize]]
-    for(let i=0;i<n;i++) for(let j=0;j<4;j++) {
+      [.76,.012,brick],[.76,-.024,'#573741'],[1,-.024,maize]]
+    for(let i=0;i<n;i++) for(let j=0;j<3;j++) {
       const tilt=(i+j)%2 ? 1 : -1
       patch(root,ring,profile,([u,v],[k,r])=>{
         const f=k>.8 ? k : k/(u*v===-tilt ? 2.48 : 1)
-        return at(.11*i+.055*u*f,.259+.104*j+.052*v*f,r)
+        return at(.15*i+.075*u*f,.278+.142*j+.071*v*f,r)
       },(_,row)=>row[2])
     }
-    slab(root,cream,...at(.055*(n-1),.621,0),.11*n+.012,.032,.082).rotation.y=a
+    slab(root,cream,...at(.075*(n-1),.629,0),.15*n+.032,.032,.082).rotation.y=a
   }
-  screen(.272,.469,0,4)
-  screen(.637,.39,PI/2,3)
+  screen(.269,.585,0,3)
+  screen(.641,.484,PI/2,2)
+  for(const x of [.191,.642]) slab(root,cream,x,.201,.583,.031,.443,.062)
 
-  // A pot of broad leaves in the light at the porch entrance.
-  turn(root,.213,.526,[[.127,.043,cocoa],[.221,.064,brick],[.226,.074,gold],
-    [.249,.074,'#ff8d52'],[.251,.06,cocoa],[.247,.001,cocoa]],10)
-  for(let i=0;i<7;i++) {
-    const a=2.4*i
-    oval(root,i%2 ? '#93bf3e' : '#429555',.213+.047*sin(a),.286+i*.007,.526+.047*cos(a),
-      .028,.088,.021,6).rotation.set(1.09-i*.13,a,0,'YXZ')
+  // A clay pot of broad, folding leaves and bright red flower spikes.
+  const x=-.284,z=.547
+  turn(root,x,z,[[.206,.061,cocoa],[.299,.097,brick],[.306,.099,gold],
+    [.322,.104,gold],[.331,.106,brick],[.349,.089,'#ff8852'],[.337,.001,cocoa]],12)
+  for(let i=0;i<8;i++) {
+    const a=2.4*i, reach=.203-.018*i
+    const leaf=(u,t)=>{
+      const w=u*(.003+.056*sin(PI*t)), d=reach*t
+      return [x+d*sin(a)+w*cos(a),.332+(.081+.025*i)*t+.06*sin(PI*t)-.37*Math.abs(w),
+        z+d*cos(a)-w*sin(a)]
+    }
+    const tint=(u,t)=>blend('#126552',i%2 ? '#bad949' : '#69b749',.23+.72*t-.17*Math.abs(u))
+    patch(root,[1,0,-1],steps(7),leaf,tint)
+    patch(root,[-1,1],steps(7),leaf,tint)
+  }
+  for(const s of sides) {
+    const h=.564+.031*s
+    cord(root,teal,.008,[[x,.335,z],[x+.05*s,h,z+.03]],1)
+    for(let i=0;i<3;i++) {
+      const tilt=i%2 ? 1 : -1
+      oval(root,i===2 ? '#ff913b' : '#ff472c',x+.05*s-.016*tilt,h-.044+.033*i,z+.03,
+        .022,.045,.026,7).rotation.z=tilt*.62
+    }
   }
   return root
 }

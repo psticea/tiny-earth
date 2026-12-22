@@ -14,7 +14,7 @@
     "map": "node tools/map.mjs",
     "materials": "node tools/materials.mjs",
     "homes": "node tools/homes-americas.mjs && node tools/homes-africa.mjs && node tools/homes-asia.mjs && node tools/homes-eurasia.mjs",
-    "models": "node tools/models.mjs && node tools/stripes.mjs && node tools/digger.mjs && node tools/trees.mjs && node tools/animals.mjs && node tools/landmarks.mjs && node tools/forest.mjs && node tools/places.mjs && node tools/wildlife.mjs && node tools/forest-animals.mjs && node tools/ocean-animals.mjs && node tools/discoveries.mjs && node tools/kiwi.mjs && node tools/beaver.mjs && node tools/santa.mjs && node tools/northern-animals.mjs && node tools/giraffe-otter.mjs && npm run homes"
+    "models": "node tools/models.mjs && node tools/stripes.mjs && node tools/digger.mjs && node tools/trees.mjs && node tools/animals.mjs && node tools/landmarks.mjs && node tools/forest.mjs && node tools/places.mjs && node tools/wildlife.mjs && node tools/forest-animals.mjs && node tools/ocean-animals.mjs && node tools/discoveries.mjs && node tools/kiwi.mjs && node tools/beaver.mjs && node tools/santa.mjs && node tools/northern-animals.mjs && node tools/giraffe-otter.mjs && node tools/branch-friends.mjs && node tools/heritage.mjs && npm run homes"
   },
   "dependencies": {
     "three": "^0.187.0"

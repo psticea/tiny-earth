@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { Group, PerspectiveCamera, Matrix4 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { discoveryReaction, santaReaction } from '../src/discoveries.ts'
+import { heritageReaction } from '../src/heritage.ts'
 import { landmarkReaction } from '../src/landmarks.ts'
 import { placeReaction } from '../src/places.ts'
 import { populate } from '../src/props.ts'
@@ -13,6 +14,23 @@ async function load(name) {
   const bytes=await readFile(`public/${earth.assets[name]}`)
   return (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene
 }
+
+test('visitors and blooms return to rest after each landmark reaction, including reduced motion',async()=>{
+  for(const [name,detail,variant] of [['djenne','Swallow2',1],['monument','Whirl',0],
+    ['monument','Eagle',1],['angkor','Lotus2',0],['angkor','Butterfly2',2]]) {
+    const model=await load(name)
+    const react=heritageReaction(name,model)
+    const node=model.getObjectByName(detail)
+    for(const reduced of [false,true]) {
+      react(Infinity,0,0,reduced,0,0)
+      const rest=node.position.clone(), size=node.scale.clone()
+      react(1.25,0,variant,reduced,0,0)
+      assert.ok(node.visible && (node.position.y>rest.y || node.scale.x>size.x),detail)
+      react(2.1,0,variant,reduced,0,0)
+      assert.ok(!node.visible || (node.position.equals(rest) && node.scale.equals(size)),detail)
+    }
+  }
+})
 
 test('Santa keeps the parcel in his mitten, puts it away to bow and waves again',async()=>{
   const model=await load('santa')

@@ -14,7 +14,7 @@ const representative=new Set([
   'elephant','penguin','dolphin','whale','kiwi','llama','lemur','camel','muskox','giraffe','otter',
 ])
 
-test('one brief book follows an approaching animal, allows a pinch and opens only on a tap',async ({page})=>{
+test('one book stays available while parked, follows zoom and fades when driving away',async ({page})=>{
   await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
   await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
   await page.goto('/?check=elephant')
@@ -44,14 +44,16 @@ test('one brief book follows an approaching animal, allows a pinch and opens onl
   expect((await elephant()).x).toBeLessThan(x)
   expect((await elephant()).y).toBeGreaterThan(y)
   await tick(4000)
-  await expect(book).toBeHidden()
+  await expect(book).toBeVisible()
   await tick(10000)
-  await expect(book).toBeHidden()
+  await expect(book).toBeInViewport({ratio:1})
   const target=await elephant()
   await page.touchscreen.tap(target.x,target.y)
   await tick(400)
   await expect(book).toBeVisible()
   expect(await elephant()).toMatchObject({active:true,variant:0})
+  await tick(12000)
+  await expect(book).toBeVisible()
   const start=await frame()
   await book.tap()
   await expect(page.locator('#study')).toHaveAccessibleName('African elephant')
@@ -61,6 +63,15 @@ test('one brief book follows an approaching animal, allows a pinch and opens onl
   await expect(book).toBeHidden()
   expect(await frame()).toMatchObject({pose:start.pose,moving:false,lens:start.lens})
   expect((await elephant()).variant).toBe(0)
+  const restored=await elephant()
+  await page.touchscreen.tap(restored.x,restored.y)
+  await tick(5000)
+  await expect(book).toBeVisible()
+  await page.keyboard.down('ArrowDown')
+  await tick(1500)
+  await page.keyboard.up('ArrowDown')
+  await tick(500)
+  await expect(book).toBeHidden()
 })
 
 test('two-second hold opens a landmark for pinch zoom and rotation, then returns to Digger without a tap or time jump',async ({page})=>{
@@ -167,10 +178,17 @@ test('holding a city home with Digger opens its local history instead of digging
   await expect(page.locator('#study')).toBeHidden()
   expect(await frame()).toMatchObject({pose:start.pose,moving:false,gesture:null})
   await page.touchscreen.tap(276,435)
-  await page.clock.fastForward(100)
+  // Driving up to the house brings the Great Wall into range too.
+  for (let i=0;i<24;i++) await page.clock.fastForward(250)
+  expect((await frame()).moving).toBe(false)
   await page.getByRole('button',{name:'Learn more: Shikumen lane house'}).tap()
   await expect(page.locator('#study-location')).toHaveText('Shanghai, China')
   await expect(page.locator('#study')).toBeVisible()
+  await page.locator('#study-return').tap()
+  await page.clock.fastForward(500)
+  await expect(page.locator('#study-book')).toBeHidden()
+  await page.clock.fastForward(15000)
+  await expect(page.locator('#study-book')).toBeHidden()
 })
 
 test('drag, pinch, cancellation and Globe cannot open an animal study',async ({page})=>{

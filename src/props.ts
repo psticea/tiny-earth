@@ -136,6 +136,8 @@ function groundBase(anchor:T.Group,model:T.Group,ground:Surface,site:StudySubjec
   model.updateMatrixWorld()
   model.traverse(node=>{
     if (node.parent?.name==='Boat' || node.parent?.name==='Cabin' || node.parent?.name==='Windows') return
+    // Keep the reflecting pool level and the lotus pivots on its surface.
+    if (node.parent?.name==='Pool' || node.parent?.parent?.name==='Pool') return
     if (!(node instanceof T.Mesh) || node instanceof T.InstancedMesh || node.geometry.type!=='BufferGeometry'
         || !node.geometry.attributes.color) return
     const geometry=node.geometry

@@ -60,8 +60,9 @@ Japan and something might land on her paw. In blowing desert sand she shields
 her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
 
-**Take a closer look:** In Explore, tap the little book that briefly appears
-when you approach or tap an animal, landmark or city home. You can also hold
+**Take a closer look:** In Explore, tap the little book that appears when
+you approach or tap an animal, landmark or city home. It stays available
+while you’re stopped nearby, so you can watch first. You can also hold
 the subject for two seconds, until the book ring fills. Drag the model to turn it
 all the way around or tilt it up and down. Spread two fingers on the model
 to zoom in or pinch to zoom out. On desktop, scroll over the model or use
@@ -73,7 +74,7 @@ and Escape to return. The eight city homes show how people build and live
 in different places. Only animals and landmarks react to taps or contact.
 This also works offline.
 
-The world has **142 trees, 22 landmarks and 26 animals across 21 species**. Walk or swim
+The world has **142 trees, 25 landmarks and 29 animals across 24 species**. Walk or swim
 around animals and landmarks; tapping either triggers a local reaction.
 Bumping into an animal or landmark while walking or swimming also makes it react.
 It responds once per contact, so you can stay beside it without restarting
@@ -107,6 +108,15 @@ Look for a shaggy musk ox on Siberia's Taymyr Peninsula, a two-humped
 Bactrian camel in Mongolia's Gobi and a giraffe in southern Africa. Swim
 south of the Aleutian Islands to meet a sea otter playing with a shell.
 
+In Iceland, watch an Atlantic puffin return with a beak full of fish.
+In Indonesian Borneo, see how an orangutan turns a leaf into an umbrella.
+In Brazil's Pantanal, a capybara makes a comfortable perch for a little bird.
+
+Follow sunlight across the earthen towers of the Great Mosque of Djenné
+in Mali. Watch an eagle circle the red sandstone of Monument Valley on
+the Arizona–Utah border. In Cambodia, look for the five towers of Angkor Wat
+twice: once above the gardens and once in the rippling pool.
+
 Follow a shadow down the steps of El Castillo in Mexico, light the turquoise
 tiles of Samarkand's Registan, startle a little flock at Borobudur in Java
 or part the clouds around Torres del Paine in Patagonia. Look for the brown
@@ -117,7 +127,7 @@ to walk the Southern Alps. Look for silver tree ferns on both islands.
 
 The northern lights ripple behind the Arctic skyline at every zoom.
 Antarctic snow, Sahara sand, Amazon showers, savanna dust,
-Himalayan clouds, island waves, open ocean, meadow butterflies and Japanese
+valley mist below the Himalayan peaks, island waves, open ocean, meadow butterflies and Japanese
 blossoms follow your location. Watch a tropical shower give way to blue
 butterflies, a crab raise its claws by the surf or a fish leave a widening
 ring after a jump. In the northern forests, a fallen cone scatters needles

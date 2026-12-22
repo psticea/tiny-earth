@@ -180,8 +180,9 @@ function sloth() {
   const root=joint(null,'Sloth')
   const swing=joint(root,'Swing',0,.95,0)
   const body=joint(swing,'SlothBody',0,-.95,0)
-  const dark='#593a32', tawny='#b7865d', sand='#e4bb85'
-  const coat=(x,y,z,a)=>blend(dark,tawny,.57+.22*cos(a)+.085*cos(13*a+y*28)+.13*sin(y*12))
+  const dark='#503035', tawny='#d39a60', sand='#f1c287'
+  const coat=(x,y,z,a)=>blend(dark,tawny,.57+.17*cos(a)+.112*cos(11*a+3*sin(y*9))+.11*sin(y*12))
+  const cuff=(x,y,z,a)=>blend(coat(x,y,z,a),cream,smoothstep(y+.013*sin(5*a),.42,.62))
   skin(body,[
     [0,-.015,0,0],[.028,-.021,.134,.124],[.128,-.037,.238,.2],
     [.317,-.057,.279,.245],[.514,-.093,.271,.243],[.65,-.139,.215,.195],
@@ -190,10 +191,10 @@ function sloth() {
   function hook(parent,x,y,z,dir) {
     for (let i=-1;i<=1;i++) {
       taper(parent,[
-        [x+i*.038,y-.052,z+dir*.065,.019],[x+i*.037,y+.014,z+dir*.061,.017],
-        [x+i*.033,y+.052,z+.017*dir,.014],[x+i*.031,y+.04,z-.037*dir,.011],
-        [x+i*.03,y+.001,z-.058*dir,0],
-      ],t=>blend('#ad8060',cream,t),7,8)
+        [x+i*.043,y-.056,z+dir*.071,.021],[x+i*.042,y+.012,z+dir*.069,.019],
+        [x+i*.041,y+.056,z+.023*dir,.017],[x+i*.038,y+.052,z-.037*dir,.015],
+        [x+i*.034,y+.016,z-.063*dir,.01],[x+i*.032,y-.015,z-.069*dir,0],
+      ],t=>blend('#bd8552','#fff6d7',smoothstep(t,0,.38)),9,12)
     }
   }
   for (const s of sides) {
@@ -202,7 +203,7 @@ function sloth() {
       [.694,-.182,.127,.119,.209*s],[.802,-.151,.101,.098,.201*s],
       [.886,-.092,.072,.068,.159*s],[.939,-.071,.058,.041,.144*s],
       [.973,-.058,0,0,.142*s],
-    ],(x,y,z,a)=>blend(coat(x,y,z,a),dark,smoothstep(y,.738,.921)),true,16)
+    ],(x,y,z,a)=>cuff(x,y-.302,z,a),true,18,3)
     hook(body,s*.144,.95,0,-1)
     const hand=joint(body,`Reach${s}`,s*.208,.302,.05)
     skin(hand,[
@@ -210,8 +211,19 @@ function sloth() {
       [.181,.067,.097,.11,.144*s],[.306,.103,.09,.094,.179*s],
       [.458,.069,.081,.08,.168*s],[.573,.037,.069,.068,.154*s],
       [.637,.017,.063,.045,.15*s],[.668,.011,0,0,.15*s],
-    ],(x,y,z,a)=>blend(coat(x,y,z,a),dark,smoothstep(y,.41,.606)),true,18,3)
+    ],cuff,true,18,3)
     hook(hand,s*.15,.648,-.05,1)
+    // Overlapping locks hang from the elbows and curl in under the belly.
+    for (let i=0;i<3;i++) {
+      const x=s*(.203-.05*i), y=.28-.052*i
+      taper(hand,[[x,y+.11,.096,.021],[x,y,.153,.045],
+        [x-.029*s,y-.088,.15,.03],[x-.042*s,y-.121,.131,0]],
+      (t,a)=>blend('#8f583d',tawny,.51+.16*sin(a)+.26*t))
+      const u=.055+i*.068
+      taper(body,[[u*s,.245,.118,.023],[u*s,.159,.129-i*.022,.061],
+        [(u-.022)*s,.082,.101-i*.026,.04],[(u-.058)*s,.023+.009*i,.046,0]],
+      (t,a)=>blend('#784632',tawny,.49+.24*cos(a)+.18*t))
+    }
   }
   const head=joint(body,'SlothHead',0,.388,.194)
   skin(head,[
@@ -225,10 +237,13 @@ function sloth() {
     const edge=z+.032*sin(5*a)-.033*cos(2*a)
     return blend(coat(x,y,z,a),mask,smoothstep(edge,.031,.101))
   },false,56,5)
-  oval(head,'#3e2930',0,.002,.222,.052,.034,.028,16)
-  eyes(head,.119,.018,.19,.024,.52)
+  oval(head,'#3e2930',0,.006,.222,.056,.036,.031,16)
+  oval(head,'#b58265',-.015,.024,.247,.014,.006,.004,10)
   for (const s of sides) {
-    cord(head,umber,.006,[[0,-.072,.219],[s*.046,-.067,.216],[s*.063,-.059,.214],[s*.084,-.045,.209]],8)
+    storyEye(head,s,.119,.017,.191,.032,.52,'#a76d48')
+    cord(head,umber,.01,[[0,-.081,.217],[s*.041,-.076,.216],
+      [s*.074,-.061,.212],[s*.09,-.039,.207]],9)
+    oval(head,umber,s*.09,-.039,.207,.011,.012,.009,8)
   }
   return root
 }
@@ -299,42 +314,45 @@ function reindeer() {
 
 function fennec() {
   const root=joint(null,'Fennec')
-  const biscuit='#eaa75a', sand='#ffd78a', ginger='#b86635', soot='#59312d'
-  const fur=(x,y,z,a)=>blend(blend(biscuit,sand,.57+.31*cos(8*z)-.21*cos(a)),cream,
-    smoothstep(cos(a),.36,.68))
+  const biscuit='#d88337', sand='#ffc164', ginger='#ac4927', soot='#43222b'
+  const fur=(z,down)=>blend(blend(biscuit,sand,.37+.18*cos(8*z)+.26*down),cream,
+    smoothstep(down+.34*smoothstep(z,.1,.29),.24,.58))
   const body=joint(root,'FoxBody',0,.312,0)
   skin(body,[
     [-.383,-.005,0,0],[-.342,.003,.105,.123],[-.263,.009,.138,.155],
     [-.131,.007,.132,.15],[.012,-.006,.138,.152],[.151,.002,.145,.176],
     [.247,.041,.121,.158],[.305,.052,.077,.107],[.326,.053,0,0],
-  ],fur,false,26,3)
+  ],(x,y,z,a)=>fur(z,cos(a)),false,26,3)
   for (const s of sides) for (const front of [false,true]) {
     const leg=joint(root,front?`Dig${s}`:`Haunch${s}`,s*.084,.29,(front?.16:-.25)+s*.014)
     const h=front?0:1
     skin(leg,[
       [-.29,.027,0,0],[-.285,.027,.038,.065],[-.259,.028,.043,.067],
       [-.227,.006,.035,.044],[-.157,-.007-.044*h,.028,.034],[-.11,-.012-.019*h,.035,.042],
-      [-.043,.003+.044*h,.047+.026*h,.06+.044*h],[.037,.002+.014*h,.061+.015*h,.092+.022*h],
-      [.107,.003,.046,.056],[.129,0,0,0],
-    ],(x,y,z,a)=>blend(cream,'#f4be71',smoothstep(y,-.211,-.057)+.07*cos(a)),true,14)
+      [-.043,.003+.044*h,.046+.014*h,.06+.037*h],[.018,.002+.014*h,.05+.009*h,.077+.015*h],
+      [.064,.003,.033,.052],[.084,0,0,0],
+    ],(x,y,z)=>blend(cream,fur(z+leg.position.z,(.022-y)/.16),
+      smoothstep(y,-.13,.02)),true,18)
   }
   const head=joint(body,'FoxHead',0,.176,.216)
   skin(head,[
     [-.154,0,0,0],[-.131,.008,.088,.097],[-.063,.012,.158,.147],
-    [.012,.011,.177,.15],[.08,.002,.154,.128],[.139,-.013,.113,.092],
-    [.183,-.038,.077,.059],[.23,-.047,.047,.039],[.251,-.044,0,0],
+    [.012,.011,.184,.15],[.08,.002,.165,.128],[.139,-.009,.117,.098],
+    [.183,-.025,.076,.064],[.237,-.031,.047,.04],[.263,-.025,0,0],
   ],(x,y,z,a)=>{
-    const stripe=abs(abs(x)-.199+.69*z)
-    const mask=smoothstep(z,.057,.147)*(1-smoothstep(stripe,.008,.04))
-    const tint=blend(ginger,sand,.64-.21*cos(a)+.12*cos(7*a))
-    return blend(blend(tint,soot,mask),cream,smoothstep(cos(a),-.07,.33))
-  },false,36,3)
-  oval(head,ink,0,-.038,.24,.041,.027,.022)
+    const stripe=abs(abs(x)-.23+.85*z)
+    const mask=smoothstep(z,.047,.13)*(1-smoothstep(stripe,.012,.049))
+    const blaze=(1-smoothstep(abs(x),.009,.033))*smoothstep(z,.039,.194)
+    const tint=blend(ginger,sand,.41-.13*cos(a)+.12*cos(7*a))
+    const cheeks=smoothstep(cos(a)-2.1*z,-.37,-.09)
+    return blend(blend(tint,soot,mask),cream,Math.max(cheeks,blaze))
+  },false,44,4)
+  oval(head,ink,0,-.02,.253,.041,.029,.023)
   for (const s of sides) {
-    storyEye(head,s,.105,.012,.147,.03,.8,'#ffe7bd')
-    for (let j=0;j<2;j++) cord(head,'#9d6140',.0025,[[.046*s,-.051+j*.012,.206],
-      [.102*s,-.057+j*.017,.209],[.154*s,-.069+j*.03,.191]],5)
-    cord(head,soot,.003,[[0,-.072,.231],[.024*s,-.074,.219],[.054*s,-.073,.189]],5)
+    storyEye(head,s,.104,.019,.148,.035,.8,'#ecae69')
+    for (let j=0;j<2;j++) cord(head,'#9d6140',.0025,[[.05*s,-.04+j*.012,.211],
+      [.102*s,-.046+j*.017,.214],[.154*s,-.058+j*.03,.196]],5)
+    cord(head,soot,.004,[[0,-.056,.249],[.03*s,-.061,.238],[.061*s,-.052,.199]],5)
     const ear=joint(head,`Listen${s}`,s*.089,.083,-.039)
     // Concave concha, thick pale rim and the little soot-coloured mark at the tip.
     const rows=[
@@ -362,8 +380,8 @@ function fennec() {
       [0,0,0],[.183,-.048,-.087],[.303,-.053,.046],[.285,-.06,.326],
       [.146,-.059,.565],[-.073,-.08,.642],[-.28,-.082,.533],
     ] : [
-      [0,0,0],[.025,-.056,-.146],[.105,-.153,-.292],[.262,-.191,-.363],
-      [.389,-.14,-.349],[.472,-.022,-.324],[.521,.106,-.282],
+      [0,0,0],[.074,-.035,-.12],[.226,-.122,-.164],[.376,-.164,-.089],
+      [.445,-.152,.073],[.468,-.107,.232],[.484,-.036,.365],
     ]).map(p=>new Vector3(...p)))
     const samples=rows.flatMap(([t,r],i)=>i===0 ? [[t,r]] :
       [[(t+rows[i-1][0])/2,(r+rows[i-1][1])/2],[t,r]])
@@ -373,8 +391,10 @@ function fennec() {
       return path.getPointAt(t).addScaledVector(frames.normals[i],r*cos(a))
         .addScaledVector(frames.binormals[i],r*sin(a)).toArray()
     },([t],a)=>{
-      const coat=blend(ginger,sand,.59+.29*sin(a)+.12*cos(7*a+8*t))
-      return blend(coat,soot,smoothstep(t+.024*sin(6*a),.739,.83))
+      const coat=blend(ginger,sand,.39+.26*sin(a)+.09*cos(7*a+8*t))
+      const edge=t+.022*sin(6*a+9*t)
+      const band=blend(coat,cream,.84*smoothstep(edge,.5,.69))
+      return blend(band,soot,smoothstep(edge,.675,.763))
     })
   }
   const tailMesh=brush(false), curled=brush(true)

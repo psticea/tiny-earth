@@ -48,47 +48,54 @@ function nose(head,y,z,r) {
 function bear() {
   const root=joint(null,'Bear')
   const body=joint(root,'BearBack',0,.527,-.445)
-  const brown='#63372d', dark='#422633', gold='#bd7545', toast='#975235'
-  const coat=(x,y,z,a)=>blend(brown,toast,.54+.34*y+.097*sin(12*a+14*z)+.089*cos(7*a+21*y))
+  const brown='#66362c', dark='#40232b', gold='#ce8042', toast='#a35230'
+  // Dye the barrel and the moving legs in the same resting coordinates.
+  const coat=(x,y,z)=>blend(brown,toast,.52+.63*y+.087*sin(23*x+14*z)+.073*cos(24*y-17*z))
+  function pelt(x,y,z) {
+    const ridge=smoothstep(y+.033*sin(32*x+z*13),-.12,.35)*smoothstep(z,.18,.75)
+    const guardHair=.12*cos(26*x+4*cos(z*7))+.08*sin(23*x-24*z)
+    const base=blend(dark,coat(x,y,z),smoothstep(y,-.424,-.123))
+    return blend(base,gold,ridge*(.8+guardHair))
+  }
   // The high, grizzled shoulder ridge dips into the neck well before the skull.
   fur(body,[
     [-.382,.015,0,0],[-.369,.013,.134,.148],[-.285,.013,.258,.258],
     [-.112,.009,.324,.328],[.127,-.002,.341,.321],[.312,.001,.335,.301],
     [.485,.042,.348,.341],[.631,.084,.357,.375],[.759,.078,.318,.358],
     [.891,.062,.268,.301],[1.017,.073,.205,.222],[1.116,.102,0,0],
-  ],(x,y,z,a)=>{
-    const ridge=smoothstep(y+.064*sin(12*a+z*13),-.12,.35)*smoothstep(z,.18,.75)
-    const guardHair=.19*cos(11*a+4*cos(z*7))+.1*sin(9*a-24*z)
-    return blend(coat(x,y,z,a),gold,ridge*(.82+guardHair))
-  },false,36,2)
+  ],pelt,false,36,2)
   fur(body,[[-.453,.024,0,0],[-.446,.027,.069,.075],[-.387,.04,.088,.087],
     [-.317,.055,.061,.068],[-.303,.066,0,0]],coat,false,16)
 
   const head=joint(body,'BearHead',0,.112,.964)
-  const sand='#eab176'
+  const sand='#f4bf7c'
   fur(head,[
     [-.174,.043,0,0],[-.143,.046,.136,.151],[-.062,.052,.223,.218],
     [.042,.051,.253,.223],[.132,.032,.222,.198],[.185,.008,.18,.154],
     [.221,-.016,.132,.112],[.278,-.031,.116,.098],[.335,-.034,.112,.091],
     [.375,-.029,.089,.077],[.394,-.012,.059,.049],[.4,-.01,0,0],
   ],(x,y,z,a)=>{
-    const face=blend(coat(x,y,z,a),gold,.34-.29*cos(a))
+    const brow=Math.exp(-(((abs(x)-.127)/.064)**2+((y-.136)/.033)**2))
+    const face=blend(coat(x,y,z),gold,.3-.29*cos(a)+.56*brow)
     const cheek=smoothstep(z+.061*cos(a)-.31*abs(x),.115,.228)
     const bridge=smoothstep(z-.65*abs(x),.113,.224)*smoothstep(y,-.098,-.024)
     return blend(face,blend('#c17c4f',sand,.83-.28*cos(a)),Math.max(cheek,bridge))
   },false,36,2)
-  eyes(head,.138,.077,.192,.035,.57,'#ac6231')
+  eyes(head,.138,.077,.192,.044,.57,'#df863e')
   const snout=joint(head,'Snuffle',0,-.005,.384)
   nose(snout,0,0,.085)
   cord(head,dark,.005,[[0,-.027,.407],[0,-.051,.396],[0,-.072,.389]],4)
   for (const s of sides) {
-    cord(head,brown,.006,[[0,-.072,.389],[s*.031,-.078,.384],
-      [s*.069,-.074,.372],[s*.089,-.059,.363],[s*.102,-.047,.346]],9)
+    cord(head,dark,.007,[[0,-.072,.389],[s*.031,-.078,.384],
+      [s*.069,-.074,.372],[s*.089,-.059,.363],[s*.102,-.038,.346]],9)
+    for(const [x,y,z] of [[.057,-.038,.39],[.074,-.023,.381],[.082,-.046,.374]]) {
+      oval(head,'#a05a38',s*x,y,z,.006,.006,.006,7)
+    }
     const ear=joint(head,`BearEar${s}`,s*.153,.184,-.031)
     sewn(ear,[[0,-.058],[.67,-.052],[.92,-.029],[1,.006],[.91,.03],[.76,.04],
       [.61,.035],[.49,.017],[.34,.008],[0,.006]],22,
       ([r,d],a)=>[.021*s+.082*r*sin(a),.052-.09*r*cos(a),d],
-      ([r,d],a)=>d<0 ? toast : r>.64 ? blend(toast,gold,.61-.34*cos(a)) : blend(dark,'#a95e4b',.64+.3*cos(a)))
+      ([r,d],a)=>d<0 ? toast : r>.64 ? blend(toast,gold,.61-.34*cos(a)) : blend(dark,'#db8162',.55+.31*cos(a)))
     ear.rotation.y=.39*s
   }
 
@@ -106,26 +113,26 @@ function bear() {
     }
     if (front) oval(parent,'#39202a',0,.008,.052,.068,.008,.065,10)
   }
-  const leg=(x,y,z,a)=>blend(dark,coat(x,y,z,a),smoothstep(y+.018*cos(6*a),.031,.576))
   for (const s of sides) {
     const hind=joint(root,`BearHip${s}`,s*.178,0,-.458+s*.029)
     fur(hind,[
       [.058,.006,0,0],[.115,-.009,.109,.12],[.228,-.064,.108,.119],
-      [.297,-.055,.117,.161],[.386,-.002,.142,.207],[.493,.024,.17,.224],
-      [.617,.001,.148,.212],[.705,-.018,.107,.146],[.762,-.021,0,0],
-    ],leg,true,22)
+      [.297,-.055,.117,.161],[.386,-.002,.134,.191],[.493,.024,.138,.196],
+      [.617,.001,.117,.165],[.705,-.018,.074,.106],[.762,-.021,0,0],
+    ],(x,y,z)=>pelt(x+hind.position.x,y-body.position.y,z+hind.position.z-body.position.z),true,22,2)
     foot(hind,false)
     const shoulder=joint(body,`BearArm${s}`,s*.19,.061,.692+s*.032)
     fur(shoulder,[
       [-.356,-.045,0,0],[-.323,-.048,.088,.096],[-.245,-.042,.12,.136],
-      [-.099,-.014,.156,.178],[.061,.011,.155,.183],[.157,.007,.126,.126],
+      [-.099,-.014,.14,.165],[.061,.011,.134,.163],[.157,.007,.105,.126],
       [.206,0,0,0],
-    ],(x,y,z,a)=>leg(x,y+.588,z,a),true)
+    ],(x,y,z)=>pelt(x+shoulder.position.x,y+shoulder.position.y,z+shoulder.position.z),true,22,2)
     const elbow=joint(shoulder,`BearElbow${s}`,0,-.237,-.04)
     fur(elbow,[
       [-.306,.043,0,0],[-.275,.044,.089,.09],[-.201,.032,.097,.104],
       [-.107,.008,.112,.121],[-.012,0,.121,.135],[.069,.002,.108,.108],[.12,0,0,0],
-    ],(x,y,z,a)=>leg(x,y+.351,z,a),true)
+    ],(x,y,z)=>pelt(x+shoulder.position.x,y+shoulder.position.y+elbow.position.y,
+      z+shoulder.position.z+elbow.position.z),true)
     foot(joint(elbow,`BearPaw${s}`,0,-.351,.04),true)
   }
   return root
