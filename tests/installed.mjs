@@ -71,7 +71,11 @@ try {
   await page.getByRole('button',{name:'Stripes'}).tap()
   assert.equal(await page.locator('#mice [value=stripes]').getAttribute('aria-pressed'),'true')
   await page.locator('#mute').tap()
-  await page.locator('#explore-names').tap()
+  const defaults=['#cycle','#explore-borders','#explore-names']
+  for (const id of defaults) {
+    assert.equal(await page.locator(id).getAttribute('aria-checked'),'true')
+    await page.locator(id).tap()
+  }
   await page.locator('#zoom-detail').tap()
   await page.getByRole('button',{name:'Română'}).tap()
   await page.context().setOffline(true)
@@ -80,10 +84,14 @@ try {
   await page.locator('#settings').waitFor()
   assert.deepEqual(errors,[])
   assert.equal(await page.locator('#mute').getAttribute('aria-checked'),'false')
+  for (const id of defaults) {
+    assert.equal(await page.locator(id).getAttribute('aria-checked'),'false')
+  }
   assert.equal(await page.locator('#mice [value=stripes]').getAttribute('aria-pressed'),'false')
   assert.equal(await page.locator('#mice [value=digger]').getAttribute('aria-pressed'),'true')
   assert.equal(await page.locator('#mice [value=stripes] span').textContent(),'Dungi')
   await page.locator('#settings').tap()
+  await page.locator('#explore-names').tap()
   await page.getByRole('button',{name:'Dungi'}).tap()
   await page.getByRole('button',{name:'Excavator'}).tap()
   assert.ok(await page.locator('#mice [value=digger] img').evaluate(img=>img.naturalWidth>=48))
