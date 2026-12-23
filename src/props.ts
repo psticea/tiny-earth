@@ -1,9 +1,11 @@
 import * as T from 'three'
-import { earth, type Encounter, type Home, type StudySubject, type Tree } from './world.ts'
+import { earth, type Encounter, type Explorer, type Home, type StudySubject, type Tree } from './world.ts'
+import { frost, woodland, type TreeTarget } from './trees.ts'
 import { frame, normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { nightAt } from './daylight.ts'
 import { reprise, type Reaction } from './reprise.ts'
+import { isAutumnTree } from './autumn.ts'
 
 const up = new T.Vector3(0,1,0)
 const spread = new T.PlaneGeometry(1,1).rotateX(-Math.PI/2)
@@ -172,7 +174,8 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   const contact = shadow(.45)
   world.parent!.add(contact)
   const sites = new Map<Encounter,Site>()
-  const scenery: { batch: T.InstancedMesh, roots: T.Matrix4[], part: T.Matrix4 }[] = []
+  const trees=woodland(world,ground)
+  const scenery: { batch: T.InstancedMesh, roots: T.Matrix4[], part: T.Matrix4, visible:TreeTarget[], tints?:T.Color[] }[] = []
   const houses=new Map<Home,{anchor:T.Group, model:T.Group, glass:T.MeshBasicMaterial}>()
   const daylight = new T.Color('#537681'), lamplight = new T.Color('#ffcf88')
 
@@ -208,22 +211,31 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       ? earth.meadows.map(([lat,lon,height])=>({lat,lon,height}))
       : earth.woods.filter(t => t.family === family)
     const transform = new T.Object3D()
-    const roots = locations.map(site => {
+    const tints=family==='oak' || family==='birch' ? locations.map(({lat,lon})=>
+      isAutumnTree({family,lat,lon}) ? new T.Color(2.7,.58,.4) : new T.Color(1,1,1)) : undefined
+    const roots:T.Matrix4[]=[], snowy:T.Matrix4[]=[]
+    for (const site of locations) {
       const {lat,lon}=site
       place(transform,lat,lon)
       transform.rotateY(lon)
       if (family === 'flowers') transform.translateY(-.008)
       transform.scale.setScalar(site.height)
       transform.updateMatrix()
-      return transform.matrix.clone()
-    })
+      const root=transform.matrix.clone()
+      if (family!=='flowers' && trees.add(root,family,lat,lon)) snowy.push(root)
+      else roots.push(root)
+    }
     model.traverse(source => {
       if (!(source instanceof T.Mesh)) return
-      const batch = new T.InstancedMesh(source.geometry,source.material,locations.length)
-      batch.name = family
-      batch.frustumCulled = false
-      scenery.push({batch,roots,part:source.matrixWorld.clone()})
-      world.add(batch)
+      for (const group of [snowy,roots]) {
+        if (!group.length) continue
+        const batch = new T.InstancedMesh(group===snowy ? frost(source.geometry) : source.geometry,source.material,group.length)
+        batch.name = family
+        batch.count = 0
+        batch.frustumCulled = false
+        scenery.push({batch,roots:group,part:source.matrixWorld.clone(),visible:[],tints})
+        world.add(batch)
+      }
     })
   }
 
@@ -234,7 +246,9 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     anchor.rotateY(T.MathUtils.degToRad(site.rotation))
     if ('width' in site) anchor.scale.set(site.width,site.rise,site.depth)
     else anchor.scale.setScalar(site.height)
-    if ('immersion' in site) anchor.translateY(-site.immersion*site.height)
+    if (site.name==='oyster') anchor.translateY(-.026)
+    else if (site.name==='fossil') anchor.translateY(-.012)
+    else if ('immersion' in site) anchor.translateY(-site.immersion*site.height)
     else if (site.name==='sloth') {
       anchor.translateY(.06)
       const branch=new T.CatmullRomCurve3([
@@ -244,7 +258,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       anchor.add(new T.Mesh(new T.TubeGeometry(branch,12,.058,7),new T.MeshStandardMaterial({color:0x80513a})))
     }
     else anchor.add(shadow(site.name === 'tower' ? .62 : 1.2))
-    if ('clearance' in site && site.name!=='tower') groundBase(anchor,model,ground,site)
+    if ('clearance' in site && site.name!=='tower' && site.name!=='fossil' && site.name!=='oyster') groundBase(anchor,model,ground,site)
     anchor.add(model)
     world.add(anchor)
     sites.set(site,{ anchor, model, update, elapsed:Infinity, height:anchor.scale.y, variant:-1, attention:0 })
@@ -300,6 +314,16 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     let distant: Encounter | undefined
     let farLimit=limit
     let padding = Infinity
+    function paddedHit() {
+      point.copy(center).project(camera)
+      const delta=Math.max(Math.abs(point.x-ndc.x)*bounds.width,Math.abs(point.y-ndc.y)*bounds.height)/2
+      if (delta>22 || delta>=padding) return false
+      sight.setFromCamera(projected.set(point.x,point.y),camera)
+      const surface=sight.intersectObject(ground.mesh)[0]
+      if (surface && surface.distance+.015<center.distanceTo(camera.position)) return false
+      padding=delta
+      return true
+    }
     for (const [site,{anchor,model}] of sites) {
       if (!anchor.visible) continue
       const nearby=anchor.getWorldPosition(center).distanceToSquared(contact.position)<=2.8**2
@@ -320,19 +344,32 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       // Keep thin latticework and small animals easy to tap through the gaps.
       for (let i=1;i<=7;i++) {
         center.set(0,i/8,0).applyMatrix4(anchor.matrixWorld)
-        point.copy(center).project(camera)
-        const delta = Math.max(Math.abs(point.x-ndc.x)*bounds.width,Math.abs(point.y-ndc.y)*bounds.height)/2
-        if (delta < 22 && delta < padding) {
-          sight.setFromCamera(projected.set(point.x,point.y),camera)
-          const surface = sight.intersectObject(ground.mesh)[0]
-          if (surface && surface.distance+.015<center.distanceTo(camera.position)) continue
-          picked = site
-          padding = delta
-        }
+        if (paddedHit()) picked=site
       }
     }
     const study=picked ?? distant ?? home
     if (study) return {tap:picked,study}
+    let tree:TreeTarget|undefined
+    for (const {batch,visible} of scenery) {
+      if (!batch.visible || batch.name==='flowers' || !batch.count) continue
+      batch.boundingSphere=null
+      const direct=ray.intersectObject(batch,false)[0]
+      if (direct && direct.instanceId!==undefined && direct.distance<nearest) {
+        const target=visible[direct.instanceId]
+        if (target.origin.distanceToSquared(player)<=2.8**2) {
+          nearest=direct.distance
+          tree=target
+        }
+      }
+      if (nearest<limit) continue
+      for (let i=0;i<batch.count;i++) {
+        const target=visible[i]
+        if (target.origin.distanceToSquared(player)>2.8**2) continue
+        center.copy(target.crown).applyMatrix4(world.matrixWorld)
+        if (paddedHit()) tree=target
+      }
+    }
+    if (tree) return {tap:tree}
     let bare:T.Vector3 | undefined
     if (digging && surfaceHit && surfaceHit.point.distanceTo(contact.position)<1.6) {
       // Trees, flowers and ground cover aren't encounters, but a hold on their
@@ -348,9 +385,10 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
   }
 
   function update(dt: number,time: number,camera: T.Camera,eye: T.Vector3,overview: number,
-    position:T.Vector3, wind:number, reduced:boolean) {
+    position:T.Vector3, wind:number, reduced:boolean,explorer:Explorer,lowPower:boolean) {
     const wide=overview>.5
     world.updateMatrix()
+    trees.update(time,position,overview,explorer,reduced,lowPower)
     player.copy(position).multiplyScalar(earth.radius)
     projection.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse).multiply(world.matrix)
     frustum.setFromProjectionMatrix(projection)
@@ -361,28 +399,32 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
       anchor.visible=anchor.position.dot(front)>earth.radius*horizon && frustum.intersectsSphere(treeBounds)
       if (anchor.visible) glass.color.lerpColors(daylight,lamplight,nightAt(ground.solar.value,anchor.position))
     }
-    for (const {batch,roots,part} of scenery) {
+    for (const {batch,roots,part,visible,tints} of scenery) {
       if (wide && batch.name === 'flowers') {
         batch.visible = false
         continue
       }
       let count = 0
-      for (const root of roots) {
+      for (let i=0;i<roots.length;i++) {
+        const root=roots[i]
         const origin = treeBounds.center.setFromMatrixPosition(root)
         if (front.dot(origin) < earth.radius*horizon || !frustum.intersectsSphere(treeBounds)) continue
-        bent.multiplyMatrices(root,part)
+        bent.copy(root)
         const distance=origin.distanceTo(player)
         if (!reduced && !wide && distance<3.5) {
           const angle=batch.name==='flowers' ? .86*(1-T.MathUtils.smoothstep(distance,.09,.35)) :
             wind*.027*Math.sin(time*1.65+origin.x*5+origin.z)
           bent.multiply(tilt.makeRotationZ(angle))
         }
-        batch.setMatrixAt(count++,bent)
+        if (tints) batch.setColorAt(count,tints[i])
+        if (batch.name!=='flowers') visible[count]=trees.pose(root,bent)
+        batch.setMatrixAt(count++,bent.multiply(part))
       }
       batch.count = count
       batch.visible = count > 0
       batch.castShadow = !wide && batch.name !== 'flowers'
       batch.instanceMatrix.needsUpdate = true
+      if (batch.instanceColor) batch.instanceColor.needsUpdate=true
     }
     feedback.visible=false
     for (const [location,site] of sites) {
@@ -414,7 +456,7 @@ export function populate(world: T.Group, ground: Surface, tower: T.Group, oak: T
     return 'city' in site ? houses.get(site) : sites.get(site)
   }
   return {
-    contact, addEncounter, addScenery, addHome, hit, update, sites, studyTarget,
+    contact, addEncounter, addScenery, addHome, hit, update, sites, studyTarget, tapTree:trees.tap,
     studyModel(site:StudySubject) {
       const target=studyTarget(site)
       if (!target) throw new Error(`Study model is not loaded: ${site.name}`)

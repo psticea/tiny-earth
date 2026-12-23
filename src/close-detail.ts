@@ -27,7 +27,7 @@ const grain = /* glsl */ `
 
 const grove = /* glsl */ `
   float grainFade = 1.-smoothstep(.013,.033,length(fwidth(p)));
-  if (col.g>col.r || col.b>col.g) {
+  if (col.g>col.r || col.b>col.g || brushLeaf>.5) {
     vec3 w = n*n;
     w *= w;
     w /= max(.001,w.x+w.y+w.z);
@@ -153,7 +153,13 @@ export function closeDetail() {
           // Only the cottage's bright red siding is timber; leave brickwork alone.
           shader.uniforms.timberLimit={value:name==='santa' ? 1 : house || name==='peles' ? .31 : 0}
         }
-        const varying = 'varying vec3 brushPoint, brushNormal;\n'
+        const varying = 'varying vec3 brushPoint, brushNormal;\n'+(kind==='grove' ? 'varying float brushLeaf;\n' : '')
+        if (kind==='grove') shader.vertexShader=shader.vertexShader.replace('#include <color_vertex>',`
+          #include <color_vertex>
+          brushLeaf=float(color.g>color.r);
+          #ifdef USE_INSTANCING_COLOR
+            if (brushLeaf<.5) vColor.rgb=color.rgb;
+          #endif`)
         shader.vertexShader = varying+shader.vertexShader.replace('#include <begin_vertex>',`
           #include <begin_vertex>
           brushPoint=position;

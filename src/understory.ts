@@ -3,12 +3,13 @@ import { earth, encounters, homes } from './world.ts'
 import { normal } from './travel.ts'
 import type { Surface } from './surface.ts'
 import { regionAt } from './regions.ts'
+import { fallenLeaves } from './autumn.ts'
 
 const { radius } = earth
 const up = new T.Vector3(0,1,0)
 const near = Math.cos(2.5/radius), far = Math.cos(3.8/radius)
 
-type Patch = { n: T.Vector3, matrix: T.Matrix4, color: T.Color }
+type Patch = { n: T.Vector3, matrix: T.Matrix4, color: T.Color, push?: T.Vector3 }
 
 export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
   const last = new T.Vector3()
@@ -42,6 +43,7 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
   const grass = batch('Tuft'), gravel = batch('Pebbles'), stones = batch('Pebbles',true)
   const moss = batch('Moss'), mushrooms = batch('Mushrooms'), rock = batch('Outcrop')
   const beds = [grass,gravel,stones,moss,mushrooms,rock]
+  const leaves=fallenLeaves(world,ground)
   const clearings = [...encounters,...homes].map(site => ({
     center: normal(site.lat,site.lon),
     limit: Math.cos(('clearance' in site ? site.clearance : .38)/radius),
@@ -90,7 +92,14 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
     } else if ((soft && region!=='savanna') || elevation>.26 || random()<.2) {
       if (!soft || random()<.28) plant(gravel,n,elevation,size,angle)
     } else {
-      plant(grass,n,elevation,size,angle,region==='savanna' ? 0xffd96e : random()<.5 ? 0xa5dc8b : 0x85c77b)
+      const tint=region==='savanna' ? 0xffd96e : random()<.5 ? 0xa5dc8b : 0x85c77b
+      plant(grass,n,elevation,size*1.52,angle,tint)
+      if (size>.073) {
+        // Twin tufts can part to either side of a passing explorer.
+        const partner=normal(lat,lon-.83/Math.cos(T.MathUtils.degToRad(lat)))
+        const soil=ground.sample(partner)
+        if (!soil.depth && !soil.soft && soil.elevation<.26) plant(grass,partner,soil.elevation,size*1.26,angle+1,tint)
+      }
     }
   }
   for (const tree of earth.woods) {
@@ -107,30 +116,55 @@ export function addUnderstory(world: T.Group, ground: Surface, model: T.Group) {
   }
 
   const matrix = new T.Matrix4()
-  const breeze = new T.Vector3()
-  return (position: T.Vector3, time: number, wide: boolean, reduced: boolean) => {
+  const breeze = new T.Vector3(), previous=new T.Vector3(), across=new T.Vector3()
+  let lastTime=0
+  return (position: T.Vector3, time: number, wide: boolean, reduced: boolean, distance=0, driving=false, lowPower=false) => {
+    const dt=time-lastTime
+    lastTime=time
+    if (distance) across.crossVectors(previous,position).normalize()
+    previous.copy(position)
+    leaves(position,time,wide,reduced,distance,driving,across)
     if (wide) {
+      if (!last.lengthSq()) return
       for (const {mesh} of beds) mesh.visible = false
+      for (const patch of grass.patches) patch.push?.setScalar(0)
       last.set(0,0,0)
       return
     }
     const changed = last.distanceToSquared(position) > (.06/radius)**2
     if (changed) last.copy(position)
-    const wind = reduced ? 0 : Math.sin(time*.73+position.x*5)*.55+.38
+    const wind = reduced || lowPower ? 0 : Math.sin(time*.73+position.x*5)*.55+.38
     breeze.set(1,0,0).applyQuaternion(rotation.copy(world.quaternion).invert()).multiplyScalar(wind)
     for (const bed of beds) {
       if (!changed && bed!==grass) continue
       const {mesh,patches} = bed
       let used = 0
-      for (const {n,matrix:base,color} of patches) {
+      for (const patch of patches) {
+        const {n,matrix:base,color}=patch
         if (n.dot(last)<=far) continue
         matrix.copy(base)
-        if (bed===grass && !reduced) {
-          const sway = .24+.1*Math.sin(time*2.4 - radius*(n.x*3+n.z))
-          const bend = sway*point.setFromMatrixColumn(base,1).length()
-          matrix.elements[4] += breeze.x*bend
-          matrix.elements[5] += breeze.y*bend
-          matrix.elements[6] += breeze.z*bend
+        if (bed===grass) {
+          const reach=driving ? .32 : .2
+          const range=position.distanceTo(n)*radius
+          if (distance && range<reach) {
+            // Shear just the upright axis, away from the line of travel. Roots stay put.
+            const pressure=1-T.MathUtils.smoothstep(range,reach*.46,reach)
+            const push=patch.push??=new T.Vector3()
+            if (pressure>push.length()) push.copy(across).multiplyScalar((across.dot(n)<0 ? -1 : 1)*pressure)
+          } else if (patch.push) {
+            patch.push.multiplyScalar(Math.exp(-dt*6))
+            if (patch.push.lengthSq()<.000001) patch.push=undefined
+          }
+          const blade=point.setFromMatrixColumn(base,1)
+          const size=blade.length()
+          if (wind) blade.addScaledVector(breeze,size*(.24+.1*Math.sin(time*2.4-radius*(n.x*3+n.z))))
+          if (patch.push) {
+            const flex=reduced ? .34 : 1
+            blade.multiplyScalar(1-.64*patch.push.length()*flex).addScaledVector(patch.push,size*flex)
+          }
+          matrix.elements[4]=blade.x
+          matrix.elements[5]=blade.y
+          matrix.elements[6]=blade.z
         }
         mesh.setMatrixAt(used,matrix)
         if (changed) mesh.setColorAt(used,color)

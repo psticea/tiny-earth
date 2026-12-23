@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { Quaternion, Vector3 } from 'three'
 import { digApproach, frame, Journey, jump, normal, travel } from '../src/travel.ts'
-import { animals, earth, encounters, encounterId, footprints, homes, landmarks } from '../src/world.ts'
+import { animals, earth, encounters, encounterId, footprints, hiddenDiscoveries, homes, landmarks } from '../src/world.ts'
+import { besideFossil, fossil } from '../src/hidden.ts'
 
 for (const fps of [24, 60, 120]) {
   test(`equator, date line and both poles at ${fps} fps`, () => {
@@ -59,6 +60,49 @@ test('Digger only approaches nearby dry ground with a clear path and yields to s
   assert.equal(path.digTarget,spot)
   path.steer(1,0)
   assert.equal(path.digTarget,undefined)
+})
+
+test('a water scoop never takes a step from the bank, in shallows or afloat',()=>{
+  const pose=frame(0,-145,0)
+  for (const explorer of ['mouse','stripes','digger']) for (const depth of [0,.15,1]) {
+    const water=n=>({depth:n.y>.02 ? .15 : depth,swim:0})
+    const spot=normal(2.4,-145)
+    const stop=digApproach(pose,spot,water,explorer)
+    assert.ok(stop.distanceTo(location(pose))<1e-9)
+    assert.equal(digApproach(pose,normal(4,-145),water,explorer),undefined)
+    const journey=new Journey()
+    journey.walkTo(pose,stop,spot)
+    assert.equal(journey.destination,undefined)
+    assert.equal(journey.step(pose,1,water,explorer),0)
+    assert.equal(journey.bump,undefined)
+  }
+})
+
+test('a dig cannot finish out of reach and canceling one never clears an ordinary route',()=>{
+  const pose=frame(24,10,0), spot=normal(30,10)
+  const land=()=>({depth:0,swim:0})
+  const journey=new Journey()
+  for (const explorer of ['mouse','stripes','digger']) {
+    const stop=digApproach(pose,spot,land,explorer)
+    assert.equal(digApproach(pose,spot,land,explorer,true),undefined)
+    journey.walkTo(pose,stop,spot)
+    journey.cancelDig()
+    assert.equal(journey.moving,false)
+    journey.walkTo(pose,spot)
+    journey.cancelDig()
+    assert.equal(journey.moving,true)
+  }
+})
+
+test('reach includes vertical drop and an approach cannot place the bucket over a cliff',()=>{
+  const pose=frame(24,10,0), spot=normal(30,10)
+  const slope=n=>({depth:0,elevation:n.angleTo(spot)*earth.radius*.65})
+  const stop=digApproach(pose,spot,slope)
+  assert.ok(stop && slope(stop).elevation<=.27)
+  jump(pose,stop)
+  assert.ok(digApproach(pose,spot,slope,'digger',true))
+  const cliff=n=>({depth:0,elevation:n.angleTo(spot)>.012 ? .6 : 0})
+  assert.equal(digApproach(pose,spot,cliff),undefined)
 })
 
 test('Digger travels 15% faster at any depth and can finish a mouse route without overshooting',()=>{
@@ -118,13 +162,35 @@ test('glancing drags slide along the footprint without entering it', () => {
   assert.ok(location(pose).applyQuaternion(start.invert()).x * earth.radius > .42)
 })
 
-test('globe jumps reach the requested surface normal except inside a landmark', () => {
+test('digging only reveals the fossil in the strip of bare sand beside it',()=>{
+  for (const [distance,beside] of [[0,false],[.47,false],[.56,true],[.7,true],[.85,false]]) {
+    const point=normal(fossil.lat+distance/earth.radius*180/Math.PI,fossil.lon)
+    assert.equal(besideFossil(point),beside)
+  }
+})
+
+test('after landing at the fossil each explorer can scoop alongside it, not through it',()=>{
+  const pose=frame(fossil.lat-4,fossil.lon,0)
+  jump(pose,normal(fossil.lat,fossil.lon))
+  const beside=new Vector3(-.38,earth.radius,0).normalize().applyQuaternion(pose)
+  const wallSide=new Vector3(.38,earth.radius,0).normalize().applyQuaternion(pose)
+  const across=normal(fossil.lat+.62/earth.radius*180/Math.PI,fossil.lon)
+  const sand=()=>({depth:0,elevation:.11})
+  assert.ok(besideFossil(beside) && besideFossil(across))
+  for (const explorer of ['mouse','stripes','digger']) {
+    assert.ok(digApproach(pose,beside,sand,explorer,true),explorer)
+    assert.equal(digApproach(pose,wallSide,sand,explorer),undefined)
+    assert.equal(digApproach(pose,across,sand,explorer),undefined)
+  }
+})
+
+test('globe jumps reach the requested surface normal except inside a landmark or discovery', () => {
   const pose = new Quaternion()
   for (const destination of [normal(-20,179.9),normal(90,0),normal(32,-55)]) {
     jump(pose,destination)
     assert.ok(location(pose).distanceTo(destination) < 1e-8)
   }
-  for (const site of landmarks) {
+  for (const site of [...landmarks,...hiddenDiscoveries]) {
     const anchor = normal(site.lat,site.lon)
     jump(pose,anchor)
     assert.ok(Math.abs(location(pose).angleTo(anchor)*earth.radius-site.clearance) < 1e-8)
@@ -164,7 +230,7 @@ function openApproach(site) {
   assert.fail(`no safe approach to ${encounterId(site)}`)
 }
 
-test('contact triggers each animal and landmark once until the mouse moves away',()=>{
+test('contact triggers each encounter once until the explorer moves away',()=>{
   for (const site of encounters) {
     const journey=new Journey()
     const {sign,pose}=openApproach(site)

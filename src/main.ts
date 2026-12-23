@@ -7,6 +7,7 @@ import { controls } from './input.ts'
 import { surface } from './surface.ts'
 import { rig } from './mouse.ts'
 import { populate } from './props.ts'
+import type { TreeTarget } from './trees.ts'
 import { sound } from './sound.ts'
 import { regionAt } from './regions.ts'
 import { settings, zooms } from './settings.ts'
@@ -17,6 +18,7 @@ import { appActions } from './app-actions.ts'
 import { setupLanguage, t } from './language.ts'
 import { closeDetail } from './close-detail.ts'
 import { discoveryReaction, santaReaction } from './discoveries.ts'
+import { besideFossil, fossil, hiddenReaction } from './hidden.ts'
 import { placeReaction } from './places.ts'
 import { studyView } from './study.ts'
 import { studyBook } from './study-book.ts'
@@ -169,9 +171,17 @@ async function startGame() {
   ])
   const player=new T.Group()
   const audio=sound(mute)
-  const animate=rig(player,{mouse,stripes,digger},world,ground,()=>audio.react('dig',0))
+  const animate=rig(player,{mouse,stripes,digger},world,ground,(material,pouring,spot)=>{
+    point.copy(spot).multiplyScalar(radius+ground.sample(spot).elevation).applyQuaternion(world.quaternion)
+    audio.react(material,Number(pouring),point.project(camera).x)
+    reactionAge=0
+  },(spot,material)=>material==='sand' && revealFossil(spot))
+  function cancelDig() {
+    journey.cancelDig()
+    if (animate.gestures.current==='dig') animate.gestures.interrupt()
+  }
   const options=settings(name=>{
-    if (name!=='digger') journey.digTarget=undefined
+    cancelDig()
     animate.select(name)
   })
   exploreZoom=options.exploreZoom()
@@ -231,10 +241,12 @@ async function startGame() {
     }
     if (check === 'amazon') pose.copy(frame(-3.871856,-63.653809,95))
     if (check === 'nile') pose.copy(frame(18.58021,31.920822,12))
+    if (check === 'bank') pose.copy(frame(-3.871856,-63.653809,5))
+    if (check === 'autumn') pose.copy(frame(33.69,-89.2,0))
     if (check === 'meadows') pose.copy(frame(51.7,8,178))
     const regions:Record<string,[number,number]> = {
       arctic:[77,20],antarctica:[-75,20],sahara:[24,10],savanna:[-8,34],
-      himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[36,138.5],
+      himalayas:[28,87],islands:[20,-155.5],ocean:[0,-145],japan:[43.3,142.9],
       taiga:[56,-102], southern:[-61,-135],
       alpsnz:[-46.1,169.6],canopy:[-6.8,-68.4],shore:[-32,27],
     }
@@ -265,7 +277,10 @@ async function startGame() {
     world.updateMatrixWorld()
     const hit=groundHit(x,y)
     if (!wide) {
-      if (hit) journey.walkTo(pose,world.worldToLocal(hit.point))
+      if (hit) {
+        cancelDig()
+        journey.walkTo(pose,world.worldToLocal(hit.point))
+      }
       return
     }
     // A tiny model in overview is a destination, not a place to stand.
@@ -301,8 +316,14 @@ async function startGame() {
     animate.rotateView(angle)
     move.rotateAround(origin,-angle)
   }
-  function explore(site: Encounter | 'mouse') {
-    journey.digTarget=undefined
+  function revealFossil(spot:T.Vector3) {
+    if (!besideFossil(spot) || !props.sites.has(fossil)) return false
+    explore(fossil,true)
+    book.reveal(fossil)
+    return true
+  }
+  function explore(site: Encounter | TreeTarget | 'mouse',digging=false) {
+    if (!digging) cancelDig()
     if (site==='mouse') {
       const greeting=animate.hello()
       if (greeting!==undefined) {
@@ -311,11 +332,18 @@ async function startGame() {
       }
       return
     }
+    if ('family' in site) {
+      animate.gestures.interrupt()
+      props.tapTree(site)
+      audio.react('rustle',0,point.copy(site.crown).applyMatrix4(world.matrixWorld).project(camera).x)
+      reactionAge=0
+      return
+    }
     const entry=props.sites.get(site)
     if (!entry) return // Models load progressively after the opening scene.
     entry.anchor.getWorldPosition(point)
     const variant=props.explore(site)
-    animate.lookAt(point,site.name,variant)
+    if (!digging) animate.lookAt(point,site.name,variant)
     audio.react(site.name,variant,point.project(camera).x)
     reactionAge=0
   }
@@ -329,15 +357,19 @@ async function startGame() {
   })
   const updateControls = controls(canvas,button,journey,{
     mode: () => host.inert || study.active ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
-    toggle, rotate, select:choose, explore, recenter, book,
+    toggle, rotate, select:choose, explore, recenter, book, cancelDig,
     hit:(x,y)=>{
       if (playerHit(x,y)) return {tap:'mouse'}
-      const hit=props.hit(camera,canvas,x,y,options.explorer()==='digger' && !journey.moving)
+      const hit=props.hit(camera,canvas,x,y,!journey.moving)
       if (hit.tap || hit.study || !hit.bare) return hit
       const spot=world.worldToLocal(hit.bare).normalize()
-      const stop=digApproach(pose,spot,ground.sample)
+      const stop=digApproach(pose,spot,ground.sample,options.explorer())
       if (!stop) return hit
-      return {dig:()=>journey.walkTo(pose,stop,spot)}
+      return {bare:spot,dig:()=>{
+        cancelDig()
+        animate.gestures.interrupt()
+        journey.walkTo(pose,stop,spot)
+      }}
     },
     inspect:site=>study.open(site,props.studyModel(site)),
     stepZoom:options.stepZoom,
@@ -395,7 +427,7 @@ async function startGame() {
     if (journey.digTarget && !journey.moving) {
       const spot=journey.digTarget
       journey.digTarget=undefined
-      if (following && !here.depth && position.angleTo(spot)*radius<.51) animate.dig(pose,spot)
+      if (following && digApproach(pose,spot,ground.sample,options.explorer(),true)) animate.dig(pose,spot)
     }
     ground.borders.value=T.MathUtils.lerp(options.explore.borders() ? .38 : 0,
       options.globe.borders() ? .83 : 0,t)
@@ -411,8 +443,8 @@ async function startGame() {
     props.contact.visible = player.visible && here.depth < .08
     props.contact.position.y = radius + here.elevation + .009
     const eye = point.copy(camera.position).applyQuaternion(inverse.copy(world.quaternion).invert())
-    props.update(dt,time,camera,eye,t,position,wind,reduced.matches)
-    detail(position,time,t>.35,reduced.matches||lowPower)
+    props.update(dt,time,camera,eye,t,position,wind,reduced.matches,options.explorer(),lowPower)
+    detail(position,time,t>.35,reduced.matches,distance,options.explorer()==='digger',lowPower)
     const mist=region==='himalayas' ? T.MathUtils.smoothstep(here.elevation,.19,.5)*(reactionAge<2.2 ? .2 : 1) : 0
     ground.mountainMist.value=following ? T.MathUtils.damp(ground.mountainMist.value,mist,4,dt) : 0
     if (ground.mountainMist.value<.001) ground.mountainMist.value=0
@@ -421,7 +453,7 @@ async function startGame() {
     renderer.render(scene, camera)
     book.update(!host.inert && canMove())
     names(world.quaternion,t,magnification,!host.inert && options.globe.names(),options.explore.names(),lat,lon)
-    const state={...here,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,explorer:options.explorer(),
+    const state={...here,muddy:animate.contactEffects.onBank,lat,lon,dt,time,distance,night,wide:wide||zoom>0,wind,lowPower,explorer:options.explorer(),
       active:reactionAge<2.2,gesturing:!!animate.gestures.current,reduced:reduced.matches,moving:distance>0}
     audio.update(state)
     const moment=weather(state)
@@ -443,6 +475,7 @@ async function startGame() {
         facing: player.getWorldDirection(point).toArray(), mouse:options.explorer(), gesture:animate.gestures.current ?? null,
         zoom, magnification, lens:camera.zoom, moving:journey.moving, height: (top-bottom)/2, depth: here.depth, swim: here.swim, river: here.river,
         elevation:here.elevation, targets,region,night,moment,lowPower,
+        dig:animate.gestures.current==='dig' ? {...animate.digState(),age:animate.gestures.age} : null,
       })
     }
   }
@@ -507,7 +540,8 @@ async function startGame() {
           props.addEncounter(site,model,react)
         } else if (site.name!=='tower') {
           const id=site.name
-          const react=id==='santa' ? santaReaction(source,camera)
+          const react=id==='fossil'||id==='oyster' ? hiddenReaction(id,source)
+            : id==='santa' ? santaReaction(source,camera)
             : id==='djenne'||id==='monument'||id==='angkor' ? heritageReaction(id,source)
             : id==='giza'||id==='wall'||id==='sydney'||id==='machu'||id==='niagara'
             ? landmarkReaction(id,source)

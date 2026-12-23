@@ -43,10 +43,22 @@ Digger again and keeps your other settings.
 Digger is a wooden toy excavator half the height of either mouse. It travels
 15% faster with the same controls. Watch the wheels swell into striped floats
 as you drive into water. Tap Digger to wave the empty scoop, pop a wheelie
-or spin around. While stopped, **press and hold nearby bare ground** to dig.
-Digger rolls within reach and scoops out a shallow pit beside a little dirt
-pile. Both fade away, just like the tire tracks. After dusk, look for the
-red tail lights and follow the warm headlights across land or water.
+or spin around. After dusk, look for the red tail lights and follow the
+warm headlights across land or water.
+
+**Dig, scoop and pour:** Stop and hold a nearby patch of ground or water
+for 650 milliseconds. Bow and Stripes use their paws; Digger uses its
+bucket. Try soil, sand, snow and gravel. Dig in the same spot up to three
+times to deepen the hollow and grow the pile. Both fade away. Hold water
+within reach to splash or pour it back. A short tap still means travel.
+
+**Play on the move:** Brush past a tree to bend it or tip it with Digger.
+It springs back. Tap an oak for an acorn, a palm for a coconut, a snowy
+pine for a flurry or a cherry tree for petals. Watch for a startled bird.
+Pass through tall grass and fallen leaves, then follow your muddy tracks
+to the water to wash off. Try a tight turn offshore: the mice leave a V
+behind them, while Digger trails foam from both floats. Look for small
+fish scattering and coming back together.
 
 Tap Bow for a wave, peekaboo and a happy twirl. Stripes blows a heart kiss,
 checks her whiskers in a gold mirror and banks like an airplane. Each remembers
@@ -59,9 +71,12 @@ elephant's spray. Pause in a European meadow or beneath the cherry trees in
 Japan and something might land on her paw. In blowing desert sand she shields
 her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
+Stop in deep snow, on a sandy beach or among autumn leaves for a quieter
+surprise. Watch what each explorer does with a shell, and what happens
+when a hermit crab is already inside.
 
 **Take a closer look:** In Explore, tap the little book that appears when
-you approach or tap an animal, landmark or city home. It stays available
+you approach or tap an animal, landmark, hidden discovery or city home. It stays available
 while you’re stopped nearby, so you can watch first. You can also hold
 the subject for two seconds, until the book ring fills. Drag the model to turn it
 all the way around or tilt it up and down. Spread two fingers on the model
@@ -71,12 +86,15 @@ description in English or Romanian. The text appears below the model in
 portrait and to its right in landscape. Tap anywhere on the text panel to return to
 the same spot. On desktop, use a mouse or the arrow keys to turn the model
 and Escape to return. The eight city homes show how people build and live
-in different places. Only animals and landmarks react to taps or contact.
-This also works offline.
+in different places. Homes don’t react to taps or contact. This also works offline.
 
-The world has **142 trees, 25 landmarks and 29 animals across 24 species**. Walk or swim
-around animals and landmarks; tapping either triggers a local reaction.
-Bumping into an animal or landmark while walking or swimming also makes it react.
+The world has **142 trees and 56 encounters**: 25 landmarks, 29 animals
+across 24 species and two hidden discoveries. In the Mongolian Gobi, look
+for a bone sticking out of the sand. Dig beside it to uncover a dinosaur
+skeleton. In the shallows off Bahrain, follow bubbles to a pearl oyster.
+Any explorer can reveal either secret by tapping it or moving into it.
+
+Tapping or bumping into an animal or landmark also makes it react.
 It responds once per contact, so you can stay beside it without restarting
 the animation. Move away and come back, or tap it, to see another response. Find the
 pyramids in Egypt, the Great Wall in China, Niagara Falls in North America,
@@ -215,7 +233,7 @@ browser once with `npx playwright install chromium --only-shell`.
 - `npm run test:quick` runs those tests and five representative Chromium
   checks covering keyboard steering, zoom, a shore greeting, Santa and an elephant.
 - `npm run test:mobile` is the default browser regression, with representative
-  cases covering touch, desktop, settings, three phone widths, homes and 18 encounters.
+  cases covering touch, desktop, settings, three phone widths, homes and 20 encounters.
 - `npm run test:full` runs all browser cases, including the `@extended`
   cases. Run it only when explicitly requested. Both suites use two Playwright
   workers and simulated devices. Screenshots are saved on failure. To capture
@@ -238,7 +256,9 @@ In development use `?check` for the fixed view near Ioannina, Greece,
 or `?check=random` to inspect a normal random start. Use `?check=shanghai` to start beside
 a house or `?viewer=digger&angle=-56`
 to inspect a model and `?check=dolphin` to start beside an encounter. Replace
-the name with another model or encounter ID from `src/world.ts`.
+the name with another model or encounter ID from `src/world.ts`. Use
+`?check=fossil` and `?check=oyster` for the hidden discoveries, or steer
+forward at `?check=autumn` and `?check=bank` to try leaves and muddy tracks.
 `npm run atlas` downloads and caches the following [public-domain Natural
 Earth data](https://www.naturalearthdata.com/about/terms-of-use/) in `.cache`:
 

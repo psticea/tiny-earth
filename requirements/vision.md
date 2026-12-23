@@ -11,9 +11,10 @@ Tiny Earth is a beautifully crafted toy, a living atlas and an interactive child
 - **Curiosity leads.** Children choose where to go and how long to stay. No missions, scores, prizes or pressure. Seeing what’s around the bend is reason enough.
 - **Play comes first.** A five-year-old can explore without reading. A fourteen-year-old can still discover something worth knowing.
 - **A tiny but faithful Earth.** Children learn geography by following a coastline or crossing an ocean. Simplify scale and appearance while staying true to geography, local cultures and science.
-- **The world plays back.** Watch what children try. When they tap a penguin, it waddles. When they drive across sand, their tires leave tracks.
+- **The world plays back.** Let the same action teach something different in each place. A scoop sends sand trickling between paws in the desert, lifts fluffy snow at the North Pole and pours water back into the sea. Muddy tracks lead to the water, where the mud washes off. Let children see what changed and try again without leaving permanent damage.
+- **Every explorer can make every discovery.** Bow, Stripes and Digger play differently, but no child has to switch explorers to uncover a secret. The surprise belongs to the place, not to an inventory.
 - **Craft over quantity.** One beautifully realized landmark is worth more than ten generic ones. Every place should feel like itself, right down to the shape of a doorway.
-- **Richness without noise.** Give each discovery room to shine. Leave quiet stretches for looking, listening and wondering.
+- **Richness without noise.** Give each discovery room to shine. A child’s action comes first. A little bird taking flight or a mouse listening to a shell should feel like a lucky moment, never an interruption. Leave quiet stretches for looking, listening and wondering.
 - **Freedom without friction.** Open and play immediately. Go anywhere, stay anywhere, leave anytime.
 
 ## How we decide what to build

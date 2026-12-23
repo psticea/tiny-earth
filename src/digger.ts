@@ -2,6 +2,7 @@ import * as T from 'three'
 import { earth } from './world.ts'
 import type { Gestures } from './gestures.ts'
 import type { Surface } from './surface.ts'
+import type { DigPose } from './digging.ts'
 
 const { smoothstep, clamp, damp }=T.MathUtils
 const up=new T.Vector3(0,1,0)
@@ -48,10 +49,10 @@ export function bindDigger(model:T.Group, ground:Pick<Surface,'sample'>) {
     return {hub,ring:joint(`Float${id}`),x:hub.position.x,z:hub.position.z}
   })
   const probe=new T.Vector3()
-  let inflation=0, rotation=0
+  let inflation=0, rotation=0, parkUntil=-Infinity
 
   function drive(pose:T.Quaternion,yaw:number,distance:number,dt:number,time:number,
-    reduced:boolean,here:ReturnType<Surface['sample']>,gestures:Gestures,glance:number) {
+    reduced:boolean,here:ReturnType<Surface['sample']>,gestures:Gestures,glance:number,dig?:DigPose) {
     const water=smoothstep(here.depth,.025,.46)
     inflation=reduced || !dt ? water : damp(inflation,water,10,dt)
     rotation=(rotation+distance/(.12+.02*inflation))%(2*Math.PI)
@@ -70,7 +71,9 @@ export function bindDigger(model:T.Group, ground:Pick<Surface,'sample'>) {
     const rock=action==='waddle' || action==='shake'
     const wheelie=action==='wheelie' ? .55*pulse*strength : 0
     const spin=action==='spin' && !reduced ? 2*Math.PI*smoothstep(p,.06,.94) : 0
-    const turn=spin+strength*((lift || action==='wheelie' ? 1.05 : 0)*pulse+.34*glance)
+    // Nudge the rim, then turn the teeth out of the way until the shell closes.
+    const aside=action==='nudge' ? (Math.sin(yaw)>0 ? 1 : -1)*smoothstep(p,.08,.25)*(1-smoothstep(p,.83,1)) : 0
+    const turn=spin+strength*((lift || action==='wheelie' ? 1.05 : 0)*pulse+.34*glance)+1.05*aside
 
     // Rest the chassis on the two axles, not just the ground under its centre.
     function floor(x:number,z:number) {
@@ -89,16 +92,39 @@ export function bindDigger(model:T.Group, ground:Pick<Surface,'sample'>) {
 
     const rise=clamp((floor(0,.43)-base+.43*Math.sin(pitch)-.035)*3,0,.75)
     const reach=lift ? 1.34 : action==='cheer' ? 1.22 : action==='clap' ? .73+.38*sway : .62
-    if (action==='dig') {
+    // Keep the empty bucket above the hollow so a second hold hits the ground.
+    if (dig?.parkUntil!==undefined) parkUntil=dig.parkUntil
+    else if (distance || (action && !dig) || water) parkUntil=Math.min(parkUntil,time-dt)
+    const parked=.92*(1-smoothstep(time,parkUntil,parkUntil+.32))
+    const rest=Math.max(rise,.29*inflation,parked)
+    boom.rotation.y=0
+    if (dig) {
+      const {age,reach,lift,swing,tip,surface,water}=dig
+      const floor=surface-earth.radius-here.elevation-model.position.y
+      const bite=clamp((.05-floor-.42*pitch)/.42,-.7,.48)
+      const curl=smoothstep(age,.42,.65)*(1-smoothstep(age,1.05,1.27))
+      model.rotation.y+=.42*swing
+      const raise=reduced ? .78 : water ? 1.19 : .97
+      boom.rotation.set(-rest*(1-reach)+bite*(reach-lift)-raise*lift,.58*swing,0,'YXZ')
+      scoop.rotation.x=.71*rest*(1-reach)-.25*curl+(raise-.06)*lift+(water ? .76 : 1.04)*tip
+      return
+    }
+    if (action==='nudge') {
+      const dip=strength*smoothstep(p,0,.09)*(1-smoothstep(p,.1,.21))
+      boom.rotation.x=-rest+.14*dip
+      scoop.rotation.x=.71*rest+.15*dip
+      return
+    }
+    if (action==='brush') {
       const bite=smoothstep(p,.14,.39)*(1-smoothstep(p,.46,.66))
       const lift=smoothstep(p,.46,.72)*(1-smoothstep(p,.73,1))
       boom.rotation.x=-rise+.14*bite-(reduced ? .16 : .64)*lift
       scoop.rotation.x=.71*rise+.15*bite-(reduced ? .08 : .32)*lift
       return
     }
-    const raise=Math.max(rise,.29*inflation,reach*pulse*(reduced ? .53 : 1))
+    const raise=Math.max(rest,reach*pulse*(reduced ? .53 : 1))
     boom.rotation.x=-raise
     scoop.rotation.x=.71*raise-(lift ? .38*sway*pulse : 0)
   }
-  return {model,body,wheels,scoop,drive,light}
+  return {model,body,wheels,boom,scoop,drive,light}
 }

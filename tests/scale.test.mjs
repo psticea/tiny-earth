@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, Vector2, Vector3 } from 'three'
+import { Box3, Group, Matrix4, Mesh, PerspectiveCamera, Quaternion, Raycaster, SphereGeometry, Vector2, Vector3 } from 'three'
 import sharp from 'sharp'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { animals, earth, footprints, homes, landmarks } from '../src/world.ts'
@@ -14,9 +14,13 @@ import { santaReaction } from '../src/discoveries.ts'
 import { frameCamera, skyHeight } from '../src/camera.ts'
 import { zooms } from '../src/settings.ts'
 import { populate } from '../src/props.ts'
+import { woodland } from '../src/trees.ts'
 import { addUnderstory } from '../src/understory.ts'
 import { bindDigger } from '../src/digger.ts'
 import { diggerMarks } from '../src/digger-marks.ts'
+import { groundContact } from '../src/ground-contact.ts'
+import { fallenLeaves, isAutumnTree } from '../src/autumn.ts'
+import { hollows } from '../src/hollows.ts'
 import { Gestures } from '../src/gestures.ts'
 
 test('Explore keeps the mouse centered below the horizon without enlarging her, including after Globe',()=>{
@@ -96,7 +100,10 @@ test('Digger stamps paired treads along the slope and its raised soil fades with
   assert.ok(Math.abs(print(0).length()-print(1).length())>.01)
   assert.ok(print(6).y>print(0).y)
   marks.roll(end,0,0,.5)
-  marks.dig(normal(4,0),end,Math.PI,.5)
+  const pits=hollows(world,ground)
+  const spot=normal(4,0)
+  const dig=pits.cut(spot,end,Math.PI,'soil',.5)
+  pits.update(1,dig,1,true)
   marks.update(1)
   const pile=world.children[1]
   assert.ok(pile.visible && pile.material.opacity===1)
@@ -108,13 +115,95 @@ test('Digger stamps paired treads along the slope and its raised soil fades with
   }
   assert.ok(heights.length>100 && heights.length<position.count*.7)
   assert.ok(Math.max(...heights)>.1 && Math.min(...heights)<.01)
+  const center=dig.pile.clone()
+  const peaks=[]
+  for (const level of [2,3,3]) {
+    const next=pits.cut(normal(4.1,.1),end,-.8,'soil',2)
+    assert.equal(next,dig)
+    assert.equal(next.level,level)
+    assert.deepEqual(next.pile,center)
+    pits.update(2.5,next,1,true)
+    const point=new Vector3()
+    let peak=0
+    for (let i=0;i<position.count;i++) {
+      point.fromBufferAttribute(position,i)
+      peak=Math.max(peak,point.length()-earth.radius-ground.sample(point.normalize()).elevation)
+    }
+    peaks.push(peak)
+  }
+  assert.ok(peaks[0]>Math.max(...heights) && peaks[1]>peaks[0])
+  assert.equal(peaks[2],peaks[1])
+  assert.equal(world.children.length,2)
   depth=1
   marks.roll(start,0,.35,2)
   assert.equal(treads.count,8)
   marks.update(8)
+  pits.update(8,undefined,0,true)
   assert.ok(!treads.visible && pile.material.opacity>0 && pile.material.opacity<1)
-  marks.update(13)
+  pits.update(15,undefined,0,true)
   assert.ok(!pile.visible)
+})
+
+test('mud stains both treads, stays while resting, wears with distance and washes off in shallows',()=>{
+  const world=new Group()
+  const dry={depth:0,elevation:0,muddy:false}
+  const ground={sample:n=>({...dry,muddy:n.y>.005 && n.y<.01})}
+  const mud=groundContact(world,ground,[],[])
+  const treads=new Group()
+  const marks=diggerMarks(treads,ground)
+  const start=frame(0,0,0), end=frame(1,0,0)
+  mud.update(start,0,0,0,dry,true,false)
+  marks.roll(start,0,0,0)
+  // One long frame crosses the narrow bank with neither endpoint in mud.
+  const stain=mud.update(end,0,.175,.2,dry,true,false)
+  assert.equal(stain,1)
+  assert.ok(world.children[0].visible)
+  marks.roll(end,0,.175,.2,stain)
+  const track=treads.children[0].geometry.attributes.stain
+  assert.equal(track.getX(0),1)
+  assert.equal(track.getX(1),1)
+  assert.equal(mud.update(end,0,0,20,dry,true,false),1)
+  assert.ok(!world.children[0].visible)
+  const faded=mud.update(end,0,.9,21,dry,true,false)
+  assert.ok(faded>0 && faded<1)
+  assert.equal(mud.update(end,0,.9,22,dry,true,false),0)
+  assert.equal(mud.update(end,0,.1,23,{...dry,muddy:true},false,true),1)
+  assert.ok(!world.children[0].visible)
+  assert.equal(mud.update(end,0,.03,24,{...dry,depth:.025},false,false),0)
+  assert.equal(track.getX(0),1)
+})
+
+test('autumn leaves scatter on contact, settle, and reset without leaving a trail elsewhere',()=>{
+  const world=new Group()
+  const update=fallenLeaves(world,{sample:()=>({depth:0,elevation:0})})
+  const across=new Vector3(0,1,0)
+  const leaves=(...args)=>update(...args,across)
+  const batch=world.children[0]
+  const tree=earth.woods.find(isAutumnTree)
+  const matrix=new Matrix4()
+  const first=()=>{
+    batch.getMatrixAt(0,matrix)
+    return new Vector3().setFromMatrixPosition(matrix)
+  }
+  leaves(normal(tree.lat,tree.lon),0,false,false,0,false)
+  assert.ok(batch.visible)
+  const home=first()
+  across.projectOnPlane(home).normalize()
+  const near=home.clone().normalize().applyAxisAngle(new Vector3(1,0,0),.007)
+  leaves(near,.1,false,false,0,false)
+  assert.ok(first().equals(home))
+  leaves(near,.2,false,false,.05,false)
+  leaves(near,.49,false,false,.05,false)
+  assert.ok(first().length()>earth.radius+.05)
+  leaves(near,1,false,false,0,false)
+  assert.ok(first().distanceTo(home)>.14 && first().length()<earth.radius+.01)
+  leaves(normal(49.8,13),2,false,false,.1,false)
+  assert.ok(!batch.visible)
+  leaves(near,3,false,true,0,true)
+  assert.ok(first().equals(home))
+  leaves(near,3.1,false,true,.1,true)
+  leaves(near,3.39,false,true,.1,true)
+  assert.ok(first().length()<earth.radius+.01 && first().distanceTo(home)<.1)
 })
 
 test('models keep their footprints and immersion on approach and through the Globe transition',async()=>{
@@ -158,6 +247,79 @@ test('models keep their footprints and immersion on approach and through the Glo
   }
 })
 
+test('a pass bends one planted tree along travel, rearms on leaving and never bridges a Globe jump',()=>{
+  const world=new Group()
+  const trees=woodland(world,{sample:()=>({elevation:0})})
+  const root=new Matrix4().makeScale(.4,.4,.4).setPosition(0,10.5,0)
+  const other=root.clone().setPosition(0,10.5,.9)
+  trees.add(root,'oak',90,0)
+  trees.add(other,'oak',85,0)
+  const bent=new Matrix4(), direction=new Vector3(), up=new Vector3(0,1,0)
+  function step(time,x,explorer,overview=0,reduced=false) {
+    trees.update(time,new Vector3(x,10,0).normalize(),overview,explorer,reduced,false)
+    trees.pose(other,bent.copy(other))
+    assert.ok(bent.equals(other))
+    trees.pose(root,bent.copy(root))
+    assert.ok(new Vector3().setFromMatrixPosition(bent).equals(new Vector3(0,10.5,0)))
+    return direction.copy(up).transformDirection(bent).x
+  }
+  for(const explorer of ['mouse','stripes','digger']) {
+    step(0,-.8,explorer,1)
+    step(.1,-.8,explorer)
+    step(.2,-.18,explorer)
+    const lean=step(.48,-.16,explorer)
+    assert.ok(explorer==='digger' ? lean>.75 : lean>.2 && lean<.5)
+    assert.equal(step(2,.05,explorer),0)
+    assert.equal(step(2.4,.1,explorer),0)
+    step(3,.8,explorer)
+    step(3.5,-.4,explorer)
+    assert.ok(step(3.8,-.4,explorer)<-.2)
+    assert.equal(step(4,-.4,explorer,1),0)
+    step(5,.8,explorer)
+    assert.equal(step(5.3,.8,explorer),0)
+    step(6,.1,explorer,0,true)
+    const slight=step(6.3,.1,explorer,0,true)
+    assert.ok(slight<0 && slight>-.15)
+  }
+})
+
+test('a small tree gets a 44px crown ahead of digging but behind a study subject',async()=>{
+  const world=new Group()
+  new Group().add(world)
+  const ground={mesh:new Mesh(new SphereGeometry(earth.radius,96,64)),solar:{value:new Vector3()},sample:()=>({elevation:0})}
+  world.add(ground.mesh)
+  const props=populate(world,ground,await loadModel('tower'),await loadModel('oak'))
+  const {lat,lon,height}=earth.woods.find(tree=>tree.family==='oak' && tree.lon===-94)
+  const camera=new PerspectiveCamera(46,390/844,.08,150)
+  frameCamera(camera,earth.radius,zooms.wide,0,1)
+  const canvas={getBoundingClientRect:()=>({left:0,top:0,width:390,height:844})}
+  const arrive=distance=>{
+    const pose=frame(lat-distance,lon,0)
+    world.quaternion.copy(pose).invert()
+    props.contact.position.set(0,earth.radius,0)
+    props.update(0,0,camera,camera.position.clone().applyQuaternion(pose),0,normal(lat-distance,lon),0,false,'digger',false)
+    world.updateMatrixWorld()
+    const point=normal(lat,lon).multiplyScalar(earth.radius+.65*height).applyQuaternion(world.quaternion).project(camera)
+    return (dx=0,dy=0)=>props.hit(camera,canvas,(1+point.x)*195+dx,(1-point.y)*422+dy,true)
+  }
+  assert.equal(arrive(18)().tap,undefined)
+  const hit=arrive(6)
+  const tree=hit().tap
+  assert.equal(tree.family,'oak')
+  assert.ok(hit(60,40).bare)
+  for (const x of [-21.99,21.99]) for (const y of [-21.99,21.99]) {
+    assert.deepEqual(hit(x,y),{tap:tree})
+  }
+  props.tapTree(tree)
+  const crown=tree.crown.clone()
+  props.update(.06,.06,camera,camera.position.clone().applyQuaternion(frame(lat-6,lon,0)),0,normal(lat-6,lon),0,false,'digger',false)
+  assert.ok(tree.crown.distanceTo(crown)>.02)
+  const animal={...animals[0],lat,lon}
+  props.addEncounter(animal,new Group(),()=>{})
+  world.updateMatrixWorld()
+  assert.deepEqual(hit(),{tap:animal,study:animal})
+})
+
 test('ground cover keeps its footprint as it fades into view',async()=>{
   const world=new Group()
   const ground={sample:()=>({depth:0,elevation:0,soft:false})}
@@ -179,6 +341,15 @@ test('ground cover keeps its footprint as it fades into view',async()=>{
   assert.ok(distant)
   update(point.setFromMatrixPosition(distant).normalize(),1,false,true)
   assert.ok(patches().some(m=>m.equals(distant)))
+  const root=point.clone()
+  const sameRoot=()=>patches().find(m=>point.setFromMatrixPosition(m).normalize().distanceTo(root)<1e-6)
+  update(root.clone().applyAxisAngle(new Vector3(0,1,0),.01),1.1,false,false,0,false,true)
+  update(root,1.2,false,false,.1,false,true)
+  const bent=sameRoot()
+  const tip=m=>new Vector3().setFromMatrixColumn(m,1)
+  assert.ok(tip(bent).distanceTo(tip(distant))>.04)
+  update(root,2.5,false,false,0,false,true)
+  assert.ok(tip(sameRoot()).distanceTo(tip(distant))<.001)
 })
 
 test('all exported encounters are grounded and sized relative to the standing mouse', async () => {

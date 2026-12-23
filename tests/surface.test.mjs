@@ -5,12 +5,36 @@ import { Vector3 } from 'three'
 import sharp from 'sharp'
 import { terrain } from '../src/surface.ts'
 import { frame, Journey, jump, normal } from '../src/travel.ts'
-import { animals, homes, earth, footprints, landmarks } from '../src/world.ts'
+import { animals, homes, earth, encounters, encounterId, footprints, hiddenDiscoveries, landmarks } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { nightAt, sunlight } from '../src/daylight.ts'
+import { momentSite } from '../src/landscape-gestures.ts'
 
 const { data, info } = await sharp(`public/${earth.assets.surface}`).ensureAlpha().raw().toBuffer({resolveWithObject:true})
 const { sample, positions } = terrain(data,info.width,info.height)
+
+test('scoops read painted terrain at the target, including both banks, ice and the snow line',()=>{
+  for (const [material,points] of Object.entries({
+    soil:[[-1.87,-63.65],[51.7,8],[18.58021,31.170822],[18.58021,32.670822]],
+    water:[[-3.871856,-63.653809],[18.58021,31.920822],[0,-145]],
+    sand:[[24,10],[43,104],[20,-155.5]],
+    gravel:[[28,82.75]],
+    snow:[[90,0],[-90,0],[28,87],[-43.6,170.2]],
+  })) for (const [lat,lon] of points) assert.equal(sample(normal(lat,lon)).material,material,`${lat},${lon}`)
+})
+
+test('explorer moments need level snow, reachable beach sand or a nearby autumn tree',()=>{
+  const site=(lat,lon)=>momentSite({sample},frame(lat,lon,0),new Vector3())
+  assert.equal(site(85,30),'angel')
+  assert.equal(site(27,87),undefined) // Steep Himalayan ridge.
+  assert.equal(site(37.5,-74.5),'shell')
+  assert.equal(site(-13.75,141.5),undefined) // A palm would hide the crab.
+  assert.equal(site(-32,27),undefined) // Ocean view, no sand within reach.
+  assert.equal(site(20,-155.5),undefined) // No room on the islet.
+  assert.equal(site(47.1,-73),'leaf')
+  assert.equal(site(34,-86),'leaf')
+  assert.equal(site(46,-73),undefined)
+})
 
 test('offline place names follow land, oceans and the longitude seam', async ()=>{
   const places=JSON.parse(await readFile('public/places.json','utf8'))
@@ -72,6 +96,7 @@ test('all groves and encounters are on the correct surface and within scale', ()
   assert.equal(new Set(animals.map(a=>a.id)).size,29)
   assert.equal(new Set(animals.map(a=>a.name)).size,24)
   assert.equal(new Set(landmarks.map(a=>a.name)).size,25)
+  assert.equal(new Set(encounters.map(encounterId)).size,56)
   for (const name of ['panda','elephant','kangaroo','penguin','dolphin']) {
     const pair = animals.filter(a=>a.name===name)
     assert.equal(pair.length,2)
@@ -88,6 +113,28 @@ test('all groves and encounters are on the correct surface and within scale', ()
   assert.equal(sample(normal(-90,0)).depth,0)
   for (const [lat,lon] of earth.meadows) {
     assert.equal(sample(normal(lat,lon)).depth,0,`flowers underwater at ${lat}, ${lon}`)
+  }
+})
+
+test('the Gobi dune and Bahrain oyster have clear, dry and shallow sites respectively',async()=>{
+  const places=JSON.parse(await readFile('public/places.json','utf8'))
+  for (const site of hiddenDiscoveries) {
+    const center=normal(site.lat,site.lon)
+    const {depth,swim}=sample(center)
+    assert.equal(swim,0)
+    if (site.name==='oyster') {
+      assert.equal(placeAt(places,site.lat,site.lon),'Persian Gulf')
+      assert.ok(depth>0 && depth<.46)
+    } else {
+      assert.equal(placeAt(places,site.lat,site.lon),'Mongolia')
+      assert.equal(depth,0)
+    }
+    for (let bearing=0;bearing<360;bearing+=5) {
+      const pose=frame(site.lat,site.lon,bearing)
+      const edge=new Vector3(0,1,0).applyAxisAngle(new Vector3(1,0,0),(site.clearance+.01)/earth.radius).applyQuaternion(pose)
+      jump(pose,edge)
+      assert.ok(new Vector3(0,1,0).applyQuaternion(pose).distanceTo(edge)<1e-7,`${site.name} obstructed at ${bearing}`)
+    }
   }
 })
 
@@ -116,6 +163,16 @@ test('the Amazon and Nile are shallow channels that follow land elevation', () =
     assert.equal(sample(normal(bankLat,bankLon)).river,0)
   }
   assert.ok(sample(normal(-.15,-51.05)).river > .8)
+})
+
+test('only the dry banks take mud, not water, desert sand, ice or inland grass',()=>{
+  for (const [lat,lon] of [[-3.187,-63.594],[18.436,32.63]]) {
+    const bank=sample(normal(lat,lon))
+    assert.ok(bank.muddy && !bank.depth)
+  }
+  for (const [lat,lon] of [[-3.87,-63.65],[0,-145],[24,10],[77,20],[51,8]]) {
+    assert.equal(sample(normal(lat,lon)).muddy,false)
+  }
 })
 
 for (const site of landmarks.filter(s=>s.name==='niagara'||s.name==='victoria')) {
@@ -159,7 +216,7 @@ test('all 100 starts are spread out and leave north-facing Digger on clear dry g
     regions.add(region)
     assert.ok(starts.every(other=>center.angleTo(other)*earth.radius>1.3),location)
     starts.push(center)
-    for (const site of [...earth.woods,...homes,...landmarks,...animals]) {
+    for (const site of [...earth.woods,...homes,...encounters]) {
       const profile=footprints[site.name]
       const clearance=site.family ? .55 : site.clearance!==undefined ? site.clearance+.25
         : .45+site.height*Math.max(profile.front,profile.rear)

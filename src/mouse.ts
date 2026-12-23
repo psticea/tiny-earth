@@ -7,6 +7,11 @@ import { kissCue, pawCue } from './mouse-cues.ts'
 import { dressMouse } from './fabric.ts'
 import { bindDigger } from './digger.ts'
 import { diggerMarks } from './digger-marks.ts'
+import { waterTrails } from './water.ts'
+import { swellAt } from './materials.ts'
+import { groundContact, pawPrint } from './ground-contact.ts'
+import { digging, scoopPaws, type DigImpact, type DigSound } from './digging.ts'
+import { landscapeGestures } from './landscape-gestures.ts'
 
 const { lerp, damp, smoothstep } = T.MathUtils
 const up = new T.Vector3(0,1,0)
@@ -51,38 +56,40 @@ export function oceanBearing(ground:Pick<Surface,'sample'>,pose:T.Quaternion,yaw
 function tracks(world: T.Group) {
   const ring = new T.RingGeometry(.95,1,36).rotateX(-Math.PI / 2)
   const print = new T.CircleGeometry(1,12).rotateX(-Math.PI / 2)
+  const paw = pawPrint()
   const pool = Array.from({length: 24}, () => {
     const mesh = new T.Mesh<T.BufferGeometry,T.MeshBasicMaterial>(print, new T.MeshBasicMaterial({ transparent:true, depthWrite:false }))
     mesh.visible = false
     world.add(mesh)
-    return { mesh, age: 0, small: false }
+    return { mesh, age: 0, small: false, opacity:0 }
   })
   let next = 0
   return {
-    leave(pose: T.Quaternion, offset: T.Vector3, yaw: number, ripple: boolean, wet: boolean, small=false) {
+    leave(pose: T.Quaternion, offset: T.Vector3, yaw: number, ripple: boolean, wet: boolean, small=false, mud=0) {
       const mark = pool[next++ % pool.length]
       mark.age = 0
       mark.small = small
       const { mesh } = mark
-      mesh.geometry = ripple ? ring : print
-      mesh.material.opacity = ripple ? .88 : .53
+      mesh.geometry = ripple ? ring : mud ? paw : print
+      mesh.material.opacity = mark.opacity = ripple ? .88 : mud ? .91*mud : .53
       if (ripple) mesh.scale.setScalar(small ? .057 : .13)
+      else if (mud) mesh.scale.setScalar(1)
       else mesh.scale.set(.036,1,.061)
-      mesh.material.color.set(ripple ? 0xfffcec : wet ? 0x225f6a : 0x925e39)
+      mesh.material.color.set(ripple ? 0xfffcec : mud ? 0x633317 : wet ? 0x225f6a : 0x925e39)
       mesh.position.copy(offset).applyQuaternion(pose)
       mesh.quaternion.copy(pose)
       mesh.rotateY(yaw)
       mesh.visible = true
     },
-    update(dt: number) {
+    update(dt: number,moving:boolean) {
       for (const mark of pool) {
         const { mesh } = mark
         if (!mesh.visible) continue
-        mark.age += dt
         const ripple = mesh.geometry === ring
+        mark.age += dt*(moving && ripple && !mark.small ? 4 : 1)
         const u = mark.age / (ripple ? 1.2 : 3)
         mesh.visible = u < 1
-        mesh.material.opacity = (ripple ? .88 : .53) * (1-u)
+        mesh.material.opacity = mark.opacity * (1-u)
         if (ripple) mesh.scale.setScalar(mark.small ? .057+u*.24 : .13+u*.38)
       }
     },
@@ -108,7 +115,8 @@ function bind(model:T.Group,name:Mouse) {
   }
 }
 
-export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.Group, ground:Surface, onDig:()=>void) {
+export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.Group, ground:Surface,
+  onDig:DigSound,onDigImpact?:DigImpact) {
   const outfits={mouse:bind(explorers.mouse,'mouse'),stripes:bind(explorers.stripes,'stripes'),
     digger:bindDigger(explorers.digger,ground)}
   let active:typeof outfits[Explorer]=outfits.mouse
@@ -119,11 +127,14 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
   const kissHeart=kissCue(accents)
   const marks = tracks(world)
   const dirt=diggerMarks(world,ground)
-  let digSpot:T.Vector3 | undefined
+  const water=waterTrails(world,ground)
+  const contactEffects=groundContact(world,ground,[...outfits.mouse.limbs,...outfits.stripes.limbs],outfits.digger.wheels)
+  const scoop=digging(world,ground,onDig,onDigImpact)
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = Math.PI, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
   let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
   const gestures=new Gestures()
+  const moments=landscapeGestures(model,world,ground,gestures)
   const mist=breath()
   const yawn=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:0x783c38}))
   yawn.position.set(0,.018,.217)
@@ -162,7 +173,7 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     const local=foot.copy(spot).applyQuaternion(pose.clone().invert())
     target=Math.atan2(local.x,local.z)
     gazeTime=0
-    digSpot=spot
+    scoop.start(spot,active===outfits.digger ? 'digger' : active===outfits.stripes ? 'stripes' : 'mouse')
     gestures.dig()
   }
   const powder = new T.InstancedMesh(new T.SphereGeometry(1,8,5),new T.MeshStandardMaterial({color:0xfff9ed}),14)
@@ -173,6 +184,7 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
   function select(name:Explorer) {
     if (active===outfits[name] && active.model.parent===model) return
     model.remove(active.model)
+    contactEffects.reset()
     active=outfits[name]
     model.add(active.model)
     accents.visible=name!=='digger'
@@ -189,13 +201,21 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     patRings=0
   }
   function reset() {
+    contactEffects.reset()
     wet = wake = stride = step = snow = gazeTime = shake = floating = 0
+    water.reset()
     gestures.interrupt()
     swam=false
   }
   function lookAt(point:T.Vector3,name:Encounter['name'],variant:number) {
-    gestures.respond(name,variant)
-    const delta=Math.atan2(point.x,point.z)-yaw
+    gestures.respond(name,variant,Math.hypot(point.x,point.z)<.69)
+    const bearing=Math.atan2(point.x,point.z)
+    if (gestures.current==='brush' || gestures.current==='touch' || gestures.current==='nudge') {
+      target=bearing
+      gazeTime=0
+      return
+    }
+    const delta=bearing-yaw
     gaze=T.MathUtils.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-1,1)
     gazeTime=1.5
   }
@@ -205,14 +225,9 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     const cold=!here.depth && (Math.abs(normal.y)>.91 || here.elevation>.39)
     // Holding the stick against an animal is contact, not a new step away.
     const moving=!!distance || (!!move.lengthSq() && !gestures.answering)
-    if (gestures.current!=='dig' || moving || !following) digSpot=undefined
-    if (digSpot && gestures.age+dt>=.5) {
-      dirt.dig(digSpot,pose,target,time)
-      digSpot=undefined
-      onDig()
-    }
+    const digging=scoop.update(pose,target,gestures,dt,time,following,moving)
     gestures.update(dt,following,moving,cold,here.depth,region,wind,
-      ()=>oceanBearing(ground,pose,yaw))
+      ()=>oceanBearing(ground,pose,yaw),()=>moments.site(pose))
     gazeTime=following ? Math.max(0,gazeTime-dt) : 0
     const look=smoothstep(gazeTime,0,.45)*smoothstep(1.5-gazeTime,0,.15)
     if (move.lengthSq()) target = Math.atan2(move.x,-move.y)
@@ -223,22 +238,30 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     const y = earth.radius + here.elevation
     if (here.depth > .025) wet = 1
     else wet = Math.max(0,wet-distance)
-    marks.update(dt)
-    dirt.roll(pose,yaw,following && active===outfits.digger && !here.depth ? distance : 0,time)
+    marks.update(dt,!!distance || !following || reduced)
+    const mud=contactEffects.update(pose,yaw,distance,time,here,active===outfits.digger,reduced)
+    dirt.roll(pose,yaw,following && active===outfits.digger && !here.depth ? distance : 0,time,mud)
     dirt.update(time)
     wake -= dt
     const patAge=gestures.progress('pat'), pat=pulse(patAge)
-    if (here.depth > .025 && wake <= 0 && !pat && (distance || here.swim>.5)) {
+    if (!following) water.reset()
+    if (distance) wake=1.4
+    if (following && active!==outfits.digger && here.swim>.5 && wake <= 0 && !pat && !digging && !reduced) {
       marks.leave(pose,foot.set(0,y+.008,0),yaw,true,false)
-      wake = distance ? lerp(.33,.17,floating) : .8
+      wake = .8
     }
+    const swell=reduced ? 0 : here.swim*.019*swellAt(normal,time)
     ground.headlights.value.setScalar(0)
+    model.rotation.y=yaw
+    moments.update(pose,yaw,dt,following,'wheels' in active,reduced)
     if ('wheels' in active) {
-      model.position.y=y
-      model.rotation.y=yaw
-      active.drive(pose,yaw,distance,dt,time,reduced,here,gestures,gaze*look)
+      model.position.y=y+swell
+      active.drive(pose,model.rotation.y,distance,dt,time,reduced,here,gestures,gaze*look,digging)
+      moments.digger(active.boom,active.scoop,reduced)
+      if (digging) scoop.show(pose,digging,reduced,active.scoop)
       active.light(night)
-      const heading=yaw+active.model.rotation.y
+      const heading=model.rotation.y+active.model.rotation.y
+      if (following) water.update(pose,heading,distance,dt,time,reduced,here,night,0,active.wheels[1].hub.position)
       ground.headlights.value.set(Math.sin(heading),Math.cos(heading),night)
       return here
     }
@@ -282,6 +305,9 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     const mirrorSide=reduced ? waveSide : -waveSide
     const reply=pulse(gestures.progress('waveBack'))
     const point=pulse(gestures.progress('point'))
+    const brush=gestures.progress('brush'), touch=gestures.progress('touch')
+    const lean=pulse(brush || touch)
+    const sweep=reduced ? 0 : Math.sin(brush*Math.PI*5)
     const clapAge=gestures.progress('clap'), clap=pulse(clapAge)
     const together=reduced ? 1 : .5-.5*Math.cos(6*Math.PI*clapAge)
     const cheer=pulse(gestures.progress('cheer'))
@@ -304,15 +330,16 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     stride = damp(stride,distance ? 1 : 0,16,dt)
     const previous = step
     step += distance * 2 * Math.PI / .36
+    if (following) water.update(pose,yaw,distance,dt,time,reduced,here,night,step)
     const walk = stride*(1-floating)
     const bob = Math.sin(time*(striped ? 3.6 : 3))
     const bounce = Math.abs(Math.cos(step))*walk
     const wading = Math.min(.39,here.depth*.82)
-    model.position.y = y - lerp(wading,.47 - .025*bob,floating) +
+    model.position.y = y+swell - lerp(wading,.47 - (reduced ? 0 : .009*bob),floating) +
       (.125*hop+.035*reveal*amplitude+(reduced ? 0 : .085*cheer))*(1-.8*floating)
     const turnToFriend=waveSide*Math.acos(Math.cos(yaw))
     const peekTurn=turnToFriend*peek
-    model.rotation.y = yaw + waveSide*spin*2*Math.PI + peekTurn*(reduced ? .28 : .76)
+    model.rotation.y += waveSide*spin*2*Math.PI + peekTurn*(reduced ? .28 : .76)
       +turnToFriend*(.81*kiss+.73*admire)*(reduced ? .31 : 1)
     const glance=waveSide*Math.min(2.72,Math.acos(Math.cos(yaw)))
     const twist=wave*glance*(reduced ? .2 : .54) + peekTurn*.24
@@ -326,6 +353,8 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     head.rotation.y = lerp(lerp(idleLook,glance*.46,wave),.13*waveSide*reveal,peek)-amplitude*(.6*pat+.1*warm+.65*stretch)
     head.rotation.z = waveSide*(wave*.13-.19*reveal+.16*twirl)+amplitude*(.12*stretch-.13*warm)
     body.rotation.x+=.11*spray+.12*shield-.08*sit
+    body.rotation.x+=.68*lean
+    head.rotation.x-=.26*lean
     body.rotation.y+=.39*seaTurn+.28*shiver+.17*gaze*reply-.44*profile*pawSide*reach+
       .79*(1-profile)*windSide*(back ? 1 : -1)*shield
     body.rotation.z+=.23*rock+.13*shiver-.1*pawSide*reach*amplitude-.13*replySide*point
@@ -368,6 +397,7 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     for (const { side, arm, leg, ear } of limbs) {
       const swing = Math.sin(step)*side
       arm.rotation.x = swing*.51*walk + floating*(.55+.65*Math.sin(step+time*2)*side) - (side===1?adjust*2.3:0)
+      arm.rotation.y=0
       arm.rotation.z = side*(.45+.72*floating+.85*walk*balance+.15*dry)
       arm.scale.y=1+.37*hide
       if (striped) {
@@ -418,6 +448,11 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
       if (point && side===replySide) {
         arm.rotation.x=lerp(arm.rotation.x,-1.94,point)
         arm.rotation.z=lerp(arm.rotation.z,side*.83,point)
+      }
+      if (lean && (brush || side===nearSide)) {
+        arm.rotation.x=lerp(arm.rotation.x,-1.42-.18*side*sweep,lean)
+        arm.rotation.z=lerp(arm.rotation.z,side*.18+.38*sweep,lean)
+        arm.scale.y+=.23*lean
       }
       if (clap) {
         arm.rotation.x=lerp(arm.rotation.x,-1.63,clap)
@@ -480,11 +515,16 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
         .055*Math.max(0,side*rock)*(1-floating)
       leg.position.z = advance
       leg.rotation.x = floating*(1.05+.28*swing)+.17*stretch*amplitude+(side===waveSide ? .65 : -.2)*hop-fold
-      if (mode === 'walk' && !contact.depth && (contact.soft || wet) && Math.cos(previous)*side > 0 && Math.cos(step)*side <= 0) {
+      leg.rotation.z=0
+      if (mode === 'walk' && !contact.depth && (contact.soft || wet || mud) && Math.cos(previous)*side > 0 && Math.cos(step)*side <= 0) {
         foot.y += contact.elevation+.008
-        marks.leave(pose,foot,yaw,false,wet>0)
+        marks.leave(pose,foot,yaw,false,wet>0,false,mud)
       }
     }
+    if (digging) {
+      scoopPaws(digging,model,body,head,limbs,floating,reduced)
+      scoop.show(pose,digging,reduced,limbs[0].arm,limbs[1].arm)
+    } else moments.mouse(active,striped,reduced)
     if (mirror) {
       mirror.visible=admire>0
       if (mirror.visible) {
@@ -500,7 +540,7 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     return here
   }
   return Object.assign(animate,{
-    select,reset,lookAt,hit,hello,dig,gestures,sprayTarget,
+    select,reset,lookAt,hit,hello,dig,gestures,sprayTarget,contactEffects,digState:scoop.state,
     faceForward(){gestures.interrupt(); gazeTime=0; target=Math.PI},
     heading:()=>target,
     rotateView(angle:number) {

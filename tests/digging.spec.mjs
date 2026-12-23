@@ -1,0 +1,105 @@
+import { test, expect } from '@playwright/test'
+import { capture, finishOpening } from './capture.mjs'
+
+async function open(page,check) {
+  await page.setViewportSize({width:393,height:852})
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto(`/?check=${check}`)
+  await finishOpening(page)
+  const cdp=await page.context().newCDPSession(page)
+  const tick=ms=>page.clock.fastForward(ms)
+  const frame=()=>page.locator('canvas[data-frame]').evaluate(c=>JSON.parse(c.dataset.frame))
+  const down=(x,y)=>cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:0}]})
+  const up=()=>cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  async function select(name) {
+    await page.locator('#settings').tap()
+    await page.locator(`#mice [value=${name}]`).tap()
+    await page.locator('#settings').tap()
+    await tick(80)
+  }
+  return {tick,frame,down,up,select}
+}
+
+test('each explorer pours once while afloat without a step, a pit or travel on release',async ({page})=>{
+  const {tick,frame,down,up,select}=await open(page,'ocean')
+  const start=await frame()
+  for (const mouse of ['mouse','stripes','digger']) {
+    await select(mouse)
+    // After the two mice turn, the raised bucket covers the water on the right.
+    await down(mouse==='digger' ? 123 : 263,563)
+    await tick(649)
+    await expect(page.locator('#study-hold.digging')).toBeVisible()
+    expect((await frame()).dig).toBeNull()
+    await tick(25)
+    await tick(900)
+    expect(await frame()).toMatchObject({mouse,pose:start.pose,moving:false,
+      dig:{material:'water',touched:true,tipped:false,level:0}})
+    await tick(450)
+    expect((await frame()).dig).toMatchObject({tipped:true,heap:0})
+    await capture(page,`${mouse}-water`)
+    await tick(2350)
+    await up()
+    await tick(100)
+    expect(await frame()).toMatchObject({pose:start.pose,moving:false,dig:null})
+  }
+  await down(335,564)
+  await tick(1000)
+  await up()
+  await tick(100)
+  expect(await frame()).toMatchObject({pose:start.pose,moving:false,dig:null})
+  await page.touchscreen.tap(335,564)
+  await tick(100)
+  expect((await frame()).moving).toBe(true)
+})
+
+test('Digger leaves the same hollow reachable after each pour and still greets on tap',async ({page})=>{
+  const {tick,frame,down,up}=await open(page,'sahara')
+  const {pose}=await frame()
+  for (const level of [1,2,3,3]) {
+    await down(260,564)
+    await tick(400)
+    await expect(page.locator('#study-hold.digging')).toBeVisible()
+    await tick(280)
+    await up()
+    await tick(1350)
+    expect(await frame()).toMatchObject({pose,moving:false,dig:{material:'sand',level,tipped:true}})
+    await tick(650)
+    expect((await frame()).dig).toBeNull()
+    await capture(page,`digger-parked-${level}`)
+  }
+  await page.touchscreen.tap(250,518)
+  await tick(100)
+  expect(await frame()).toMatchObject({gesture:'scoop',moving:false,pose})
+})
+
+test('blur, switching during a dry approach and steering during a lift abandon the scoop',async ({page})=>{
+  const {tick,frame,down,up,select}=await open(page,'sahara')
+  await down(328,564)
+  await tick(400)
+  await page.evaluate(()=>window.dispatchEvent(new Event('blur')))
+  await tick(400)
+  await up()
+  await tick(100)
+  expect(await frame()).toMatchObject({moving:false,dig:null})
+  await down(328,564)
+  await tick(630)
+  await tick(50)
+  await up()
+  expect((await frame()).moving).toBe(true)
+  await select('stripes')
+  await tick(1600)
+  expect(await frame()).toMatchObject({moving:false,dig:null})
+  await down(258,564)
+  await tick(630)
+  await tick(50)
+  await up()
+  await tick(900)
+  expect((await frame()).dig).toMatchObject({material:'sand',touched:true,tipped:false,heap:0})
+  await page.keyboard.down('ArrowLeft')
+  await tick(80)
+  expect(await frame()).toMatchObject({moving:true,dig:null})
+  await page.keyboard.up('ArrowLeft')
+  await tick(1200)
+  expect(await frame()).toMatchObject({moving:false,dig:null})
+})

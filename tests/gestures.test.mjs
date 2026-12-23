@@ -1,10 +1,46 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Quaternion, Vector3 } from 'three'
+import { Group, Quaternion, Vector3 } from 'three'
 import { Gestures } from '../src/gestures.ts'
+import { digging } from '../src/digging.ts'
+import { frame, normal } from '../src/travel.ts'
 import { oceanBearing } from '../src/mouse.ts'
 import { encounters, homes } from '../src/world.ts'
 import { studyLabel } from '../src/facts.ts'
+
+test('only contact with a still-reachable patch can reveal a find, with no ordinary pit or sound',()=>{
+  for (const name of ['mouse','stripes','digger']) {
+    const world=new Group(), impacts=[],sounds=[]
+    const ground={sample:()=>({depth:0,elevation:.1,material:'sand'})}
+    const action=digging(world,ground,(...cue)=>sounds.push(cue),(spot,material)=>{
+      impacts.push([spot,material])
+      return true
+    })
+    const count=world.children.length
+    const gestures=new Gestures()
+    gestures.select(name)
+    const spot=normal(26,10), pose=frame(24,10,0)
+    function tick(dt,at=pose) {
+      action.update(at,Math.PI,gestures,dt,gestures.age+dt,true,false)
+      gestures.update(dt,true,false,false,0)
+    }
+    action.start(spot,name)
+    gestures.dig()
+    tick(.39)
+    tick(.02,frame(22,10,0))
+    assert.equal(gestures.current,undefined)
+    assert.equal(impacts.length,0)
+    action.start(spot,name)
+    gestures.dig()
+    tick(.39)
+    assert.equal(impacts.length,0)
+    tick(.02)
+    tick(1.4)
+    assert.deepEqual(impacts,[[spot,'sand']])
+    assert.deepEqual(sounds,[])
+    assert.equal(world.children.length,count)
+  }
+})
 
 test('every encounter and city home has a name, location and 20–30 word fact in both languages',()=>{
   const seen=new Set()
@@ -49,6 +85,60 @@ test('warming paws needs another warm spell, even after a stop or an interrupted
   gestures.update(7,true,true,false,0)
   pause()
   assert.equal(gestures.current,'warm')
+})
+
+test('snow play leaves room for the first warm-up and long-rest stretch, but never gives Digger mouse poses',()=>{
+  for (const explorer of ['mouse','stripes','digger']) {
+    const gestures=new Gestures()
+    gestures.select(explorer)
+    const seen=[]
+    for (let i=0;i<600;i++) {
+      gestures.update(.1,true,false,true,0,'antarctica',0,undefined,()=>'angel')
+      if (gestures.current && gestures.current!==seen.at(-1)) seen.push(gestures.current)
+    }
+    assert.deepEqual(seen,explorer==='digger' ? ['angel'] : ['warm','angel','stretch'])
+  }
+})
+
+test('shells are occasional, can be occupied, and yield to steering, encounters and greetings',()=>{
+  const gestures=new Gestures()
+  const stop=()=>gestures.update(3.3,true,false,false,0,'islands',0,()=>.5,()=>'shell')
+  stop()
+  assert.equal(gestures.current,'shell')
+  gestures.update(.1,true,true,false,0)
+  assert.equal(gestures.current,undefined)
+  stop()
+  assert.equal(gestures.current,'sit')
+  gestures.update(40,true,true,false,0)
+  stop()
+  assert.equal(gestures.current,'shell')
+  gestures.respond('santa',0)
+  assert.equal(gestures.current,'waveBack')
+  gestures.update(40,true,true,false,0)
+  stop()
+  assert.equal(gestures.current,'crab')
+  gestures.hello()
+  assert.equal(gestures.current,'hello')
+})
+
+test('leaf catches do not queue, enter Globe or water, displace blossoms or block a dig',()=>{
+  const gestures=new Gestures()
+  const stop=(dt,following=true,depth=0,region='other')=>
+    gestures.update(dt,following,false,false,depth,region,0,undefined,()=>'leaf')
+  stop(3.3,true,0,'japan')
+  assert.equal(gestures.current,'blossom')
+  gestures.select('digger')
+  stop(3.3,true,.1)
+  assert.equal(gestures.current,undefined)
+  stop(10,false)
+  stop(12)
+  assert.equal(gestures.current,undefined)
+  stop(3.3,false)
+  assert.equal(gestures.current,undefined)
+  stop(3.3)
+  assert.equal(gestures.current,'leaf')
+  gestures.dig()
+  assert.equal(gestures.current,'dig')
 })
 
 test('the water pat happens once while afloat and a greeting never stacks or locks movement',()=>{

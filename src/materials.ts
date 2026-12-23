@@ -1,3 +1,11 @@
+import type { Vector3 } from 'three'
+import { earth } from './world.ts'
+
+// Share the broad open-water light with the rig, not the terrain or camera.
+export function swellAt(n:Vector3,time:number) {
+  return Math.sin(earth.radius*(-1.7*n.x+2.4*n.y+1.9*n.z)+time*1.12)
+}
+
 export const materialShader = /* glsl */ `
   uniform sampler2D brushMap;
   uniform sampler2D tidePool;
@@ -37,8 +45,8 @@ export const materialShader = /* glsl */ `
     soil = mix(soil,vec3(.105,.14,.15)*stroke.r,sand);
     float drift = .73*stroke.r + .27*stroke.b;
     soil = mix(soil,vec3(.19,.15,.067)*min(0.,drift)+vec3(.063,.09,.14)*max(0.,drift),ice);
-    float bank = smoothstep(.012,.13,river)*(1.-stream);
-    vec3 ground = mix(col,col*vec3(.89,.75,.69)+vec3(.09,.04,.014),bank);
+    float bank = smoothstep(.004,.052,river)*(1.-stream)*(1.-ice)*smoothstep(.67,.75,coast);
+    vec3 ground = mix(col,vec3(.51,.325,.19)+.08*stroke.g,.82*bank);
     ground += (soil + bank*.12*stroke.b)*(1.-water);
 
     // Add finer, differently oriented marks only when a pixel resolves them.
@@ -80,12 +88,15 @@ export const materialShader = /* glsl */ `
       ground += (shells.rgb-ground*shells.a)*closeStrength*nearness*clear*(.54+.05*lap);
     }
     float shelf = smoothstep(.13,.31,coast)*(1.-.38*stream);
+    float roll = sin(dot(p,vec3(-1.7,2.4,1.9))+time*1.12);
+    ground += (1.-smoothstep(.035,.2,coast))*vec3(.025,.055,.051)*roll;
     float pool = (paint.a-.56)*(.15+.076*lap);
     vec2 sunUV = (cameraPosition-eye).xz + vec2(.74,.52);
     float sun = 1.-smoothstep(.03,1.33,dot(sunUV,sunUV));
     float ripple = sin(dot(p,vec3(17.,-13.,27.))+time*1.5+2.7*swell);
     float glint = sun*smoothstep(-.25,.99,ripple)*smoothstep(-.6,.92,lap)*smoothstep(.52,.9,paint.a);
-    ground += water*(1.-shore)*(vec3(.76,1.,.92)*(shelf*(pool+.136*stroke.b)+.09*pool)
+    float lace = smoothstep(.58,.99,abs(.56*ripple+.44*lap))*(1.-stream);
+    ground += water*(1.-shore)*(vec3(.76,1.,.92)*(shelf*(pool+.136*stroke.b+.096*lace)+.09*pool)
               + vec3(1.,.94,.73)*glint*.27);
     return mix(col,ground,reach);
   }

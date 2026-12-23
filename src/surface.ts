@@ -6,6 +6,7 @@ import { materialShader } from './materials.ts'
 
 const { radius } = earth
 const { smoothstep, clamp } = T.MathUtils
+export type DigMaterial = 'water' | 'soil' | 'sand' | 'snow' | 'gravel'
 
 export function terrain(bytes: Uint8ClampedArray, width: number, height: number) {
   function channel(u: number, v: number, offset: number) {
@@ -68,14 +69,25 @@ export function terrain(bytes: Uint8ClampedArray, width: number, height: number)
     const channelMask=a*groundCover[3*k]+b*groundCover[3*next]+c*groundCover[3*mid]
     const dry=a*groundCover[3*k+1]+b*groundCover[3*next+1]+c*groundCover[3*mid+1]
     const shore = Math.max(channel(u,v,0),dry)
-    const river = Math.max(smoothstep(channelMask,.24,.68),smoothstep(1-channel(u,v,3), .16, .44))
+    const bank=1-channel(u,v,3), biome=channel(u,v,2)
+    const river = Math.max(smoothstep(channelMask,.24,.68),smoothstep(bank, .16, .44))
     const depth = Math.max(.15 * river, 1 - shore * 2.55)
+    const muddy=!depth && shore>.72 && elevation<.36 && biome<.87 && Math.max(bank,channelMask*.5)>.012
+    // Midpoints of the fragment shader's painted ice, rock and beach blends.
+    const bare=a*groundCover[3*k+2]+b*groundCover[3*next+2]+c*groundCover[3*mid+2]
+    const material:DigMaterial = depth ? 'water'
+      : bare<.5 && (elevation>.4 || n.y>.945 || n.y<-.855 || biome>.915) ? 'snow'
+      : muddy ? 'soil'
+      : elevation>.27 && bare<.5 ? 'gravel'
+      : shore<.615 || biome>.43 ? 'sand' : 'soil'
     return {
-      elevation,
+      elevation, material,
       depth,
       river,
       swim: smoothstep(depth, .46, .76),
-      soft: shore < .72 || elevation > .37 || channel(u,v,2) > .46 || channel(u,v,3)<.985,
+      muddy,
+      beach: !depth && !muddy && shore<.76 && elevation<.2 && Math.abs(n.y)<.84,
+      soft: shore < .72 || elevation > .37 || biome > .46 || bank>.015,
     }
   }
   return { geometry, sample, columns, rows, positions }

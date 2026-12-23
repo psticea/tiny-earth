@@ -90,8 +90,16 @@ export const animals = [
   { id:'capybara', name:'capybara', lat:-16.7, lon:-56.63, rotation:135, approach:285, sideView:.65, distance:1.14, height:.44 },
 ] as const
 
-export type Encounter = typeof landmarks[number] | typeof animals[number]
-export const encounters = [...landmarks,...animals]
+export const hiddenDiscoveries = [
+  { name:'fossil', lat:46.1, lon:109.4, rotation:165, approach:195, sideView:.78, distance:.96,
+    clearance:.55, width:.32, rise:.32, depth:.32 },
+  { name:'oyster', lat:26.95, lon:51.05, rotation:-40, approach:34, sideView:.64, distance:1.08,
+    clearance:.51, width:.244, rise:.244, depth:.244 },
+] as const
+
+export type HiddenDiscovery = typeof hiddenDiscoveries[number]
+export type Encounter = typeof landmarks[number] | typeof animals[number] | HiddenDiscovery
+export const encounters = [...landmarks,...animals,...hiddenDiscoveries]
 export const encounterId = (site: Encounter) => 'id' in site ? site.id : site.name
 export type Tree = typeof newTrees[number]['family']
 export type Mouse = 'mouse' | 'stripes'
@@ -177,6 +185,7 @@ export const earth = {
     fern:'fern.glb', kiwi:'kiwi.glb',
     castillo:'castillo.glb', registan:'registan.glb', borobudur:'borobudur.glb', torres:'torres.glb',
     gastown:'gastown.glb', peles:'peles.glb', santa:'santa.glb', beaver:'beaver.glb',
+    fossil:'fossil.glb', oyster:'oyster.glb',
     muskox:'muskox.glb', camel:'camel.glb', giraffe:'giraffe.glb', otter:'otter.glb',
     puffin:'puffin.glb', orangutan:'orangutan.glb', capybara:'capybara.glb',
     djenne:'djenne.glb', monument:'monument.glb', angkor:'angkor.glb',

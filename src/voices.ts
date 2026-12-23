@@ -136,10 +136,44 @@ export function encounter({ note, air, bubbles }: Channel, name: string, variant
     for (let i = 0; i < count; i++) air(.08 + i*interval, hz, .078, .27, .06, hz*.36)
   }
   switch (name) {
-    case 'dig':
-      air(0,610,.062,.32,.048,185)
-      note(.03,184,.018,.14,'wood',.016,127)
-      air(.18,1250,.025,.21,.032,520)
+    case 'rustle':
+      air(0,1850,.037,.26,.035,760)
+      air(.12,1180,.028,.34,.06,2150)
+      break
+    case 'soil':
+      air(0,v ? 385 : 610,.062,.32,.048,185)
+      note(.03,v ? 132 : 184,.018,.14,'wood',.016,107)
+      air(.14,1250,.025,.21,.032,520)
+      break
+    case 'sand':
+      air(0,v ? 3450 : 1850,.036,v ? .52 : .28,.038,810)
+      air(.06,850,.029,.31,.042,1660)
+      break
+    case 'gravel':
+      for (let i=0;i<(v ? 6 : 3);i++) {
+        note(.053*i,480+135*Math.cos(i*3),.016,.085,'wood',.004,201)
+        air(.053*i,1700,.03,.11,.012,510)
+      }
+      break
+    case 'snow':
+      air(0,465,.069,.35,.065,175)
+      air(.063,v ? 1090 : 2490,.036,.29,.032,850,1.6)
+      break
+    case 'water':
+      air(0,v ? 1680 : 670,.05,v ? .52 : .32,.032,420)
+      bubbles(.03,v ? 4 : 2,.011)
+      break
+    case 'fossil':
+      air(0,1680+v*130,.042,.68,.063,420)
+      air(.16,3800,.025,.57,.12,1050)
+      air(.42,940,.026,.64,.12,270)
+      air(2.12,550,.021,.71,.22,1780)
+      break
+    case 'oyster':
+      bubbles(0,3+v,.016)
+      note(.36,scale[4+v],.022,1.22,'glass',.07)
+      note(.59,scale[7],.012,1.04,'glass',.08)
+      bubbles(1.32,2,.009)
       break
     case 'digger':
       if (v===0) {

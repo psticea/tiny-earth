@@ -75,18 +75,37 @@ export function jump(pose: Quaternion, destination: Vector3) {
   pose.premultiply(delta.setFromUnitVectors(from,to)).normalize()
 }
 
-// A short, dry, unobstructed approach puts the teeth at the near lip of the pit.
-export function digApproach(pose:Quaternion, spot:Vector3, sample:(n:Vector3)=>{depth:number}) {
+const roots=[...earth.woods.map(tree=>normal(tree.lat,tree.lon)),...earth.meadows.map(([lat,lon])=>normal(lat,lon))]
+export function clearDigSpot(point:Vector3,padding=0) {
+  const limit=Math.cos((.075+padding)/earth.radius)
+  return !obstacleAt(point,padding) && !roots.some(root=>root.dot(point)>limit)
+}
+
+// Water must already be in reach. A dry approach is a short straight line,
+// never a detour, even if the nearest navigable waypoint would be close.
+export function digApproach(pose:Quaternion, spot:Vector3, sample:(n:Vector3)=>{depth:number,elevation?:number},
+  explorer:Explorer='digger', contact=false) {
   const start=up.clone().applyQuaternion(pose)
   const distance=start.angleTo(spot)*earth.radius
-  if (distance<.34 || distance>1.35) return
+  const target=sample(spot), water=target.depth>0
+  const reach=(explorer==='digger' ? .49 : .42)+(water ? .06 : 0)
+  if (distance<.25 || distance>1.35 || !clearDigSpot(spot)) return
   const point=new Vector3()
-  const steps=Math.ceil(distance/.06)
+  const steps=Math.ceil(distance/.025)
   for (let i=0;i<=steps;i++) {
     point.lerpVectors(start,spot,i/steps).normalize()
-    if (sample(point).depth || obstacleAt(point)) return
+    // After a bump or Globe landing the explorer can already touch the rim.
+    // Allow reaching along or away from it, but never through the obstacle.
+    if ((!water && sample(point).depth) || (i>0 && obstacleAt(point))) return
   }
-  return point.lerpVectors(start,spot,Math.max(0,1-.49/distance)).normalize()
+  // On a ridge the surface arc alone can place the teeth half a unit above
+  // the target. Step closer on dry ground only; reject an inaccessible cliff.
+  for (let gap=distance;gap>=.25;gap=Math.min(reach,gap-.02)) {
+    const stop=gap===distance ? start : point.lerpVectors(start,spot,1-gap/distance).normalize()
+    const drop=(sample(stop).elevation ?? 0)-(target.elevation ?? 0)
+    if (drop<=(explorer==='digger' ? .27 : .16) && Math.hypot(gap,drop)<=reach+.006) return stop
+    if (water || contact) return
+  }
 }
 
 // Rotating the entire tangent frame parallel-transports the heading, even at a pole.
@@ -206,10 +225,14 @@ export class Journey {
     this.digTarget=undefined
     this.move.set(x,y).clampLength(0,1)
   }
+  cancelDig() {
+    if (this.digTarget) this.steer(0,0)
+  }
   walkTo(pose: Quaternion, destination: Vector3, digTarget?:Vector3) {
     this.move.set(0,0)
     this.digTarget=digTarget
-    this.path=route(pose,destination)
+    this.path=digTarget ? (from.copy(up).applyQuaternion(pose).distanceToSquared(destination)<1e-12 ? [] : [destination])
+      : route(pose,destination)
   }
   step(pose: Quaternion, dt: number, sample: (n:Vector3)=>{swim:number}, explorer:Explorer='mouse') {
     this.bump=undefined
@@ -232,7 +255,7 @@ export class Journey {
       total+=moved
       dt-=slice
       from.copy(up).applyQuaternion(pose)
-      this.checkContact(from)
+      if (!this.digTarget) this.checkContact(from)
       if (!target) continue
       const left=from.distanceTo(target)*earth.radius
       if (left<.005) this.path.pop()

@@ -93,6 +93,14 @@ export const facts = {
     en:['Santa’s cottage','Santa’s snowy home comes from stories. Near the North Pole, the ground beneath his cottage would be floating sea ice that moves with winds and currents.'],
     ro:['Căsuța lui Moș Crăciun','Căsuța Moșului e din povești. Lângă Polul Nord, sub ea ar fi un strat de gheață care plutește pe ocean, purtat de vânt și de curenți.'],
   },
+  fossil: {
+    en:['Dinosaur fossil','Look at the long back legs and tiny arms. Fossil bones like these tell us that some dinosaurs in the Gobi walked on two feet.'],
+    ro:['Fosilă de dinozaur','Privește picioarele lungi din spate și brațele scurte. Astfel de oase fosilizate ne arată că unii dinozauri din deșertul Gobi mergeau pe două picioare.'],
+  },
+  oyster: {
+    en:['Pearl oyster','An oyster can make a pearl by adding shiny layers, one at a time. For centuries, divers in Bahrain gathered oysters by hand to find pearls.'],
+    ro:['Scoică perlieră','O scoică formează o perlă adăugând strat după strat de sidef. Timp de secole, scufundătorii din Bahrain au cules scoici cu mâna, în căutarea perlelor.'],
+  },
   elephant: {
     en:['African elephant','An elephant’s trunk is its nose and upper lip joined together. To drink, it sucks water into its trunk, then squirts it into its mouth.'],
     ro:['Elefant african','Trompa elefantului este nasul lui unit cu buza de sus. Ca să bea, elefantul trage apă în trompă, apoi și-o toarnă în gură.'],
@@ -227,6 +235,8 @@ const locations: Record<ReturnType<typeof encounterId>,[en:string,ro:string]> = 
   gastown:['Vancouver, Canada','Vancouver, Canada'],
   peles:['Sinaia, Romania','Sinaia, România'],
   santa:['Arctic Ocean, near the North Pole','Oceanul Arctic, lângă Polul Nord'],
+  fossil:['Gobi Desert, Mongolia','Deșertul Gobi, Mongolia'],
+  oyster:['Persian Gulf, off Bahrain','Golful Persic, în largul Bahrainului'],
   elephant:['Tsavo, Kenya','Tsavo, Kenya'],
   'elephant-chobe':['Chobe, Botswana','Chobe, Botswana'],
   panda:['Sichuan, China','Sichuan, China'],

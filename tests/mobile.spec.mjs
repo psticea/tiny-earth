@@ -502,7 +502,8 @@ test('Digger digs once on held soil, leaves a fading pit and lights the path at 
     for(let j=y;j<y+h;j++) for(let i=x;i<x+w;i++) total+=image[(j*393+i)*3+channel]
     return total/(w*h)
   }
-  expect(mean(sand,274,548,32,32,1)-mean(dirt,274,548,32,32,1)).toBeGreaterThan(15)
+  // Sample the shaded center, clear of the bucket and the bright outer rim.
+  expect(mean(sand,270,554,16,16,1)-mean(dirt,270,554,16,16,1)).toBeGreaterThan(15)
   const toggle=id=>page.locator(`#${id}`).tap()
   await toggle('settings')
   await toggle('cycle')

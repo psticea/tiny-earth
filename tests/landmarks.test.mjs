@@ -1,19 +1,49 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Group, PerspectiveCamera, Matrix4 } from 'three'
+import { Group, PerspectiveCamera, Matrix4, Vector3 } from 'three'
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { discoveryReaction, santaReaction } from '../src/discoveries.ts'
+import { hiddenReaction, uncovered } from '../src/hidden.ts'
 import { heritageReaction } from '../src/heritage.ts'
 import { landmarkReaction } from '../src/landmarks.ts'
 import { placeReaction } from '../src/places.ts'
 import { populate } from '../src/props.ts'
-import { earth } from '../src/world.ts'
+import { earth, hiddenDiscoveries } from '../src/world.ts'
 
 async function load(name) {
   const bytes=await readFile(`public/${earth.assets[name]}`)
   return (await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')).scene
 }
+
+test('hidden discoveries open for Study without disturbing the clue, blend repeats and settle',async()=>{
+  for (const site of hiddenDiscoveries) {
+    const model=await load(site.name)
+    const react=hiddenReaction(site.name,model)
+    const fossil=site.name==='fossil'
+    const find=fossil ? 'Skeleton' : 'Pearl'
+    const pose=()=>fossil ? model.getObjectByName('Drift').scale.y : model.getObjectByName('Lid').rotation.x
+    const subject=model.getObjectByName(find)
+    const rest=pose()
+    assert.ok(uncovered(model,site.name).getObjectByName(find).visible)
+    assert.ok(!subject.visible)
+    const bone=model.getObjectByName('Skull')?.getWorldPosition(new Vector3())
+    for (const reduced of [false,true]) {
+      react(.37,.37,0,reduced,0,0)
+      const interrupted=pose()
+      assert.notEqual(interrupted,rest)
+      react(0,.37,1,reduced,0,0)
+      assert.equal(pose(),interrupted)
+      react(1,1.37,1,reduced,0,0)
+      assert.ok(subject.visible)
+      if (fossil) assert.deepEqual(model.getObjectByName('Skull').getWorldPosition(new Vector3()),bone)
+      else assert.ok(model.getObjectByName('Visitors').visible && pose()<-1)
+      react(3,3.37,1,reduced,0,0)
+      assert.equal(pose(),rest)
+      assert.ok(!subject.visible)
+    }
+  }
+})
 
 test('visitors and blooms return to rest after each landmark reaction, including reduced motion',async()=>{
   for(const [name,detail,variant] of [['djenne','Swallow2',1],['monument','Whirl',0],

@@ -6,7 +6,7 @@ import { onLanguageChange, t } from './language.ts'
 
 type State = {
   explorer: Explorer,
-  lat: number, lon: number, depth: number, elevation: number, soft: boolean,
+  lat: number, lon: number, depth: number, elevation: number, soft: boolean, muddy:boolean,
   river: number, swim: number, night: number, time: number, distance: number, wide: boolean
 }
 
@@ -38,12 +38,16 @@ function birds({ note }: Channel, region: Region) {
   if (Math.random() < .5) note(.71, hz*.91, .008, .24, 'flute', .053, hz*1.24, hz*1.31)
 }
 
-function step({ air, note, bubbles }: Channel, { depth, swim, soft, elevation, lat, lon, explorer }: State, left:boolean, crunch: () => void) {
+function step({ air, note, bubbles }: Channel, { depth, swim, soft, muddy, elevation, lat, lon, explorer }: State, left:boolean, crunch: () => void) {
   const pitch = .88 + Math.random()*.24
   const level = (left ? .81 : .72) + Math.random()*.15
   if (depth > .025) {
     air(0, (860-350*swim)*pitch, .031*level, .16+.1*swim, .022+.036*swim, 220+120*swim)
     if (Math.random() < .14) bubbles(.07, 1, .004)
+  } else if (muddy) {
+    air(0,365*pitch,.072*level,.16,.017,125)
+    air(.046,460*pitch,.04*level,.126,.019,1080,1.9)
+    bubbles(.03,2,.006*level)
   } else if (explorer==='digger') {
     air(0,410*pitch,.046*level,.33,.06,160)
     note(0,175*pitch,.012*level,.13,'wood',.015,125)
@@ -89,7 +93,7 @@ function scene(context: AudioContext) {
   const feet = [channel(background), channel(background), channel(background)]
   const cues = [channel(master,true), channel(master,true)]
   // The rig plants a foot a quarter of the way into each .36-unit gait cycle.
-  let cue = 0, heel = 0, stride = .5
+  let cue = 0, heel = 0, stride = .5, muddy=false
   let nextMix = 0, nextSong = 10 + Math.random()*7, nextBird = 1.4 + Math.random()*2
   let region: Region | undefined, inWoods = false, wide = false
 
@@ -132,8 +136,10 @@ function scene(context: AudioContext) {
     if (wide) return
     // Sound one full paddle cycle, not every paw. Leave air between strokes.
     stride += state.distance/(state.depth>.025 ? .36+.3*state.swim : state.explorer==='digger' ? .34 : .18)
-    if (stride >= 1) {
-      stride %= 1
+    const squish=state.muddy && !muddy && state.distance>0
+    muddy=state.muddy
+    if (stride >= 1 || squish) {
+      stride = squish ? 0 : stride%1
       const foot = feet[heel++ % feet.length]
       foot.begin()
       step(foot, state, heel%2===1, fields.crunch)

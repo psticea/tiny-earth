@@ -135,6 +135,11 @@ for (let j = 0; j < height; j++) {
       biome += (44-vegetation*18-biome)*clamp((lat-50)/7)
     }
     if (lat>33) tint(43,104,6,15,184 + dry*9)
+    // Keep the sand around the Gobi fossil distinct from the surrounding gravel.
+    if (lat>39 && lat<53 && lon>99 && lon<120) {
+      const d=((lat-46.1)/5.5)**2+((lon-109.4)/8.2)**2
+      biome+=(128+dry*8-biome)*clamp((1.26-d)*2.5)
+    }
     if (lat<-10) {
       tint(-24,132,10,15,151 + dry*13)
       tint(-23,-70,6,2.2,180 + dry*10)

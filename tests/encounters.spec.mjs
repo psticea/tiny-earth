@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test'
-import { encounterId, encounters } from '../src/world.ts'
+import { encounterId, encounters, landmarks } from '../src/world.ts'
 import { placeAt } from '../src/geography.ts'
 import { readFile } from 'node:fs/promises'
 import { Quaternion, Vector3 } from 'three'
@@ -10,7 +10,7 @@ test.use({viewport:{width:390,height:844}})
 
 // Cover each rig family, both surfaces and the three mouse replies on routine runs.
 const representative=new Set([
-  'tower','wall','niagara','bridge','peles','santa','colosseum',
+  'tower','wall','niagara','bridge','peles','santa','colosseum','fossil','oyster',
   'elephant','penguin','dolphin','whale','kiwi','llama','lemur','camel','muskox','giraffe','otter',
 ])
 
@@ -248,6 +248,54 @@ test('steering into a bison starts one reaction and holding contact lets it fini
   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
 })
 
+test('after Digger nudges the oyster the exposed pearl is clear to tap again',async ({page})=>{
+  await page.setViewportSize({width:393,height:852})
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=oyster')
+  await finishOpening(page)
+  const frame=()=>page.locator('canvas[data-frame]').evaluate(c=>JSON.parse(c.dataset.frame))
+  const oyster=async()=>(await frame()).targets.find(t=>t.name==='oyster')
+  await expect.poll(oyster).toBeDefined()
+  const stick=await page.locator('.stick.left').boundingBox()
+  const cdp=await page.context().newCDPSession(page)
+  const x=stick.x+stick.width/2, y=stick.y+stick.height/2
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:0}]})
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+32,y:y-50,id:0}]})
+  for (let i=0;i<5;i++) await page.clock.fastForward(200)
+  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]})
+  await page.clock.fastForward(530)
+  const pearl=await oyster()
+  expect(pearl).toMatchObject({active:true,variant:0})
+  await capture(page,'oyster-contact')
+  await page.touchscreen.tap(pearl.x,pearl.y+6)
+  await page.clock.fastForward(100)
+  expect(await oyster()).toMatchObject({active:true,variant:1})
+})
+
+test('a hold on bare Gobi sand uses the first scoop for one reveal, not a second action',async ({page})=>{
+  await page.clock.install({time:new Date('2026-01-01T00:00:00Z')})
+  await page.clock.pauseAt(new Date('2026-01-01T00:00:01Z'))
+  await page.goto('/?check=fossil')
+  await finishOpening(page)
+  const frame=()=>page.locator('canvas[data-frame]').evaluate(c=>JSON.parse(c.dataset.frame))
+  const fossil=async()=>(await frame()).targets.find(t=>t.name==='fossil')
+  // Bare sand between the dune and the explorer at Normal zoom.
+  await page.mouse.move(307,548)
+  await page.mouse.down()
+  await page.clock.fastForward(630)
+  expect((await fossil()).variant).toBe(-1)
+  await page.clock.fastForward(400)
+  await page.clock.fastForward(680)
+  expect(await fossil()).toMatchObject({active:true,variant:0})
+  await page.clock.fastForward(2900)
+  await page.mouse.up()
+  await page.clock.fastForward(120)
+  expect(await fossil()).toMatchObject({active:false,variant:0})
+  expect((await frame()).moving).toBe(false)
+  await expect(page.locator('#study')).toBeHidden()
+})
+
 for (const site of encounters) {
   const name = encounterId(site)
   const tag=!representative.has(name) ? ['@extended'] : name==='santa'||name==='elephant' ? ['@smoke'] : []
@@ -271,7 +319,7 @@ for (const site of encounters) {
     },{timeout:20000}).toBe(encounters.length)
     const landing=JSON.parse(await canvas.getAttribute('data-frame'))
     const country={kiwi:'New Zealand',colosseum:'Italy',gastown:'Canada',peles:'Romania',beaver:'Canada',santa:'Arctic Ocean',
-      muskox:'Russia',camel:'Mongolia',giraffe:'South Africa',otter:'Pacific Ocean'}[name]
+      muskox:'Russia',camel:'Mongolia',fossil:'Mongolia',giraffe:'South Africa',otter:'Pacific Ocean'}[name]
     if (country) {
       const places=JSON.parse(await readFile('public/places.json','utf8'))
       const p=new Vector3(0,1,0).applyQuaternion(new Quaternion().fromArray(landing.pose))
@@ -299,7 +347,8 @@ for (const site of encounters) {
     const active = async () => (await targets()).filter(site=>site.active).map(site=>site.name)
     const gesture = async () => JSON.parse(await canvas.getAttribute('data-frame')).gesture
     expect(await active()).toEqual([name])
-    if ('clearance' in site) expect(await gesture()).toBe(name==='santa' ? 'waveBack' : 'point')
+    const landmark=landmarks.includes(site)
+    if (landmark) expect(await gesture()).toBe(name==='santa' ? 'waveBack' : 'point')
     await capture(page,name)
     if (site.name==='dolphin') {
       await page.clock.fastForward(690)
@@ -313,7 +362,7 @@ for (const site of encounters) {
     expect((await targets()).find(t=>t.name===name).variant).toBe(1)
     if (site.name==='penguin') expect(await gesture()).toBe('waddle')
     if (site.name==='elephant') expect(await gesture()).toBe('shake')
-    if ('clearance' in site) expect(await gesture()).toBe('clap')
+    if (landmark) expect(await gesture()).toBe('clap')
     if (['tower','santa','peles','penguin','elephant','muskox','camel','giraffe','otter'].includes(name)) {
       await page.clock.fastForward(780)
       await capture(page,'second')
@@ -321,7 +370,7 @@ for (const site of encounters) {
     await tap()
     await page.clock.fastForward(720)
     expect((await targets()).find(t=>t.name===name).variant).toBe(2)
-    if ('clearance' in site) expect(await gesture()).toBe('cheer')
+    if (landmark) expect(await gesture()).toBe('cheer')
     expect(await active()).toEqual([name])
     await capture(page,'variation')
     if (name==='tower') {

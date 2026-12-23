@@ -1,13 +1,15 @@
-import { Vector2 } from 'three'
+import { Vector2, type Vector3 } from 'three'
 import type { studyBook } from './study-book.ts'
 import type { Journey } from './travel.ts'
 import type { Encounter, StudySubject } from './world.ts'
+import type { TreeTarget } from './trees.ts'
 
-type Target = Encounter | 'mouse'
+type Target = Encounter | TreeTarget | 'mouse'
 type Actions = {
   mode: () => 'overview' | 'follow' | 'transition'
   toggle: () => void
-  hit: (x:number,y:number) => {tap?:Target,study?:StudySubject,dig?:()=>void}
+  hit: (x:number,y:number) => {tap?:Target,study?:StudySubject,bare?:Vector3,dig?:()=>void}
+  cancelDig: () => void
   explore: (site:Target) => void
   book: ReturnType<typeof studyBook>
   inspect: (site:StudySubject) => void
@@ -47,24 +49,27 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
     hold=undefined
     ring.hidden=true
   }
-  function startHold(site:StudySubject | undefined) {
+  function startHold({study:site,bare,dig}:ReturnType<Actions['hit']>) {
     const {x,y}=anchor
     ring.classList.toggle('digging',!site)
     ring.style.left=`${Math.max(28,Math.min(canvas.clientWidth-28,x))}px`
     ring.style.top=`${y<90 ? y+62 : y-62}px`
-    ring.hidden=false
+    ring.hidden=!site && !dig
     hold=window.setTimeout(()=>{
-      cancelHold()
+      // Even if the target moved away, release must not set a destination.
+      clearGesture()
       if (actions.mode()!=='follow') return
       const hit=actions.hit(x,y)
-      if (hit.study!==site || (!site && (hit.tap || !hit.dig || journey.moving))) return
-      // Consume the pointer: releasing a hold must not also tap.
-      clearGesture()
+      if (hit.study!==site) return
       if (site) actions.inspect(site)
-      else hit.dig?.()
+      else if (dig && bare && hit.bare && hit.bare.distanceTo(bare)<.003 && !hit.tap && !journey.moving) hit.dig?.()
     },site ? 2000 : 650)
   }
-  document.addEventListener('pointerdown',cancelHold,true)
+  document.addEventListener('pointerdown',event=>{
+    if (hold===undefined) return
+    if (event.target===canvas || event.target===book.button) cancelHold()
+    else clearGesture()
+  },true)
   canvas.addEventListener('contextmenu',event=>{
     if (hold!==undefined || event.button===0) event.preventDefault()
   })
@@ -77,6 +82,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   }
   function stop() {
     clearGesture()
+    actions.cancelDig()
     keys.clear()
     if (activeStick) {
       activeStick.classList.remove('engaged')
@@ -88,7 +94,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
   const horizontal = () => Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'))
   const vertical = () => Number(keys.has('ArrowUp'))-Number(keys.has('ArrowDown'))
   function keyboard(e: KeyboardEvent) {
-    if (e.type==='keydown') cancelHold()
+    if (e.type==='keydown' && hold!==undefined) clearGesture()
     if (e.type==='keydown' && (e.altKey || e.ctrlKey || e.metaKey)) return
     if (e.code==='Space') {
       if (e.type!=='keydown' || e.target instanceof HTMLButtonElement || actions.mode()!=='follow') return
@@ -102,6 +108,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       if (!keys.delete(e.key)) return
     } else {
       if (e.repeat || actions.mode()==='transition' || gesture==='stick') return
+      actions.cancelDig()
       // Steering returns keyboard control to the scene after a Globe or Settings click.
       if (e.target instanceof HTMLButtonElement && e.target.closest('main > button')) e.target.blur()
       keys.add(e.key)
@@ -185,6 +192,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
       subject=undefined
       if (target===button) gesture='button'
       else if (target.classList.contains('stick')) {
+        actions.cancelDig()
         keys.clear()
         activeStick=target
         activeStick.classList.add('engaged')
@@ -202,7 +210,7 @@ export function controls(canvas: HTMLCanvasElement, button: HTMLButtonElement, j
         const hit=actions.hit(anchor.x,anchor.y)
         picked=hit.tap
         subject=hit.study
-        if (!keys.size && (hit.study || (!picked && !journey.moving && hit.dig))) startHold(hit.study)
+        if (!keys.size && (hit.study || (!picked && !journey.moving && hit.bare))) startHold(hit)
       }
     })
     target.addEventListener('pointermove',update)

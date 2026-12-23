@@ -1,5 +1,6 @@
 import * as T from 'three'
 import { studyLabel } from './facts.ts'
+import { uncovered } from './hidden.ts'
 import { wheelZoomFactor } from './input.ts'
 import { language, t } from './language.ts'
 import type { StudySubject } from './world.ts'
@@ -7,6 +8,7 @@ import type { StudySubject } from './world.ts'
 // Copy the pose, not the geometry. Leave world tilt, terrain shadows and
 // transient particles behind, and never reparent an animated game object.
 function specimen(model:T.Group,site:StudySubject,stone:T.Material) {
+  if (site.name==='fossil' || site.name==='oyster') model=uncovered(model,site.name)
   const subject=new T.Group()
   model.updateWorldMatrix(true,true)
   const local=model.matrixWorld.clone().invert()
@@ -14,7 +16,7 @@ function specimen(model:T.Group,site:StudySubject,stone:T.Material) {
     if (!(part instanceof T.Mesh) || part instanceof T.InstancedMesh || !part.geometry.attributes.color) return
     const copy=part.clone(false)
     // Landmarks usually hide their lower surfaces inside the terrain.
-    if ('width' in site) copy.material=stone
+    if ('width' in site && site.name!=='oyster') copy.material=stone
     copy.matrixAutoUpdate=false
     copy.matrix.multiplyMatrices(local,part.matrixWorld)
     subject.add(copy)
@@ -178,8 +180,8 @@ export function studyView(onPause:(paused:boolean)=>void) {
     pivot.add(item.subject)
     radius=item.radius
     camera.zoom=1
-    yaw=site.name==='orangutan' ? .22 : 'height' in site ? .91 : -.32
-    tilt='height' in site ? .16 : .3
+    yaw=site.name==='fossil' ? -.08 : site.name==='orangutan' ? .22 : 'height' in site ? .91 : -.32
+    tilt=site.name==='fossil' ? .75 : 'height' in site ? .16 : .3
     dialog.showModal()
     onPause(true)
     fit()
