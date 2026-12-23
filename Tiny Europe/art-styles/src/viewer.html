@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+Thesis: Hold the islands still and change what they are made of.
+World: A marine field kit, with ink-blue controls, a vermilion sail and four material swatches.
+Story: Find a bay, turn the relief, compare it in another medium.
+First viewport: Real islands fill the space between a slim location strip and the four choices.
+Form: One matched model, as briefed. No gallery wall or introductory screen.
+-->
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>Kefalonia &amp; Ithaca · Tiny Europe</title>
+  <link rel="icon" href="data:,">
+  <style>
+    * { box-sizing: border-box }
+    :root { --ink: #102f46; --paper: #fffdf5; --muted: #456075; --red: #c13f28 }
+    body { margin: 0; color: var(--ink); background: var(--paper); font: 16px/1.45 "Segoe UI", system-ui, sans-serif; display: grid; grid-template-rows: auto 1fr auto; height: 100vh; height: 100dvh; overflow: hidden }
+    button { cursor: pointer; border: 0; background: transparent; color: inherit; font: inherit; font-weight: 650; min-width: 44px; min-height: 44px; padding: 0 12px; border-radius: 8px; touch-action: manipulation }
+    button:hover { background: #e6eee9 }
+    button:active { transform: translateY(1px) }
+    button:focus-visible, a:focus-visible, canvas:focus-visible { outline: 3px solid #ec602b; outline-offset: -3px }
+    button:disabled { opacity: .48; cursor: default }
+    svg { display: block; flex: none }
+    header, .tools, .notes, .identity { display: flex; align-items: center }
+    header { justify-content: space-between; padding: max(10px,env(safe-area-inset-top)) 3vw 10px; gap: 6px }
+    .identity { gap: 14px }
+    .place { font-size: 14px; color: var(--muted) }
+    h1,h2 { font: bold clamp(21px,2vw,30px)/1.15 Georgia,serif; letter-spacing: -.025em; margin: 0 }
+    .notes { gap: 7px; font-size: 15px }
+    main { position: relative; min-height: 0; background: #196f92; isolation: isolate; overflow: hidden }
+    canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab }
+    canvas:active { cursor: grabbing }
+    .tools { position: absolute; bottom: 18px; right: 3vw; background: var(--paper); border-radius: 10px; box-shadow: 0 3px 8px #0003 }
+    .tools button { font-size: 23px; padding: 0; line-height: 1 }
+    #reset { font-size: 14px; padding: 0 13px; border-right: 1px solid #ccd6d6; border-radius: 9px 0 0 9px }
+    #north { position: absolute; left: 3vw; top: 15px; width: 46px; height: 46px; background: var(--paper); padding: 0; border-radius: 50%; box-shadow: 0 3px 8px #0003 }
+    #north:hover { background: #e6eee9 }
+    .hint { color: white; background: #092e49d9; font-size: 14px; padding: 6px 12px; border-radius: 6px; position: absolute; left: 3vw; bottom: 18px; pointer-events: none }
+    footer { padding: 12px 3vw max(12px,env(safe-area-inset-bottom)) }
+    nav { display: grid; grid-template-columns: repeat(4,1fr); max-width: 970px; gap: 6px; margin: auto }
+    nav button { display: flex; justify-content: center; align-items: center; gap: 11px; padding: 8px 4px; font-size: clamp(14px,1.45vw,18px) }
+    nav button[aria-pressed="true"] { background: var(--ink); color: white }
+    nav svg { width: 52px; height: 42px }
+    #caption { text-align: center; color: var(--muted); font-size: 15px; margin: 8px auto 0; text-wrap: balance }
+    dialog { background: var(--paper); border: 0; border-radius: 16px; color: var(--ink); width: min(93vw,560px); max-height: 88dvh; padding: 25px }
+    dialog::backdrop { background: #08243fb8 }
+    dialog button { float: right; font-size: 24px; margin: -8px -8px 0 0 }
+    dt { font-weight: bold; margin-top: 12px }
+    dd { margin: 0 }
+    .credit { font-size: 13px; color: var(--muted) }
+    a { color: #0c597a }
+    #error { max-width: 36ch; color: white; font-size: 18px; margin: 10vh auto; padding: 12px }
+    #error a { color: white }
+    @media (max-width:740px) {
+      .identity { gap: 7px }
+      .identity svg { width: 32px }
+      .notes { padding: 0 6px }
+      .notes span { display: none }
+      .place { font-size: 13px }
+      .hint { font-size: 12px; max-width: 135px; text-wrap: balance; padding: 5px 8px }
+      footer { padding: 9px 6px max(10px,env(safe-area-inset-bottom)) }
+      nav { gap: 2px }
+      nav button { flex-direction: column; font-size: clamp(12px,3.3vw,15px); gap: 3px; padding: 8px 0; line-height: 1.2; text-wrap: balance }
+      nav svg { width: 44px; height: 36px }
+      #caption { min-height: 2.9em; font-size: 14px; max-width: 38ch; padding: 0 4px }
+    }
+    @media (max-height:520px) and (orientation:landscape) {
+      body { grid-template-rows: auto 1fr; grid-template-columns: 1fr 126px }
+      header { grid-column: 1/-1; padding-block: 2px }
+      .identity { gap: 10px }
+      .identity div { display: flex; gap: 10px; align-items: baseline }
+      h1 { font-size: 20px }
+      .identity svg { width: 32px; height: 36px }
+      footer { padding: 4px; overflow-y: auto }
+      nav { grid-template-columns: 1fr; gap: 3px }
+      nav button { flex-direction: row; text-align: left; justify-content: start; padding: 4px; gap: 5px; font-size: 13px; line-height: 1.25 }
+      nav svg { width: 34px }
+      #caption,.hint { display: none }
+      .tools { flex-direction: column-reverse; right: 8px; bottom: 8px }
+      #reset { padding: 0 4px; border: 0; font-size: 12px }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="identity">
+      <svg width="44" height="44" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 30h38l-9 8H14zM24 2v25H6z" fill="#c13f28"/><path d="M27 11l13 16H27zM2 40q5 4 10 1t10 0t10 0t12 0v3q-6 3-12 0-5-3-10 0t-10 0-10 0z" fill="#126986"/></svg>
+      <div><h1>Kefalonia &amp; Ithaca</h1><div class="place">Tiny Europe · Ionian Sea, Greece</div></div>
+    </div>
+    <button class="notes" aria-label="Art notes and sources" aria-haspopup="dialog">
+      <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M10 11h2v6m-2 0h5M12 7v2"/></svg>
+      <span>Art notes</span>
+    </button>
+  </header>
+  <main>
+    <canvas tabindex="0" aria-label="3D islands. Drag or use arrow keys to turn, pinch or use plus and minus to zoom. Press Home to reset."></canvas>
+    <button id="north" aria-label="Return to north-up" title="North up">
+      <svg viewBox="0 0 46 46" aria-hidden="true"><path d="M23 14L16 37 23 32 30 37Z" fill="#c13f28"/><path d="M23 14V32L30 37Z" fill="#8e352d"/><path d="M20 12V6L26 12V6" fill="none" stroke="#102f46" stroke-width="1.8"/></svg>
+    </button>
+    <div class="hint">Drag to turn · Pinch or scroll to zoom</div>
+    <div class="tools">
+      <button id="reset">Reset</button>
+      <button id="out" aria-label="Zoom out">−</button>
+      <button id="in" aria-label="Zoom in">+</button>
+    </div>
+    <p id="error" role="alert" hidden></p>
+  </main>
+  <footer>
+    <nav aria-label="Art style">
+      <button aria-pressed="true" aria-keyshortcuts="1">
+        <svg viewBox="0 0 56 44" aria-hidden="true"><path d="M2 9L19 4 37 9 54 4V35L37 40 19 35 2 40Z" fill="#fee4aa" stroke="#bd915a"/><path d="M3 27Q20 21 29 29T53 26V34L37 39 19 34 3 39Z" fill="#3597aa"/><path d="M7 25L17 13 22 19 26 16 35 28M17 13L20 23M12 19L16 23M26 16L29 23" fill="#e5ac55" stroke="#5b4936" stroke-width="1.5"/><circle cx="42" cy="16" r="5" fill="#da5339"/></svg>
+        Voyage Atlas
+      </button>
+      <button aria-pressed="false" aria-keyshortcuts="2">
+        <svg viewBox="0 0 56 44" aria-hidden="true"><path d="M2 30L30 17 54 27V33L26 43 2 35Z" fill="#178bcc"/><path d="M2 29L30 17 54 27 26 38Z" fill="#65dce0"/><path d="M6 24L30 13 50 22V27L26 36 6 29Z" fill="#489d61"/><path d="M6 24L30 13 50 22 26 32Z" fill="#a9d957"/><path d="M12 17L30 9 45 16V21L26 29 12 22Z" fill="#ec9653"/><path d="M12 17L30 9 45 16 26 24Z" fill="#ffcf62"/><path d="M19 12L30 4 39 11 27 18Z" fill="#ee6e51"/></svg>
+        Paper Tide
+      </button>
+      <button aria-pressed="false" aria-keyshortcuts="3">
+        <svg viewBox="0 0 56 44" aria-hidden="true"><ellipse cx="28" cy="33" rx="25" ry="9" fill="#139eb7"/><path d="M5 31C1 22 15 23 19 12S38 0 40 16 55 20 51 31Q32 43 5 31" fill="#a9d65b"/><path d="M13 23C21 13 18 4 30 4S39 20 44 22Q31 32 13 23" fill="#efb261"/><ellipse cx="28" cy="10" rx="7" ry="5" fill="#fff1cb"/><ellipse cx="13" cy="26" rx="6" ry="9" fill="#178362"/><ellipse cx="21" cy="29" rx="5" ry="7" fill="#39a567"/></svg>
+        Sunlit Clay
+      </button>
+      <button aria-pressed="false" aria-keyshortcuts="4">
+        <svg viewBox="0 0 56 44" aria-hidden="true"><path d="M3 25L26 15 53 25V34L26 43 3 34Z" fill="#b06937"/><path d="M3 25L26 15 53 25 26 35Z" fill="#ffce78"/><path d="M10 24L24 5 37 24 23 30Z" fill="#df9951"/><path d="M24 5L37 24 23 30Z" fill="#96604a"/><path d="M16 16L24 5 32 17 24 14 21 18Z" fill="#ffefbc"/><path d="M29 24L39 9 48 24 38 29Z" fill="#278265"/><path d="M39 9L48 24 38 29Z" fill="#13514a"/><path d="M7 31L24 38M32 37L50 31" stroke="#ffd494" stroke-width="1.5"/></svg>
+        Carved Isles
+      </button>
+    </nav>
+    <p id="caption" aria-live="polite"></p>
+  </footer>
+  <dialog aria-labelledby="notes-title">
+    <form method="dialog"><button aria-label="Close">×</button></form>
+    <h2 id="notes-title">One coast, four materials</h2>
+    <p>At reset, Ithaca is the slender island to the northeast. Find the tall ridge of Mount Aenos in southern Kefalonia. Zoom in, then switch styles to compare the same slope.</p>
+    <dl>
+      <dt>Voyage Atlas</dt><dd>Golden slopes and cool shadows show the ridges. Four tiny houses stand for the town of Argostoli.</dd>
+      <dt>Paper Tide</dt><dd>Count the steps up a mountain. The bands make gentle slopes look steeper.</dd>
+      <dt>Sunlit Clay</dt><dd>Rounded groves stand out at a glance. Soft edges mute the rugged rock.</dd>
+      <dt>Carved Isles</dt><dd>Cut planes show which way a slope faces. Small gullies can disappear.</dd>
+    </dl>
+    <p>The islands share a 200 m grid. Heights are exaggerated, shores simplified and tiny islets omitted. Coastal colors show distance, not depth. The oversized boat and tree symbols are illustrative, not precise locations or species records.</p>
+    <p class="credit">Adapted from <a href="https://doi.org/10.5281/zenodo.7254221">Zanaga et al., WorldCover v200</a> (<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>). © ESA WorldCover project 2021 / Contains modified Copernicus Sentinel data (2021) processed by ESA WorldCover consortium.</p>
+    <p class="credit"><a href="https://github.com/tilezen/joerd/blob/master/docs/attribution.md">Mapzen terrain</a>: Europe terrain data produced using Copernicus data and information funded by the European Union – EU-DEM layers. SRTM and GMTED2010 courtesy of the U.S. Geological Survey. ETOPO1: NOAA.</p>
+  </dialog>
+  <!-- bundle -->
+</body>
+</html>
