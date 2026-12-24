@@ -3,11 +3,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { unzlibSync } from 'fflate'
 import { Journey, digApproach, frame, jump, normal } from './travel.ts'
 import { earth, encounterId, encounters, homes, landmarks, type Encounter, type ModelName } from './world.ts'
-import { controls } from './input.ts'
+import { controls, type Target } from './input.ts'
 import { surface } from './surface.ts'
 import { rig } from './mouse.ts'
 import { populate } from './props.ts'
-import type { TreeTarget } from './trees.ts'
 import { sound } from './sound.ts'
 import { regionAt } from './regions.ts'
 import { settings, zooms } from './settings.ts'
@@ -322,8 +321,12 @@ async function startGame() {
     book.reveal(fossil)
     return true
   }
-  function explore(site: Encounter | TreeTarget | 'mouse',digging=false) {
+  function explore(site:Target,digging=false) {
     if (!digging) cancelDig()
+    if (site==='gear') {
+      animate.gestures.useGear()
+      return
+    }
     if (site==='mouse') {
       const greeting=animate.hello()
       if (greeting!==undefined) {
@@ -359,7 +362,10 @@ async function startGame() {
     mode: () => host.inert || study.active ? 'transition' : canMove() ? 'follow' : wide && zoom===1 ? 'overview' : 'transition',
     toggle, rotate, select:choose, explore, recenter, book, cancelDig,
     hit:(x,y)=>{
-      if (playerHit(x,y)) return {tap:'mouse'}
+      if (playerHit(x,y)) {
+        const gear=!journey.moving && !ground.sample(position).depth && animate.gearHit(camera,canvas,x,y)
+        return {tap:gear ? 'gear' : 'mouse'}
+      }
       const hit=props.hit(camera,canvas,x,y,!journey.moving)
       if (hit.tap || hit.study || !hit.bare) return hit
       const spot=world.worldToLocal(hit.bare).normalize()

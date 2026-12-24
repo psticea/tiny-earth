@@ -137,6 +137,7 @@ function mirror(body) {
 
 function satchel(body) {
   const bag=joint(body,'Pack',0,.283,-.124)
+  const straps=joint(body,'Straps')
   function pouch(y,z,w,h,d,light,dark) {
     const rows=Array.from({length:17},(_,i)=>PI*(i/16-.5))
     sewn(bag,rows,40,(v,a)=>[w*soft(sin(a)*cos(v),.31),y+h*soft(sin(v),.31),z+d*soft(cos(a)*cos(v),.34)],
@@ -154,8 +155,8 @@ function satchel(body) {
   for(const s of sides) {
     const strap=[[s*.102,.226,-.135],[s*.123,.248,-.075],[s*.122,.312,.042],
       [s*.105,.396,.054],[s*.089,.424,-.001],[s*.091,.418,-.097],[s*.092,.39,-.141]]
-    cord(body,'#975122',.0115,strap,24)
-    cord(body,'#eda746',.0065,strap.map(([x,y,z])=>[x+s*.006,y+.003,z+.006]),24)
+    cord(straps,'#975122',.0115,strap,24)
+    cord(straps,'#eda746',.0065,strap.map(([x,y,z])=>[x+s*.006,y+.003,z+.006]),24)
     cord(bag,mustard,.009,[[s*.071,.142,-.047],[s*.071,.087,-.073],[s*.071,.012,-.075],[s*.071,-.036,-.053]],12)
     oval(bag,'#985b28',s*.071,.011,-.078,.016,.019,.006)
     oval(bag,'#ffcd74',s*.071,.012,-.084,.01,.01,.004,8)

@@ -4,7 +4,7 @@ import type { Journey } from './travel.ts'
 import type { Encounter, StudySubject } from './world.ts'
 import type { TreeTarget } from './trees.ts'
 
-type Target = Encounter | TreeTarget | 'mouse'
+export type Target = Encounter | TreeTarget | 'mouse' | 'gear'
 type Actions = {
   mode: () => 'overview' | 'follow' | 'transition'
   toggle: () => void

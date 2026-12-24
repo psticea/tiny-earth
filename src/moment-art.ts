@@ -89,93 +89,91 @@ export function momentProps(model:T.Group) {
   return {prop,visitor,shellMap,leafMap}
 }
 
-function impression(digger:boolean) {
-  return painting(256,c=>{
-    c.translate(128,128)
-    c.scale(1.93,1.93)
-    c.translate(0,24)
-    const shape=new Path2D()
-    for (const side of [-1,1]) {
-      const wing=new Path2D(digger
-        ? 'M3 -27 Q3 -50 12 -53 Q28 -58 30 -46 Q47 -50 45 -33 Q60 -30 52 -16 Q61 -1 43 2 Q29 4 24 -11 Q20 -21 3 -27Z'
-        : 'M10 -36 L28 -58 Q41 -62 47 -40 Q52 -18 38 -8 Q31 -5 10 -27Z')
-      shape.addPath(wing,new DOMMatrix().scale(side,1))
-    }
-    if (!digger) {
-      shape.addPath(new Path2D('M-14 -5 Q-24 -43 0 -48 Q24 -43 14 -5 L29 17 Q22 33 0 32 Q-22 33 -29 17Z'))
-      for (const [x,y,r] of [[0,-51,17],[-13,-64,9],[13,-64,9]]) {
-        shape.moveTo(x+r,y)
-        shape.arc(x,y,r,0,2*Math.PI)
-      }
-    }
-    c.filter='blur(1px)'
-    c.lineWidth=6
-    c.strokeStyle='#fffef6'
-    c.stroke(shape)
-    c.lineWidth=2
-    c.strokeStyle='#8cabc1'
-    c.stroke(shape)
-    c.fillStyle='#c7deed'
-    c.fill(shape)
-    c.clip(shape)
-    c.translate(0,4)
-    c.lineWidth=6
-    c.strokeStyle='#97b6d0'
-    c.stroke(shape)
-    c.lineWidth=1.6
-    c.strokeStyle='#ebf9ff'
-    for (const side of [-1,1]) {
-      c.save()
-      c.scale(side,1)
-      for (const r of [27,34,41]) {
-        c.beginPath()
-        c.arc(digger ? 0 : 6,digger ? -1 : -37,digger ? r+7 : r,-1.15,digger ? -.19 : .53)
-        c.stroke()
-      }
-      c.restore()
-    }
-  })
-}
-
-// Drape a single impression on the terrain at contact, never on the moving rig.
+// Keep a shallow relief in the frame of the snowfield, not the explorer.
+// Later passes can compress an earlier lip, but never fill a track back in.
 export function snowPrint(world:T.Group,ground:Pick<Surface,'sample'>) {
-  const mesh=new T.Mesh(new T.PlaneGeometry(1,1,24,24),new T.MeshBasicMaterial({
-    map:impression(false),transparent:true,depthWrite:false,vertexColors:true,
-  }))
-  const angel=mesh.material.map, wings=impression(true)
-  const {position,uv}=mesh.geometry.attributes
-  const color=new T.BufferAttribute(new Float32Array(position.count*4).fill(1),4)
-  mesh.geometry.setAttribute('color',color)
+  const n=88, step=.015, half=n*step/2, back=half+.2
+  const geometry=new T.PlaneGeometry(1,1,n,n)
+  const mesh=new T.Mesh(geometry,new T.MeshStandardMaterial({transparent:true,depthWrite:false,vertexColors:true}))
+  const {position}=geometry.attributes
+  const color=new T.BufferAttribute(new Float32Array(position.count*4),4)
+  geometry.setAttribute('color',color)
+  const floor=new Float32Array(position.count), grain=new Float32Array(position.count)
+  const cut=new Float32Array(position.count), lip=new Float32Array(position.count)
+  mesh.receiveShadow=true
   mesh.visible=false
   mesh.raycast=()=>{}
   world.add(mesh)
-  let age=Infinity, stamping=false
+  const spray=new T.InstancedMesh(new T.SphereGeometry(1,6,4),new T.MeshStandardMaterial({color:0xfffdf5}),24)
+  spray.frustumCulled=spray.visible=false
+  spray.raycast=()=>{}
+  mesh.add(spray)
+  const dot=new T.Matrix4()
+  let age=Infinity, changed=false
   const point=new T.Vector3()
-  return (pose:T.Quaternion,p:number,digger:boolean,dt:number,following:boolean,reduced:boolean)=>{
-    if (!following) age=Infinity
-    if (!p) stamping=false
-    if (!stamping && p>.22 && p<.8) {
-      stamping=true
-      age=0
-      mesh.material.map=digger ? wings : angel
-      for (let i=0;i<position.count;i++) {
-        point.set((uv.getX(i)-.5)*1.33,earth.radius,(.5-uv.getY(i))*1.33-.24).normalize().applyQuaternion(pose)
-        point.multiplyScalar(earth.radius+ground.sample(point).elevation+.008)
-        position.setXYZ(i,point.x,point.y,point.z)
-      }
-      position.needsUpdate=true
-      mesh.geometry.computeBoundingSphere()
-    } else age+=dt
-    // Digger sweeps left, then right. Only reveal snow the blade has crossed.
-    if (stamping && (p<.71 || age===0)) {
-      for (let i=0;i<position.count;i++) {
-        const x=uv.getX(i)-.5
-        const crossed=(x<0 ? .22 : .51)+Math.abs(x)*.32
-        color.setW(i,digger && !reduced ? smoothstep(p,crossed,crossed+.043) : 1)
-      }
-      color.needsUpdate=true
+  function start(pose:T.Quaternion,yaw:number) {
+    mesh.quaternion.copy(pose)
+    mesh.rotateY(yaw)
+    cut.fill(0)
+    lip.fill(0)
+    for (let i=0;i<position.count;i++) {
+      const x=i%(n+1)*step-half,z=Math.floor(i/(n+1))*step-back
+      point.set(x,earth.radius,z).normalize().applyQuaternion(mesh.quaternion)
+      const radius=earth.radius+ground.sample(point).elevation
+      floor[i]=Math.sqrt(radius*radius-x*x-z*z)+.005
+      grain[i]=Math.sin(x*65+z*32)*Math.cos(z*74-x*21)
+      position.setXYZ(i,x,floor[i],z)
     }
-    mesh.visible=age<10
-    if (mesh.visible) mesh.material.opacity=.87*smoothstep(age,0,.66)*(1-smoothstep(age,4,10))
+    geometry.computeBoundingSphere()
+    changed=true
   }
+  function press(x:number,z:number,r:number,weight:number,mound=false) {
+    const cx=(x+half)/step, cz=(z+back)/step, span=(r+.045)/step
+    for (let row=Math.max(0,Math.ceil(cz-span));row<=Math.min(n,cz+span);row++) {
+      for (let col=Math.max(0,Math.ceil(cx-span));col<=Math.min(n,cx+span);col++) {
+        const i=row*(n+1)+col
+        const d=Math.sqrt((row-cz)**2+(col-cx)**2)*step+.006*grain[i]
+        const depth=weight*(1-smoothstep(d,r*.42,r+.012))
+        const ridge=mound ? depth*3 : weight*(1-smoothstep(Math.abs(d-r-.01),0,.035))
+        if (ridge>lip[i]+.001) {lip[i]=ridge; changed=true}
+        if (!mound && depth>cut[i]+.001) {cut[i]=depth; changed=true}
+      }
+    }
+  }
+  function powder(x:number,z:number,phase:number,side:number) {
+    const i=Math.round((z+back)/step)*(n+1)+Math.round((x+half)/step)
+    for (let j=0;j<6 && spray.count<24;j++) {
+      const t=(phase+.37*j)%1, r=(.006+.004*Math.sin(j*7))*(1-t*t)
+      const dx=side*(.035+t*.105)+.022*Math.cos(j*4)
+      const dz=.054*Math.sin(j*9+t)
+      dot.makeScale(r,r*.8,r).setPosition(x+dx,floor[i]+.32*t*(1-t),z+dz)
+      spray.setMatrixAt(spray.count++,dot)
+    }
+  }
+  function update(dt:number,following:boolean) {
+    spray.visible=false
+    spray.count=0
+    age=following ? age+dt : Infinity
+    mesh.visible=age<10
+    if (mesh.visible) mesh.material.opacity=1-smoothstep(age,4,10)
+  }
+  function finish() {
+    if (spray.count) spray.visible=spray.instanceMatrix.needsUpdate=true
+    if (!changed) return
+    changed=false
+    age=0
+    mesh.visible=true
+    mesh.material.opacity=1
+    for (let i=0;i<position.count;i++) {
+      const depth=cut[i], rim=lip[i]*(1-smoothstep(depth,0,.36))
+      const rise=.021*rim*(1+.32*grain[i])
+      position.setY(i,floor[i]+rise+.009*(1-depth))
+      const shade=1+.045*grain[i]
+      color.setXYZW(i,(.86-.51*depth)*shade,(.9-.39*depth)*shade,(.97-.29*depth)*shade,
+        Math.min(.87,.76*depth+.88*rim))
+    }
+    position.needsUpdate=color.needsUpdate=true
+    geometry.computeVertexNormals()
+  }
+  return {start,press,powder,update,finish}
 }

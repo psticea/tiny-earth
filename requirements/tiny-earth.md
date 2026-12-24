@@ -66,6 +66,9 @@ Give each encounter a unique, stable ID. Use latitude and longitude for placemen
 - Leave fading footprints in mud as well as sand and snow. Flowers bend as she brushes past, then spring back. She stretches out her arms for balance on steep ground and gives herself a quick shake after climbing out of a swim.
 - When idle, she occasionally looks around, adjusts a backpack strap or pauses to admire a nearby sight. When an animal responds, she glances toward it. Move her eyes, head and ears, not the camera or the player's chosen heading.
 - **Three greetings each:** Bow looks over her shoulder and waves, plays peekaboo, then does a happy twirl. Stripes is affectionate and curious: she blows a little heart kiss, checks her whiskers in a little gold hand mirror and banks from side to side like an airplane. She sometimes cups a paw to listen instead of adjusting her strap. They share responses to the world. Keep separate greeting cycles and cancel a departing mouse's pose when switching. Make each readable from behind and gentle in water and with reduced motion.
+- **Tap the gear:** In Explore, tap the visible pink bedroll or green satchel while stopped on dry ground. Give each a forgiving phone target without taking over the head or feet. A tap elsewhere on the mouse still greets. Gear play never advances the greeting cycle, adds a control or opens Learning. Never start it on a swipe, pinch, hidden pack, moving mouse or in water. Steering interrupts immediately; restore the gear on interruption, switching or leaving Explore.
+- **Bow's picnic blanket:** She unrolls her quilt with a flick, sits and leans back on her paws to enjoy the view. A corner curls over her toes. She pats it flat, it curls up again, and she rolls it back up.
+- **Stripes' magnifying glass:** She rummages in her satchel, studies a little leaf, pebble or shell through a magnifier, then turns to the player. One eye looks enormous through the glass. She blinks and puts it away. Keep this distinct from her mirror greeting.
 - **A long pause:** After about 15–20 seconds standing still on dry land, she stretches up onto her toes, lets out a tiny yawn and settles back down. At most once per uninterrupted rest. She never falls asleep or asks for attention.
 - **Cold paws:** On her first quiet pause in snow or on polar ice, she cups her paws and warms them with a little puff of breath. Her ears relax as she finishes. Do not repeat until she has spent time somewhere warmer. Cold is never a problem the player has to solve.
 - **Playing in the water:** After a few quiet seconds floating in deep water, she pats the surface with one paw and watches two small ripples spread from it. Do this once per rest, distinct from her regular wake.
@@ -107,9 +110,11 @@ Keep woodland passable. In Explore, react at the point of contact and in the dir
 
 | A quiet stop | Bow and Stripes | Digger |
 | --- | --- | --- |
-| Deep snow | Lie back, sweep paws and feet and leave a snow angel. | Sweep the scoop to leave a pair of little wings in the snow. |
+| Deep snow | Set the gear beside her, sit, rock back onto her shoulders and sweep paws and heels. Bow makes two eager sweeps; Stripes takes her time and finishes with a foot wiggle. Sit up, admire the print, brush snow from the ears and put the gear back on. | Scrape two curved wing tracks with the bucket, pushing a little mound to the end of each. |
 | Sandy beach | Lift an empty shell to an ear, listen and put it back. | Lift the shell toward the cab, tilt it and set it down. |
 | Autumn woodland | Catch a falling leaf and let it go. | A leaf settles on the scoop and slips off. |
+
+Snow compresses only where the body, paws, heels or scoop have touched. Build up shallow, uneven ridges, a dusting of powder and a soft crunch with the motion, not a stamped outline. Interrupting a sweep leaves only the partial print. Keep the marks fitted to the ground until they fade.
 
 Occasionally a hermit crab peeks from an occupied shell instead of the explorer lifting it. Give both mice the full range, varying their poses and timing. Keep these moments rare, local and out of Globe. No precision tap, extra icon or interruption to travel. Never stack them with another pose or discovery. Give steering and deliberate actions immediate priority. Let any marks fade.
 

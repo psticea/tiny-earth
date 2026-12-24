@@ -167,6 +167,7 @@ function headband(head) {
 
 function bedroll(body) {
   const pack = joint(body,'Pack',0,.294,-.168)
+  const straps = joint(body,'Straps')
   const quilt=(x,a)=>Math.abs(sin(PI*x/.098+3*a)*sin(PI*x/.098-3*a))
   const rows=Array.from({length:49},(_,i)=>(i-24)*.196/24)
   function roll(x,a) {
@@ -198,10 +199,10 @@ function bedroll(body) {
     cord(pack,gold,.009,belt,48)
     const strap = [[s*.115,.364,-.134],[s*.091,.374,-.056],[s*.082,.377,.016],
       [s*.09,.343,.05],[s*.102,.284,.043],[s*.111,.244,-.051],[s*.115,.238,-.125]]
-    cord(body,gold,.012,strap,22)
+    cord(straps,gold,.012,strap,22)
     for (const edge of [-1,1]) {
       cord(pack,'#f3bb63',.0025,belt.map(([x,y,z])=>[x+.007*edge,y,z]),48)
-      cord(body,'#f4b958',.0027,strap.map(([x,y,z])=>[x+.008*edge,y,z]),22)
+      cord(straps,'#f4b958',.0027,strap.map(([x,y,z])=>[x+.008*edge,y,z]),22)
     }
   }
 }

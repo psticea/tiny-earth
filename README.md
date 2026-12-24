@@ -66,14 +66,20 @@ her own next greeting, even when you switch. If you
 pause she may warm her paws in the cold, stretch after a long rest, or pat
 the surface of the ocean to make little ripples.
 
+While stopped on dry ground, tap Bow's pink bedroll to unfold a picnic
+blanket, or Stripes' green satchel to see what she finds with her magnifying
+glass. Tap elsewhere on the mouse for a greeting. Start steering to move on.
+
 Watch her wave back at Santa, imitate a penguin's waddle or shake off an
 elephant's spray. Pause in a European meadow or beneath the cherry trees in
 Japan and something might land on her paw. In blowing desert sand she shields
 her eyes. By a quiet shore she may sit and look out to sea. Stop for about
 three seconds to see a local gesture. You can move again at any time.
-Stop in deep snow, on a sandy beach or among autumn leaves for a quieter
-surprise. Watch what each explorer does with a shell, and what happens
+Stop in deep snow and watch the mice sweep out snow angels or Digger
+scrape two wings with the scoop. Move halfway through to leave a partial
+print. On a sandy beach, watch what each explorer does with a shell, and what happens
 when a hermit crab is already inside.
+In autumn woods, look for a falling leaf.
 
 **Take a closer look:** In Explore, tap the little book that appears when
 you approach or tap an animal, landmark, hidden discovery or city home. It stays available

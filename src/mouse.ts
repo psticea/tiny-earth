@@ -12,6 +12,8 @@ import { swellAt } from './materials.ts'
 import { groundContact, pawPrint } from './ground-contact.ts'
 import { digging, scoopPaws, type DigImpact, type DigSound } from './digging.ts'
 import { landscapeGestures } from './landscape-gestures.ts'
+import { picnicBlanket } from './blanket.ts'
+import { magnifyingGlass } from './magnifier.ts'
 
 const { lerp, damp, smoothstep } = T.MathUtils
 const up = new T.Vector3(0,1,0)
@@ -109,7 +111,7 @@ function bind(model:T.Group,name:Mouse) {
   const tail=Array.from({length:6},(_,i)=>joint(`Tail${i}`))
   const pack=joint('Pack')
   return {
-    model,limbs,tail,body:joint('Body'),head:joint('Head'),pack,packY:pack.position.y,tailBase:joint('Tail'),
+    model,limbs,tail,body:joint('Body'),head:joint('Head'),pack,packY:pack.position.y,straps:joint('Straps'),tailBase:joint('Tail'),
     knot:name==='mouse' ? joint('Knot') : undefined,
     mirror:name==='stripes' ? joint('Mirror') : undefined,
   }
@@ -132,9 +134,11 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
   const scoop=digging(world,ground,onDig,onDigImpact)
   const foot = new T.Vector3(), normal = new T.Vector3()
   let yaw = Math.PI, target = yaw, step = 0, wake = 0, wet = 0, stride = 0, floating = 0
-  let snow=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
+  let snow=0, brushed=0, gaze=0, gazeTime=0, shake=0, swam=false, balance=0
   const gestures=new Gestures()
-  const moments=landscapeGestures(model,world,ground,gestures)
+  const moments=landscapeGestures(model,world,ground,gestures,onDig)
+  const picnic=picnicBlanket(model,ground)
+  const magnify=magnifyingGlass(model,ground)
   const mist=breath()
   const yawn=new T.Mesh(new T.SphereGeometry(1,10,6),new T.MeshStandardMaterial({color:0x783c38}))
   yawn.position.set(0,.018,.217)
@@ -142,6 +146,25 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
   yawn.visible=false
   let waveSide=1, patRings=0
   const tapPoint=new T.Vector3()
+  const ray=new T.Raycaster(), pointer=new T.Vector2()
+  function gearHit(camera:T.Camera,canvas:HTMLCanvasElement,x:number,y:number) {
+    if ('wheels' in active || !active.pack.visible) return false
+    const {pack,model}=active
+    const rect=canvas.getBoundingClientRect()
+    pointer.set(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height)
+    // A projected pack can be hidden behind the mouse when she faces us.
+    function frontPart() {
+      ray.setFromCamera(pointer,camera)
+      return ray.intersectObject(model).find(({object})=>object.visible && object.parent?.visible)?.object.parent
+    }
+    const part=frontPart()
+    if (part===pack) return true
+    if (part && part!==active.body) return false
+    tapPoint.set(0,active===outfits.stripes ? .035 : 0,0).applyMatrix4(pack.matrixWorld).project(camera)
+    if (Math.hypot((tapPoint.x-pointer.x)*rect.width/2,(tapPoint.y-pointer.y)*rect.height/2)>22) return false
+    pointer.set(tapPoint.x,tapPoint.y)
+    return frontPart()===pack
+  }
   function hit(camera:T.Camera,canvas:HTMLCanvasElement,x:number,y:number) {
     const rect=canvas.getBoundingClientRect()
     function near(joint:T.Object3D, lift:number, radius:number, xOffset=0, zOffset=0) {
@@ -183,6 +206,8 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
   powder.raycast=()=>{}
   function select(name:Explorer) {
     if (active===outfits[name] && active.model.parent===model) return
+    moments.restore()
+    brushed=0
     model.remove(active.model)
     contactEffects.reset()
     active=outfits[name]
@@ -201,8 +226,9 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     patRings=0
   }
   function reset() {
+    moments.restore()
     contactEffects.reset()
-    wet = wake = stride = step = snow = gazeTime = shake = floating = 0
+    wet = wake = stride = step = snow = brushed = gazeTime = shake = floating = 0
     water.reset()
     gestures.interrupt()
     swam=false
@@ -228,6 +254,10 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     const digging=scoop.update(pose,target,gestures,dt,time,following,moving)
     gestures.update(dt,following,moving,cold,here.depth,region,wind,
       ()=>oceanBearing(ground,pose,yaw),()=>moments.site(pose))
+    const blanket=gestures.progress('blanket'), magnifier=gestures.progress('magnifier')
+    // Restore the previous outfit before posing a new action or explorer.
+    if (!blanket) picnic(outfits.mouse,pose,0,reduced)
+    if (!magnifier) magnify(outfits.stripes,pose,0,reduced)
     gazeTime=following ? Math.max(0,gazeTime-dt) : 0
     const look=smoothstep(gazeTime,0,.45)*smoothstep(1.5-gazeTime,0,.15)
     if (move.lengthSq()) target = Math.atan2(move.x,-move.y)
@@ -268,19 +298,6 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
     const {body,head,pack,knot,tail,tailBase,limbs,mirror}=active
     const striped=active===outfits.stripes
     snow=damp(snow,cold?1:0,cold?.46:1.1,dt)
-    powder.visible=snow>.04
-    powder.count=powder.visible ? powder.instanceMatrix.count : 0
-    if (powder.visible) {
-      for (let i=0;i<powder.count;i++) {
-        const r=snow*(.012+.005*Math.sin(i*3))
-        const a=i*2.4
-        flake.makeScale(r*1.6,r*.8,r)
-        if (i<8) flake.setPosition(.068*Math.sin(a),.664+.012*Math.cos(a),.05*Math.cos(a))
-        else flake.setPosition(.088*Math.sin(a),active.packY+(striped ? .15 : .094),pack.position.z+.023*Math.cos(a))
-        powder.setMatrixAt(i,flake)
-      }
-      powder.instanceMatrix.needsUpdate=true
-    }
     if (here.swim>.65) swam=true
     if (swam && here.depth<.015) {swam=false; shake=.68}
     shake=Math.max(0,shake-dt)
@@ -535,12 +552,30 @@ export function rig(model:T.Group, explorers:Record<Explorer,T.Group>, world:T.G
         mirror.scale.setScalar(admire)
       }
     }
+    if (blanket) picnic(outfits.mouse,pose,blanket,reduced)
+    if (magnifier) magnify(outfits.stripes,pose,magnifier,reduced)
+    powder.visible=snow>.04
+    powder.count=powder.visible ? (pack.visible && !blanket ? powder.instanceMatrix.count : 8) : 0
+    if (powder.visible) {
+      head.updateMatrix()
+      pack.updateMatrix()
+      brushed=Math.max(brushed-dt*.32,smoothstep(gestures.progress('angel'),.818,.864))
+      for (let i=0;i<powder.count;i++) {
+        const r=snow*(.012+.005*Math.sin(i*3))*(i<8 ? 1-brushed : 1)
+        const a=i*2.4
+        flake.makeScale(r*1.6,r*.8,r)
+        if (i<8) flake.setPosition(.068*Math.sin(a),.219+.012*Math.cos(a),.05*Math.cos(a)).premultiply(head.matrix)
+        else flake.setPosition(.088*Math.sin(a),striped ? .15 : .094,.023*Math.cos(a)).premultiply(pack.matrix)
+        powder.setMatrixAt(i,flake)
+      }
+      powder.instanceMatrix.needsUpdate=true
+    }
     kissHeart(head,kissAge,-waveSide,reduced)
     cue(limbs[pawSide===1 ? 1 : 0].arm,blossom,butterfly,-nearSide,reduced)
     return here
   }
   return Object.assign(animate,{
-    select,reset,lookAt,hit,hello,dig,gestures,sprayTarget,contactEffects,digState:scoop.state,
+    select,reset,lookAt,hit,gearHit,hello,dig,gestures,sprayTarget,contactEffects,digState:scoop.state,
     faceForward(){gestures.interrupt(); gazeTime=0; target=Math.PI},
     heading:()=>target,
     rotateView(angle:number) {

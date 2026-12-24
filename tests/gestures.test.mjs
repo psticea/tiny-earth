@@ -1,11 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { Group, Quaternion, Vector3 } from 'three'
+import { readFile } from 'node:fs/promises'
+import { Box3, Group, Quaternion, Vector3 } from 'three'
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { Gestures } from '../src/gestures.ts'
 import { digging } from '../src/digging.ts'
 import { frame, normal } from '../src/travel.ts'
 import { oceanBearing } from '../src/mouse.ts'
-import { encounters, homes } from '../src/world.ts'
+import { earth, encounters, homes } from '../src/world.ts'
+import { snowPlay } from '../src/snow-play.ts'
 import { studyLabel } from '../src/facts.ts'
 
 test('only contact with a still-reachable patch can reveal a find, with no ordinary pit or sound',()=>{
@@ -100,6 +103,94 @@ test('snow play leaves room for the first warm-up and long-rest stretch, but nev
   }
 })
 
+async function snowScene(name) {
+  const bytes=await readFile(`public/${name}.glb`)
+  const {scene}=await new GLTFLoader().parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'')
+  const world=new Group(), model=new Group(), sounds=[]
+  model.position.y=earth.radius
+  model.add(scene)
+  const play=snowPlay(model,world,{sample:()=>({elevation:0})},material=>sounds.push(material))
+  const tick=(p,reduced=false)=>play.update(new Quaternion(),.016,true,p,Math.PI,name==='digger',reduced)
+  const mesh=world.children[0]
+  const joint=id=>scene.getObjectByName(id)
+  const coverage=()=>mesh.geometry.attributes.color.array.filter((value,i)=>i%4===3 && value>.15).length
+  return {model,play,tick,mesh,coverage,joint,sounds}
+}
+
+test('a snow angel grows from contact, with grounded gear and a frozen partial print on steering',async()=>{
+  for (const name of ['mouse','stripes']) {
+    const {play,tick,mesh,coverage,joint,sounds}=await snowScene(name)
+    const pack=joint('Pack'), straps=joint('Straps'), home=pack.position.clone(), rotation=pack.quaternion.clone()
+    const limbs=[-1,1].map(side=>({side,arm:joint(`Arm${side}`),leg:joint(`Leg${side}`),ear:joint(`Ear${side}`)}))
+    const body=joint('Body'), head=joint('Head'), tailBase=joint('Tail')
+    function pose(p) {
+      tick(p)
+      body.rotation.set(0,0,0)
+      for (const {arm,leg} of limbs) {
+        arm.scale.y=1
+        leg.position.y=.257
+        leg.rotation.set(0,0,0)
+      }
+      play.mouse({body,head,tailBase,pack,straps,limbs},name==='stripes',false)
+    }
+    pose(.21)
+    assert.equal(mesh.visible,false)
+    assert.equal(straps.visible,false)
+    const beside=pack.getWorldPosition(new Vector3())
+    assert.ok(Math.abs(new Box3().setFromObject(pack,true).min.y-earth.radius)<.03)
+    pose(.291)
+    const shoulders=coverage()
+    assert.ok(shoulders>0)
+    pose(.36)
+    assert.ok(beside.distanceTo(pack.getWorldPosition(new Vector3()))<1e-6)
+    assert.deepEqual(sounds,['snow'])
+    const partial=coverage()
+    assert.ok(partial>shoulders)
+    const cut=mesh.geometry.attributes.position.array.slice()
+    tick(0)
+    assert.deepEqual(pack.position,home)
+    assert.ok(pack.quaternion.angleTo(rotation)<1e-6 && straps.visible)
+    assert.deepEqual(mesh.geometry.attributes.position.array,cut)
+    let open=false, sweeps=0
+    const wiggle=[]
+    for (let i=30;i<=68;i++) {
+      pose(i/100)
+      const {arm,leg}=limbs[1]
+      if (!open && arm.rotation.z>2) {sweeps++; open=true}
+      if (arm.rotation.z<1) open=false
+      if (i>=62 && i<=66) wiggle.push(leg.rotation.x)
+    }
+    assert.equal(sweeps,name==='mouse' ? 2 : 1)
+    assert.equal(Math.max(...wiggle)-Math.min(...wiggle)>.08,name==='stripes')
+    assert.ok(coverage()>partial)
+    tick(0)
+    assert.ok(straps.visible && pack.position.equals(home))
+  }
+})
+
+test('Digger lifts between tracks and never carves the other side after an interruption',async()=>{
+  const {model,play,tick,mesh,coverage,joint}=await snowScene('digger')
+  model.children[0].scale.setScalar(earth.diggerHeight)
+  function scrape(p,reduced=false) {
+    tick(p,reduced)
+    play.digger(joint('Boom'),joint('Scoop'),reduced)
+  }
+  scrape(.33)
+  const partial=coverage()
+  tick(0)
+  assert.ok(partial>0 && coverage()===partial)
+  scrape(.455)
+  const first=coverage()
+  assert.ok(first>partial)
+  scrape(.53)
+  assert.equal(coverage(),first)
+  scrape(.83)
+  assert.ok(coverage()>first*1.8)
+  tick(0)
+  scrape(.32,true)
+  assert.equal(mesh.children[0].visible,false)
+})
+
 test('shells are occasional, can be occupied, and yield to steering, encounters and greetings',()=>{
   const gestures=new Gestures()
   const stop=()=>gestures.update(3.3,true,false,false,0,'islands',0,()=>.5,()=>'shell')
@@ -155,6 +246,30 @@ test('the water pat happens once while afloat and a greeting never stacks or loc
   assert.equal(gestures.current,'pat')
   gestures.update(.1,true,true,false,1)
   assert.equal(gestures.current,undefined)
+})
+
+test('gear play never queues, advances a greeting or follows a mouse into Globe or a switch',()=>{
+  const gestures=new Gestures()
+  for (const [mouse,action] of [['mouse','blanket'],['stripes','magnifier']]) {
+    gestures.select(mouse)
+    gestures.useGear()
+    gestures.update(.7,true,false,false,0)
+    gestures.useGear()
+    assert.equal(gestures.age,.7)
+    assert.equal(gestures.current,action)
+    gestures.update(.1,false,false,false,0)
+    assert.equal(gestures.current,undefined)
+    assert.equal(gestures.hello(),0)
+    const greeting=gestures.current
+    gestures.useGear()
+    assert.equal(gestures.current,greeting)
+    gestures.update(2.4,true,false,false,0)
+    assert.equal(gestures.current,undefined)
+    gestures.useGear()
+    gestures.select('digger')
+    gestures.useGear()
+    assert.equal(gestures.current,undefined)
+  }
 })
 
 test('each completed tap gets a different greeting, even while travelling',()=>{

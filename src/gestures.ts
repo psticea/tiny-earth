@@ -11,6 +11,7 @@ const durations = {
   scoop:1.8, wheelie:1.6, spin:1.95, dig:1.88,
   angel:4.6, shell:4.35, crab:3.55, leaf:3.75,
   brush:1.42, touch:1.22, nudge:2.94,
+  blanket:5.6, magnifier:4.4,
 }
 type Gesture = keyof typeof durations
 export type QuietMoment = 'angel'|'shell'|'leaf'
@@ -62,6 +63,11 @@ export class Gestures {
     this.start(sequence[variant])
     this.nextGreeting[this.explorer]=(variant+1)%sequence.length
     return variant
+  }
+
+  useGear() {
+    if (this.explorer==='digger' || this.greeting || this.current==='blanket' || this.current==='magnifier') return
+    this.start(this.explorer==='mouse' ? 'blanket' : 'magnifier')
   }
 
   dig() {
