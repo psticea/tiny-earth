@@ -174,7 +174,7 @@ Choose **English** or **Română** at the top of **Settings**. The controls,
 installation help and place names change immediately, even offline.
 
 Open **Settings** in the upper left to switch sound and **Day and night**
-on or off. Daylight stays steady unless you enable the four-minute cycle.
+on or off. The four-minute cycle is on by default. Turn it off for steady daylight.
 Watch dusk travel across the globe. Most of the land stays dark. Look for
 warm windows in eight individually sculpted homes: Mexico City, Buenos Aires,
 Lagos, Kinshasa, Moscow, Tehran, Dhaka and Shanghai. Each reflects a local
@@ -194,8 +194,8 @@ On a phone, spread two fingers to move one level closer or pinch together
 to move one level wider. Lift and repeat for another step. This updates
 Settings without stopping travel. Globe zoom stays continuous and independent.
 
-Set **Borders** and **Names** separately for **Globe** (both on by default)
-and **Explore** (both off). Zoom in on the globe to see large countries,
+Set **Borders** and **Names** separately for **Globe** and **Explore**.
+Both are on by default in each view. Zoom in on the globe to see large countries,
 then zoom closer for countries of at least 55,000 km². In crowded areas,
 rotate a country to the center to see its name. In Explore, the name
 at the top follows your explorer.
